@@ -1,0 +1,90 @@
+# Checks every pull request, every push to main and every release tag.
+# It uses no action from another project: every step is a command, so the pipeline has no third-party code to review.
+#
+# Two rules keep the token of the pipeline safe:
+# - The token is never part of an address. It is sent as a header, for one command only, and nothing stores it.
+# - A value from the event, such as the name of a branch, is never written into a command. It reaches a step as an
+#   environment variable, so a branch with a harmful name cannot run code.
+name: Rootplant
+on:
+  # Every pull request, with no path filter: a change to a file at the root (README, SECURITY.md, package.json) is checked too
+  pull_request:
+  push:
+    branches: [main]
+    # A release tag: the same checks, and the command line built as the file the release carries (specs/cli-spec.md RP-CLI-039)
+    tags: ["v*"]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: rootplant
+jobs:
+  check:
+    # A fixed runner image, so the same commit runs on the same system later
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # The token lives in this step only: the steps below run code from the change (install, tests, build)
+      - name: Get the change, with its full history and tags
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          git init --quiet .
+          git -c "http.extraheader=$header" fetch --quiet "https://github.com/$REPOSITORY" "$REF" "+refs/tags/*:refs/tags/*"
+          git checkout --quiet FETCH_HEAD
+          if [ -n "$BASE" ]; then
+            git -c "http.extraheader=$header" fetch --quiet "https://github.com/$REPOSITORY" "refs/heads/$BASE:refs/remotes/origin/base"
+          fi
+      - name: Use Node.js 22 from the runner's tool cache
+        run: |
+          dir=$(ls -d /opt/hostedtoolcache/node/22.*/x64 2>/dev/null | sort -V | tail -1)
+          if [ -n "$dir" ]; then echo "$dir/bin" >> "$GITHUB_PATH"; fi
+      - name: Node.js is version 22.12 or later
+        run: |
+          node --version
+          node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node.js 22.12 or later is needed.'); process.exit(1); }"
+      - name: Install the packages, without their install scripts
+        run: npm ci --ignore-scripts
+      - name: Known weaknesses in the packages
+        run: node scripts/audit-check.mjs
+      - name: Check the whole repository
+        working-directory: .
+        run: node scripts/check-repo.mjs
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Check the files
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Build, with licences and the bill of materials
+        run: npm run build
+      - name: Browser test under the security headers
+        run: npm run test:browser
+      - name: History of the pull request, with sign-offs
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        # A contributor signs off each commit (DCO). A maintainer lands the change in a commit they sign, which the
+        # push check below verifies against the allowed signers of main.
+        run: node rootplant/scripts/history-check.mjs --require-signoff "origin/base..HEAD^2"
+      - name: Whole history of the pushed branch, with signatures and tags
+        if: github.event_name == 'push'
+        working-directory: .
+        run: node rootplant/scripts/history-check.mjs --require-signed HEAD
+      - name: The release file of the command line, and its SHA-256
+        if: startsWith(github.ref, 'refs/tags/v')
+        # The owner builds the same tag and attaches the file; the two hashes must match, since one tag gives one file
+        run: |
+          npm run release:cli
+          {
+            echo "### rootplant.mjs"
+            echo
+            echo "```"
+            cat dist-cli/SHA256SUMS
+            echo "```"
+          } >> "$GITHUB_STEP_SUMMARY"

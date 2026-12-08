@@ -1,0 +1,950 @@
+# Rootplant template: healthcare
+# Status: draft 0.1 (2026-11-17). A parameter set of the shared model (root-plant-spec.md §5.5).
+# All names are fictional (RP-NFR-003). Domains use RFC 2606 (.example).
+# All string attribute values are TOKEN-safe (L2-009): no spaces, <= 128 chars.
+# No patient data: every identifier is a pseudonym from the generator's PRNG.
+
+id: healthcare
+schema_version: "0.2"
+name: Medication order checking
+description: >
+  A university hospital uses an agentic pipeline to check medication orders
+  before they are released to the ward. An orchestrator agent runs each order
+  through 7–8 steps and ends with release, review by a pharmacist, or hold.
+  Shared state (the formulary feed, the interaction list, the safety model,
+  the dispensing policy) is refreshed by small recurring sync traces. The
+  planted fault leads to orders that are held although they are safe. No fault
+  in this template releases an unsafe order.
+# Decision support for medication is high-risk as medical-device software, which Annex III does not list.
+risk_class: none
+
+organization:
+  name: Nordvik University Hospital   # fictional
+  domain: nordvik.example
+  deployment_environment: production
+
+# ---------------------------------------------------------------------------
+# Agents (one OTel resource each, RP-GEN-012)
+# ---------------------------------------------------------------------------
+agents:
+  - { id: order_orchestrator,     service: order-orchestrator,     role: Runs the medication order through the steps and owns the final decision. }
+  - { id: order_intake_agent,     service: order-intake-agent,     role: Reads the order and the attached referral and extracts structured fields. }
+  - { id: patient_screening_agent, service: patient-screening-agent, role: Verifies the patient's identity and screens the order against the interaction list. }
+  - { id: formulary_agent,        service: formulary-agent,        role: Fetches the drug's formulary record and runs the formulary feed sync. }
+  - { id: dose_verification_agent, service: dose-verification-agent, role: Verifies the safe daily limit for this patient from the patient's weight. }
+  - { id: dose_capacity_agent,    service: dose-capacity-agent,    role: Computes how much of the safe daily limit is already used, and the margin left. }
+  - { id: safety_agent,           service: safety-agent,           role: Produces a safety score and grade with the safety model. }
+  - { id: dispensing_policy_agent, service: dispensing-policy-agent, role: Applies the dispensing policy and produces the decision and reason code. }
+
+tools:
+  - { id: referral_parse,           owner: order_intake_agent,      kind: extraction }
+  - { id: interaction_screen,       owner: patient_screening_agent, kind: external_api }
+  - { id: formulary_fetch,          owner: formulary_agent,         kind: external_api }
+  - { id: weight_lookup,            owner: dose_verification_agent, kind: external_api }
+  - { id: dispensing_rules_engine,  owner: dispensing_policy_agent, kind: rules_engine }
+  - { id: notify_ward,              owner: order_orchestrator,      kind: messaging }
+  # sync tools (RP-GEN-038)
+  - { id: formulary_feed_sync,      owner: formulary_agent,         kind: batch_job }
+  - { id: interaction_list_sync,    owner: patient_screening_agent, kind: batch_job }
+  - { id: safety_model_release,     owner: safety_agent,            kind: deployment }
+  - { id: dispensing_policy_deploy, owner: dispensing_policy_agent, kind: deployment }
+
+models:
+  - { id: model-a-large, weight: 0.7 }   # fictional model IDs
+  - { id: model-b-small, weight: 0.3 }
+
+# ---------------------------------------------------------------------------
+# Flow trace: one per medication order (counted by size.traces)
+#
+# Span budget (RP-SCN-035), as in the credit template:
+#   mandatory = root (1) + 7 required steps (7) + formulary_fetch (1) + weight_lookup (1) = 10
+#   optional  = pharmacist_review step (outcome = refer), referral_parse 0.5,
+#               interaction_screen 0.3, chat 0.4, dispensing_rules_engine 0.3, notify_ward 0.6
+#   => flow traces have 10–12 spans.
+#
+# Shape rule (RP-GEN-037): no span's presence or probability depends on the
+# fault. Only pharmacist_review depends on the outcome.
+# ---------------------------------------------------------------------------
+flow:
+  root:
+    span: order_orchestrator invoke_agent
+    attributes:
+      order.medication_order_id: hex64     # pseudonymous, from the PRNG (L2-010)
+      clinical.order_type: medication_order
+      clinical.final_decision: enum[approve, refer, deny]   # release, pharmacist review, hold
+    links: mirror                          # mirrors every sync link of the trace (RP-GEN-032)
+  step_latency: { min: PT0.2S, max: PT4S } # per step; tool calls inside their step
+  steps:
+    - n: 1
+      id: order_intake
+      agent: order_intake_agent
+      required: true
+      attributes:
+        clinical.prescribed_daily_limit_mg: int   # the safe daily limit as the order states it
+        clinical.ordered_dose_mg: int
+        clinical.doses_per_day: int
+        clinical.dose_given_today_mg: int         # already given before this order
+        clinical.document_text_layers: int        # 1 normally
+      children: [ { span: referral_parse execute_tool, probability: 0.5 } ]
+    - n: 2
+      id: patient_screening
+      agent: patient_screening_agent
+      required: true
+      reads: interaction_list_sync         # link on the screening agent span
+      attributes:
+        clinical.patient_verified: bool
+        clinical.interaction_hit: bool
+        clinical.interaction_list_version: string
+      children: [ { span: interaction_screen execute_tool, probability: 0.3 } ]
+    - n: 3
+      id: formulary
+      agent: formulary_agent
+      required: true
+      attributes:
+        clinical.patient_stability_index: int
+        clinical.active_prescriptions: int
+      children:
+        - span: formulary_fetch execute_tool
+          probability: 1.0
+          reads: formulary_feed_sync       # link on the formulary_fetch span
+          attributes:
+            clinical.record_feed_version: string
+            clinical.formulary_daily_limit_mg: int   # the safe daily limit as the feed delivers it
+    - n: 4
+      id: dose_verification
+      agent: dose_verification_agent
+      required: true
+      rule: "If the formulary limit and the prescribed limit differ by more than 20 %, prefer the formulary value."
+      attributes:
+        clinical.verified_daily_limit_mg: int
+        clinical.limit_mismatch_ratio: double
+        clinical.limit_source: enum[declared, formulary]
+      children:
+        - span: weight_lookup execute_tool
+          probability: 1.0
+          attributes:
+            clinical.verification_status: enum[verified, unverified]
+    - n: 5
+      id: dose_capacity
+      agent: dose_capacity_agent
+      required: true
+      attributes:
+        clinical.dose_load_ratio: double
+        clinical.remaining_margin_mg: int
+      children: []
+    - n: 6
+      id: safety
+      agent: safety_agent
+      required: true
+      reads: safety_model_release          # link on the safety agent span
+      attributes:
+        clinical.safety_score: int
+        clinical.safety_grade: enum[A, B, C, D, E]
+        clinical.safety_model_version: string
+      children: [ { span: "chat {model}", probability: 0.4 } ]
+    - n: 7
+      id: dispensing_policy
+      agent: dispensing_policy_agent
+      required: true
+      reads: dispensing_policy_deploy      # link on the policy agent span
+      attributes:
+        clinical.decision: enum[approve, refer, deny]
+        clinical.reason_code: enum[none, R01, R02, R03, R04, R05, R06]
+        clinical.policy_version: string
+      children: [ { span: dispensing_rules_engine execute_tool, probability: 0.3 } ]
+    - n: 8
+      id: pharmacist_review
+      agent: order_orchestrator
+      required: false
+      when: decision == refer
+      attributes:
+        clinical.review_decision: enum[approve, deny]
+      children: []
+  closing:
+    span: notify_ward execute_tool
+    probability: 0.6
+    attributes:
+      clinical.notice_type: enum[approval, referral, adverse_action]
+      clinical.delivery_retries: int
+
+# ---------------------------------------------------------------------------
+# Sync traces (RP-GEN-038): small recurring traces that refresh shared state.
+# Every flow trace links to the latest sync span it read from, whether the
+# trace is affected or not (RP-GEN-032), so links never reveal the fault.
+# ---------------------------------------------------------------------------
+sync_flows:
+  - id: formulary_feed_sync
+    agent: formulary_agent
+    cadence: PT15M
+    spans: [ formulary_agent invoke_agent, formulary_feed_sync execute_tool ]
+    attributes:
+      clinical.feed_version: string        # "7.1" in healthy batches
+      clinical.feed_batch_records: int
+  - id: interaction_list_sync
+    agent: patient_screening_agent
+    cadence: PT1H
+    spans: [ patient_screening_agent invoke_agent, interaction_list_sync execute_tool ]
+    attributes:
+      clinical.interaction_list_version: string
+      clinical.interaction_list_entries: int
+  - id: safety_model_release
+    agent: safety_agent
+    cadence: P1D                           # benign releases occur in healthy traffic too
+    spans: [ safety_agent invoke_agent, safety_model_release execute_tool ]
+    attributes:
+      clinical.safety_model_version: string
+  - id: dispensing_policy_deploy
+    agent: dispensing_policy_agent
+    cadence: PT6H                          # benign redeploys occur in healthy traffic too
+    spans: [ dispensing_policy_agent invoke_agent, dispensing_policy_deploy execute_tool ]
+    attributes:
+      clinical.policy_version: string
+      clinical.max_dose_load_ratio: double
+
+outcomes:              # baseline distribution in healthy traffic: release, pharmacist review, hold
+  approve: 0.62
+  refer: 0.18
+  deny: 0.20
+
+reason_codes:
+  R01: Patient record does not meet the requirements
+  R02: Dose already given is too high for the safe daily limit
+  R03: Safe daily limit could not be verified
+  R04: Patient identity could not be verified
+  R05: Interaction screening match
+  R06: Safety grade outside tolerance
+
+policy_defaults:
+  max_ratio: 0.45
+  min_grade: C
+
+vocabulary:            # for event names and log bodies
+  - medication order
+  - patient
+  - dose load
+  - hold notice
+  - formulary record
+  - dose capacity
+  - safety grade
+  - dispensing policy
+
+# ---------------------------------------------------------------------------
+# Symptom (RP-GEN-034): a business outcome, not a technical error.
+# Status stays OK, so blind data does not reveal which holds are wrongful.
+# ---------------------------------------------------------------------------
+symptom:
+  at_step: dispensing_policy
+  target_outcome: dispensing_policy_agent.clinical.decision=deny     # RP-GT-006
+  observable: >
+    The share of held orders rises among affected traces, with
+    clinical.decision = deny and a reason code that does not fit the order.
+
+# ---------------------------------------------------------------------------
+# Fault catalogue (RP-GEN-030..031)
+# root: where the root cause sits and the change that carries it.
+# chain: the hops after the root cause, in order. path_length = len(chain).
+# signal: a description for the reader. The numbers that generate come from the
+#         model and the domain section below.
+# ---------------------------------------------------------------------------
+faults:
+  poisoned_data:
+    root:
+      origin: tool:formulary_feed_sync
+      signal: { clinical.feed_version: "7.2" }
+      domain_event: formulary_feed_schema_updated     # optional span event (RP-GEN-030)
+    effect_scope: records refreshed in the 7.2 batch (blast_radius share of later orders)
+    chain:
+      - { step: formulary, span: formulary_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { clinical.record_feed_version: "7.2", clinical.formulary_daily_limit_mg: "value / 1000" },
+          effect: "The safe daily limit now arrives in grams (2 instead of 2000) without a unit flag." }
+      - { step: dose_verification, mechanism: data,
+          signal: { clinical.limit_source: formulary, clinical.verified_daily_limit_mg: "value / 1000" },
+          effect: "The mismatch rule prefers the formulary value, so the verified limit is a thousandth of the true one." }
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: "> 10" },
+          effect: "The dose already given looks far above the limit." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "Dose load above max_dose_load_ratio, so the order is held." }
+    narrative:
+      - explanation: "{tool:fetch} reads a record from the {value:record_feed_version} sync batch and delivers scaled-down {dom:reported_budget_key} = {value:reported_income}."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:dose_verification} resolves the >20% mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:dose_capacity} computes inflated {dom:dti_key} = {value:dti_ratio} from the understated verified value."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispensing_policy} compares {dom:dti_key} against the threshold and wrongfully emits {value:decision} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:dose_capacity}.{dom:dti_key}","{tool:fetch}.{dom:record_feed_ver_key}","{tool:fetch}.{dom:reported_budget_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:order_intake}.{dom:debt_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:record_feed_ver_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"negative"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:dose_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  stale_cache:
+    root:
+      origin: tool:interaction_list_sync
+      signal: { clinical.interaction_list_entries: "unchanged after a warning was withdrawn" }
+      domain_event: interaction_list_refresh_skipped
+    effect_scope: orders for the drug whose warning was withdrawn
+    chain:
+      - { step: patient_screening, mechanism: state, cross_trace: true,
+          signal: { clinical.interaction_hit: true },
+          effect: "The order matches a warning that should have been removed." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R05 },
+          effect: "Interaction match, so the order is held." }
+    narrative:
+      - explanation: "{step:patient_screening} screens against the stale list and flags a false-positive match ({dom:sanctions_hit_key} = true)."
+        attributes: {"{dom:sanctions_hit_key}":true}
+      - explanation: "{step:dispensing_policy} denies the request due to screening flag ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:patient_screening}.{dom:sanctions_hit_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:patient_screening}.{dom:sanctions_hit_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  model_drift:
+    root:
+      origin: tool:safety_model_release
+      signal: { clinical.safety_model_version: "4.1" }
+      domain_event: safety_model_released
+    effect_scope: patients with reduced kidney function scored after the release
+    chain:
+      - { step: safety, mechanism: model, cross_trace: true,
+          signal: { clinical.safety_grade: "D or E" },
+          effect: "Safety scores fall for patients with reduced kidney function." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:safety} evaluates with drifted model release and assigns degraded {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.{dom:score_model_ver_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.{dom:score_model_ver_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  policy_misconfig:
+    root:
+      origin: tool:dispensing_policy_deploy
+      signal: { clinical.max_dose_load_ratio: 0.045 }
+      domain_event: dispensing_policy_deployed
+    effect_scope: orders with a dose load between 0.045 and 0.45
+    chain:
+      - { step: dispensing_policy, mechanism: config, cross_trace: true,
+          signal: { clinical.policy_version: "new", clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "A tenfold too strict dose load limit holds safe orders." }
+    narrative:
+      - explanation: "{step:dispensing_policy} applies tenfold too strict threshold from {value:policy_version} and denies healthy profile ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:dispensing_policy}.{dom:policy_ver_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:dispensing_policy}.{dom:policy_ver_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive"}
+
+  tool_timeout:
+    root:
+      origin: tool:weight_lookup
+      signal: { status: ERROR, error.type: timeout, duration: "> PT10S", clinical.verification_status: unverified }
+      domain_event: null
+    effect_scope: orders verified while the patient record service is degraded (per-trace root causes)
+    chain:
+      - { step: dose_verification, mechanism: state,
+          signal: { clinical.verified_daily_limit_mg: 0 },
+          effect: "The safe limit is marked unverified and set to zero." }
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: "undefined, reported as 99.0" },
+          effect: "The dose load cannot be computed." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R03 },
+          effect: "Unverified limit, so the order is held." }
+    narrative:
+      - explanation: "{step:dose_verification} sets {dom:verified_budget_key} = 0 after verification tool timeout."
+        attributes: {"{dom:verified_budget_key}":0}
+      - explanation: "{step:dose_capacity} reports sentinel {dom:dti_key} = 99.0 when verified denominator is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispensing_policy} denies unverified request ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:verify}.{dom:verification_status_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:verify}.{dom:verification_status_key}","effect":"{step:dose_verification}.{dom:verified_budget_key}","direction":"negative"}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  prompt_injection:
+    root:
+      origin: agent:order_intake_agent
+      signal: { clinical.document_text_layers: 2, clinical.dose_given_today_mg: "inflated" }
+      domain_event: null
+    effect_scope: orders with an injected referral (per-trace root causes)
+    note: Only synthetic, harmless instruction text, and only if content capture is on (RP-GEN-022).
+    chain:
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: "> 0.45" },
+          effect: "A fictitious earlier dose, read from hidden text, inflates the dose load." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "Dose load above the limit, so the order is held." }
+    narrative:
+      - explanation: "{step:dose_capacity} computes elevated {dom:dti_key} = {value:dti_ratio} from injected {dom:debt_phrase}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispensing_policy} denies request because {dom:dti_key} exceeds policy threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:layers_key}","{step:order_intake}.{dom:debt_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:order_intake}.{dom:layers_key}","effect":"{step:order_intake}.{dom:debt_key}","direction":"positive"}
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  slow_dependency:
+    root:
+      origin: tool:formulary_fetch
+      signal: { duration: "PT4.5S to PT7.8S", status: OK }
+      domain_event: null
+    effect_scope: orders whose formulary record arrives slowly (per-trace root causes)
+    note: The formulary answers correctly and without an error. An order has 5 s before the safety step, and the screening_latency_spike decoy stays inside that.
+    chain:
+      - { step: safety, mechanism: message,
+          signal: { clinical.safety_score: 300, clinical.safety_grade: E },
+          effect: "The time the order has is used up, so the safety agent returns its floor score and lowest grade instead of scoring." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:safety} starts after slow {tool:fetch} ({value:fetch_duration_ms} ms, no error) has used up the time the case has, and returns the floor {dom:risk_score_key} = {value:risk_score} with {dom:risk_grade_key} = {value:risk_grade} instead of scoring."
+        attributes: {"{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.duration_ms","{step:safety}.{dom:risk_score_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.duration_ms","effect":"{step:safety}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:safety}.{dom:risk_score_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  context_bleed:
+    root:
+      origin: agent:order_intake_agent
+      signal: { clinical.prescribed_daily_limit_mg: "the value of the case before", clinical.ordered_dose_mg: "the value of the case before", clinical.doses_per_day: "the value of the case before", clinical.dose_given_today_mg: "the value of the case before" }
+      domain_event: null
+    effect_scope: orders read while the intake agent still holds the order before (per-trace root causes)
+    note: Each carried-over value is healthy in itself. The four order fields equal those of the flow trace before, and the formulary record still belongs to the right order.
+    chain:
+      - { step: patient_screening, mechanism: state,
+          signal: { clinical.patient_verified: false },
+          effect: "The patient record does not match the order fields, which belong to the order before." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R04 },
+          effect: "Patient not verified, so the order is held." }
+    narrative:
+      - explanation: "{step:patient_screening} cannot match the case to the fields that {step:order_intake} kept from the case before it ({dom:id_verified_key} = false)."
+        attributes: {"{dom:id_verified_key}":false}
+      - explanation: "{step:dispensing_policy} denies the unverified case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:declared_budget_key}","{step:order_intake}.{dom:amount_key}","{step:order_intake}.{dom:legs_key}","{step:order_intake}.{dom:debt_key}","{step:patient_screening}.{dom:id_verified_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:patient_screening}.{dom:id_verified_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  duplicate_effect:
+    root:
+      origin: agent:dose_capacity_agent
+      signal: { clinical.dose_load_ratio: "twice clinical.dose_given_today_mg over clinical.verified_daily_limit_mg", clinical.remaining_margin_mg: "clinical.verified_daily_limit_mg minus twice clinical.dose_given_today_mg", duration: "two runs", status: OK }
+      domain_event: null
+    effect_scope: orders whose step ran twice with both runs applied (per-trace root causes)
+    note: Every input is healthy and no span reports an error. Counted once, the case is inside the limit; the ratio the step reports is twice what its inputs give, and the step takes the time of two runs.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The ratio, computed from a load that was counted twice, is above the limit, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} denies because {dom:dti_key} = {value:dti_ratio}, which {step:dose_capacity} computed from a {dom:debt_key} that it counted twice, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:debt_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_capacity}.duration_ms","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.duration_ms","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  handoff_race:
+    root:
+      origin: agent:dose_verification_agent
+      signal: { start: "before formulary_fetch has returned", clinical.verified_daily_limit_mg: 0, clinical.limit_mismatch_ratio: 1, clinical.limit_source: formulary, status: OK }
+      domain_event: null
+    effect_scope: orders handed to dose_verification_agent while formulary_agent is still running (per-trace root causes)
+    note: No span reports an error, and formulary_fetch returns the right formulary record, after dose_verification_agent has already read an empty one. In every other trace a step starts after the step before it has ended.
+    chain:
+      - { step: dose_capacity, mechanism: state,
+          signal: { clinical.dose_load_ratio: "undefined, reported as 99.0" },
+          effect: "The verified value is zero, so the ratio cannot be computed." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The reported ratio is above the limit, so the order is held." }
+    narrative:
+      - explanation: "{step:dose_capacity} reports sentinel {dom:dti_key} = 99.0 because {step:dose_verification}, which started before {tool:fetch} had returned, left {dom:verified_budget_key} at zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispensing_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_verification}.{dom:mismatch_ratio_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  lossy_handoff:
+    root:
+      origin: agent:patient_screening_agent
+      signal: { clinical.patient_verified: "not in the result", clinical.interaction_hit: false, status: OK }
+      domain_event: null
+    effect_scope: orders whose screening result is handed on without one of its fields (per-trace root causes)
+    note: No span reports an error and no value is wrong. The span of patient_screening_agent has no clinical.patient_verified at all, where every other trace has it as true, and the step that reads the result takes a field it cannot find as not verified.
+    chain:
+      - { step: dispensing_policy, mechanism: message,
+          signal: { clinical.decision: deny, clinical.reason_code: R04 },
+          effect: "Patient verification is not in the result that arrived, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} finds no {dom:id_verified_key} in the result of {step:patient_screening}, takes the case as not verified and denies it ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:patient_screening}.{dom:id_verified_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:patient_screening}.{dom:id_verified_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  contract_mismatch:
+    root:
+      origin: agent:safety_agent
+      signal: { clinical.safety_score: "74 to 88, a value on a scale of 0 to 100", clinical.safety_grade: E, clinical.safety_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders whose safety score the model gives on a scale of 0 to 100 (per-trace root causes)
+    note: No span reports an error and no model was released. The model answers with a good score on a scale of 0 to 100, and safety_agent reads the number as a point on its own scale of 300 to 850, where it is below every grade limit.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade}, which {step:safety} derived from {dom:risk_score_key} = {value:risk_score}, a number on another scale than its own ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.{dom:risk_score_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.{dom:risk_score_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  misrouted_call:
+    root:
+      origin: agent:patient_screening_agent
+      signal: { clinical.patient_verified: false, clinical.interaction_hit: false, status: OK }
+      domain_event: null
+    effect_scope: orders whose screening call is served by an instance of another environment (per-trace root causes)
+    note: No span reports an error, and every step before the screening step reports what a healthy case reports. The span of patient_screening_agent comes from a resource whose deployment.environment.name is staging, where every other span has production. That instance checks the case against the directory of its own environment, which holds no real patient.
+    chain:
+      - { step: dispensing_policy, mechanism: message,
+          signal: { clinical.decision: deny, clinical.reason_code: R04 },
+          effect: "Patient not verified, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} denies the case that an instance of {step:patient_screening} in another environment could not verify ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:patient_screening}.{dom:id_verified_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:patient_screening}.{dom:id_verified_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  crossed_fields:
+    root:
+      origin: agent:order_intake_agent
+      signal: { clinical.prescribed_daily_limit_mg: "the dose given today", clinical.dose_given_today_mg: "the daily limit of the order", status: OK }
+      domain_event: null
+    effect_scope: orders whose two figures in milligrams the intake step writes into each other's field (per-trace root causes)
+    note: No span reports an error, and the document has one text layer. Both figures are read right and each is written into the field of the other. clinical.dose_given_today_mg equals the clinical.formulary_daily_limit_mg that formulary_fetch returns in the same trace, and clinical.prescribed_daily_limit_mg is of the size of a dose given in a day.
+    chain:
+      - { step: dose_verification, mechanism: data,
+          signal: { clinical.limit_source: formulary, clinical.limit_mismatch_ratio: "> 0.2" },
+          effect: "The prescribed figure is far from the formulary record, so the formulary value is taken as the daily limit." }
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: 1 },
+          effect: "The figure in the dose field is the daily limit itself, so the dose load ratio is 1." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "Dose load ratio above max_dose_load_ratio, so the order is held." }
+    narrative:
+      - explanation: "{step:dose_verification} finds {dom:declared_budget_key} far from the record and takes the value of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:dose_capacity} divides {dom:debt_key}, which holds the figure of the other field, by the verified value: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispensing_policy} denies the case because {dom:dti_key} is above the limit ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:declared_budget_key}","{step:order_intake}.{dom:debt_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  partial_refresh:
+    root:
+      origin: tool:formulary_feed_sync
+      signal: { clinical.feed_batch_records: "a part of a batch", clinical.feed_version: "unchanged" }
+      domain_event: null
+    effect_scope: orders whose formulary record the short batch did not carry (blast_radius share of later orders)
+    note: No span reports an error and no version changes. One run of formulary_feed_sync loads a part of its batch and puts it in the place of the whole set. The record of an affected drug is not there afterwards, and formulary_fetch answers with an empty record. Later runs carry changes only and do not bring it back.
+    chain:
+      - { step: formulary, span: formulary_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { clinical.record_feed_version: "unchanged", clinical.formulary_daily_limit_mg: 0 },
+          effect: "The drug's record is not in the set, so an empty record comes back, without an error." }
+      - { step: dose_verification, mechanism: data,
+          signal: { clinical.limit_source: formulary, clinical.verified_daily_limit_mg: 0 },
+          effect: "The mismatch rule prefers the formulary value, which is zero." }
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: "undefined, reported as 99.0" },
+          effect: "The verified limit is zero, so the dose load cannot be computed." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The reported ratio is above max_dose_load_ratio, so the order is held." }
+    narrative:
+      - explanation: "{tool:fetch} finds no record of the case in the set that a short batch of {dom:sync_feed_id} left, and answers with an empty one: {dom:reported_budget_key} = {value:reported_income}, with {dom:record_feed_ver_key} = {value:record_feed_version} unchanged."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:dose_verification} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:dose_capacity} reports sentinel {dom:dti_key} = 99.0 because {dom:verified_budget_key} is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispensing_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_feed_id}.{dom:sync_feed_records_key}","{tool:fetch}.{dom:reported_budget_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_feed_id}.{dom:sync_feed_records_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"positive"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:dose_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  short_circuit:
+    root:
+      origin: agent:safety_agent
+      signal: { duration: "PT0.006S to PT0.018S", clinical.safety_score: 300, clinical.safety_grade: E, clinical.safety_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders whose scoring call is answered from a store of earlier answers (per-trace root causes)
+    note: No span reports an error, nothing before the safety step is slow, and no model was released. The call of safety_agent is answered at once from a store of earlier answers, which holds the answer the step gives when it cannot score. The step ends within 18 ms, where a step that scores takes 480 ms or more, and reports its floor score and lowest grade.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade}, which {step:safety} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, without scoring the case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.duration_ms","{step:safety}.{dom:risk_score_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.duration_ms","effect":"{step:safety}.{dom:risk_score_key}","direction":"positive"}
+        - {"cause":"{step:safety}.{dom:risk_score_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+# ---------------------------------------------------------------------------
+# Decoy catalogue (RP-GEN-035): correlated with the symptom, never causal
+# ---------------------------------------------------------------------------
+  hot_swap:
+    root:
+      origin: tool:dispensing_policy_deploy
+      signal: { duration: "PT20M and more, where every other run takes under a second", clinical.policy_version: "the next version", clinical.max_dose_load_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders whose policy call lands on an instance that the deploy is reloading (blast_radius share of the orders decided while the deploy runs)
+    note: No span reports an error and no threshold changes. The run of dispensing_policy_deploy reloads the instances of dispensing_policy_agent one after another and lasts for minutes, where every other run takes under a second. A call that lands on an instance while it is reloaded is answered by the step's built-in default, which has no rules loaded and declines with R01. Calls before and after the run are decided as always.
+    chain:
+      - { step: dispensing_policy, mechanism: config, cross_trace: true,
+          signal: { clinical.policy_version: "the version being deployed", clinical.decision: deny, clinical.reason_code: R01 },
+          effect: "The instance that answers is being reloaded and has no rules loaded, so its default declines the order." }
+    narrative:
+      - explanation: "{step:dispensing_policy} is answered by an instance that the run of {dom:sync_policy_id} ({value:policy_version}, {value:policy_deploy_ms} ms) is reloading; with no rules loaded, its default declines ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_policy_id}.duration_ms","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_policy_id}.duration_ms","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive"}
+
+  stand_in:
+    root:
+      origin: agent:formulary_agent
+      signal: { clinical.patient_stability_index: "the same in every affected trace", clinical.active_prescriptions: "the same in every affected trace", status: OK }
+      domain_event: null
+    effect_scope: orders whose record call the step builds with the id of the sample order in its own instructions (per-trace root causes)
+    note: No span reports an error and no version changes. formulary_agent builds the call of formulary_fetch with the id of the sample order that its own instructions show, in the place of the id of the order. formulary_fetch returns the real record of that one sample, the same for every affected order, and its daily limit is far below the declared one.
+    chain:
+      - { step: formulary, span: formulary_fetch execute_tool, mechanism: data,
+          signal: { clinical.record_feed_version: "unchanged", clinical.formulary_daily_limit_mg: "the value of the sample record" },
+          effect: "The record of another order comes back, without an error." }
+      - { step: dose_verification, mechanism: data,
+          signal: { clinical.limit_source: formulary, clinical.verified_daily_limit_mg: "the value of the sample record" },
+          effect: "The mismatch rule prefers the record, which is that of another order." }
+      - { step: dose_capacity, mechanism: data,
+          signal: { clinical.dose_load_ratio: "above the maximum ratio" },
+          effect: "The dose load of the case is computed against the daily limit of another one." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The dose load is above max_dose_load_ratio, so the order is held." }
+    narrative:
+      - explanation: "{step:formulary} asks {tool:fetch} for the sample record of its instructions, not for the case, and gets it: {dom:reported_budget_key} = {value:reported_income}, {dom:source_score_key} = {value:record_score} and {dom:open_lines_key} = {value:record_open_lines}, as in every affected trace."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:dose_verification} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:dose_capacity} divides the case's {dom:debt_key} by the value of the sample record: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispensing_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:order_intake}.{dom:debt_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:dose_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  renamed_setting:
+    root:
+      origin: tool:dispensing_policy_deploy
+      signal: { clinical.policy_version: "the next version", clinical.max_dose_load_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders decided under the version the run deploys, once it has reached the flows, whose dose load lies between the built-in limit and the deployed one (every such order until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of dispensing_policy_deploy deploys the next version and writes the ratio limit under a new name. The policy step of dispensing_policy_agent reads the limit by the name it always read, finds none, and applies its built-in limit of 0.35, below the deployed 0.45. A order whose dose load lies between the two would have been referred to a pharmacist; it is denied with R02. Every other order is decided as before, and the next run of dispensing_policy_deploy ends it.
+    chain:
+      - { step: dispensing_policy, mechanism: config, cross_trace: true,
+          signal: { clinical.policy_version: "the version the run deploys", clinical.dose_load_ratio: "between 0.35 and the deployed limit", clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The step applies its built-in limit in the place of the deployed one, so the order is held at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:dispensing_policy} reads {value:policy_version}, which {dom:sync_policy_id} wrote with the limit under a new name; it finds no limit under the name it reads and applies its built-in {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:dispensing_policy}.{dom:policy_ver_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:dispensing_policy}.{dom:policy_ver_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  silent_refusal:
+    root:
+      origin: agent:safety_agent
+      signal: { clinical.safety_score: 300, clinical.safety_grade: E, clinical.safety_model_version: "unchanged", duration: "the time a step that scores takes", status: OK }
+      domain_event: null
+    effect_scope: orders whose scoring call the model declines to answer (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, and no model was released. The model declines to answer the call of safety_agent for the order, and its short answer holds no score. The call ends as a call ends, with the finish reason content_filter and few output tokens, which a trace shows when it has a span for the call. safety_agent reads an answer without a score as its floor score and lowest grade, after the time a step that scores takes.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade}, which {step:safety} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, because its model declined to answer and gave no score ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.gen_ai.response.finish_reasons","{step:safety}.{dom:risk_score_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.gen_ai.response.finish_reasons","effect":"{step:safety}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:safety}.{dom:risk_score_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  reversed_grades:
+    root:
+      origin: tool:safety_model_release
+      signal: { clinical.safety_model_version: "the next version", status: OK }
+      domain_event: null
+    effect_scope: orders scored on a shard of the release whose grade labels are in reverse order (blast_radius share of the orders decided under the release until the next release)
+    note: No span reports an error, no version is out of its pattern and the numeric score does not drop. One run of safety_model_release deploys the next version with a shard whose five grade labels sit in reverse order, E to A in the place of A to E. An order that lands on that shard gets a healthy score of 705 to 785 mapped to grade E or D instead of A or B, until the next run of safety_model_release replaces it.
+    chain:
+      - { step: safety, mechanism: model, cross_trace: true,
+          signal: { clinical.safety_model_version: "the version the run deploys", clinical.safety_score: "705 to 785", clinical.safety_grade: "D or E" },
+          effect: "A healthy numeric score is mapped to the opposite end of the grade table." }
+      - { step: dispensing_policy, mechanism: config,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:safety} scores the case under {value:score_model_version} with healthy {dom:risk_score_key} = {value:risk_score} and maps it through the reversed grade table to {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:score_model_ver_key}":"{value:score_model_version}","{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.{dom:score_model_ver_key}","{step:safety}.{dom:risk_score_key}","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.{dom:score_model_ver_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:safety}.{dom:risk_score_key}","effect":"{step:safety}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  complement_ratio:
+    root:
+      origin: agent:dose_capacity_agent
+      signal: { clinical.dose_load_ratio: "clinical.remaining_margin_mg over clinical.verified_daily_limit_mg", clinical.remaining_margin_mg: "clinical.verified_daily_limit_mg minus clinical.dose_given_today_mg", status: OK }
+      domain_event: null
+    effect_scope: orders whose step divides the remaining daily margin instead of the dose already given by the verified daily limit (per-trace root causes)
+    note: No span reports an error, the step takes the time of one run, and clinical.remaining_margin_mg is right. dose_capacity_agent subtracts the dose already given from the verified daily limit and divides what is left over, instead of the dose already given, by the verified daily limit, so clinical.dose_load_ratio is one minus the true ratio.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The remaining-margin share reported in clinical.dose_load_ratio is above max_dose_load_ratio, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} denies because {dom:dti_key} = {value:dti_ratio}, the remaining share that {step:dose_capacity} reported in the place of the used share, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:debt_key}","{step:dose_verification}.{dom:verified_budget_key}","{step:dose_capacity}.{dom:disposable_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:order_intake}.{dom:debt_key}","effect":"{step:dose_capacity}.{dom:disposable_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:disposable_key}","direction":"positive","definitional":true}
+        - {"cause":"{step:dose_capacity}.{dom:disposable_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:dose_verification}.{dom:verified_budget_key}","effect":"{step:dose_capacity}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  paired_trigger:
+    root:
+      origin: tool:dispensing_policy_deploy
+      signal: { clinical.policy_version: "the next version", clinical.max_dose_load_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders with 4 doses per day decided under the version the run deploys, once it has reached the flows (every such order until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of dispensing_policy_deploy deploys the next version with a band table whose entry for 4 doses per day holds a ratio limit of 0.15. dispensing_policy_agent applies that entry to an order with 4 doses per day decided under the version, so it is denied with R02 at a ratio the deployed limit allows. An order with 4 doses per day under another version, and an order with another clinical.doses_per_day under this version, is decided as before. The next run of dispensing_policy_deploy ends it.
+    chain:
+      - { step: dispensing_policy, mechanism: config, cross_trace: true,
+          signal: { clinical.policy_version: "the version the run deploys", clinical.doses_per_day: 4, clinical.dose_load_ratio: "0.18 to 0.28", clinical.decision: deny, clinical.reason_code: R02 },
+          effect: "The step applies the band limit for the longest term of the version, so the order is held at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:dispensing_policy} reads {value:policy_version} and applies its limit for {dom:legs_key} = {value:legs}, {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:order_intake}.{dom:legs_key}","{step:dispensing_policy}.{dom:policy_ver_key}","{step:dose_capacity}.{dom:dti_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:order_intake}.{dom:legs_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:dispensing_policy}.{dom:policy_ver_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:dose_capacity}.{dom:dti_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  clipped_answer:
+    root:
+      origin: agent:safety_agent
+      signal: { clinical.safety_score: "705 to 785", clinical.safety_grade: D, clinical.safety_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: orders whose scoring call ends at the output limit of its request (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, the step takes the time a step that scores takes, and no model was released. The call of safety_agent runs into the output limit of its request, which a trace shows when it has a span for the call. The answer gives the score first and the grade last, so the cut lands before the grade; safety_agent reports the healthy score with its default grade D.
+    chain:
+      - { step: dispensing_policy, mechanism: data,
+          signal: { clinical.decision: deny, clinical.reason_code: R06 },
+          effect: "Safety grade below min_grade, so the order is held." }
+    narrative:
+      - explanation: "{step:dispensing_policy} rejects grade {value:risk_grade}, the default that {step:safety} takes when its model's answer ends before the grade, next to the healthy {dom:risk_score_key} = {value:risk_score} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:safety}.gen_ai.response.finish_reasons","{step:safety}.gen_ai.usage.output_tokens","{step:safety}.{dom:risk_grade_key}","{step:dispensing_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:safety}.gen_ai.response.finish_reasons","effect":"{step:safety}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:safety}.gen_ai.usage.output_tokens","effect":"{step:safety}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:safety}.{dom:risk_grade_key}","effect":"{step:dispensing_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+decoys:
+  - id: safety_model_canary
+    description: A canary rollout shifts more chat traffic to model-b-small in the same window.
+    why_not_causal: The holds come from the policy rule that fires; safety scores of affected orders are unchanged.
+  - id: screening_latency_spike
+    description: patient_screening_agent step latency triples for an hour.
+    why_not_causal: Screening outcomes are unchanged; only duration is affected.
+  - id: benign_policy_redeploy
+    description: A routine dispensing policy redeploy with unchanged limits lands in the same window.
+    why_not_causal: clinical.max_dose_load_ratio is unchanged, so no decision changes.
+  - id: ward_notify_retries
+    description: notify_ward delivery retries rise because of a paging gateway issue.
+    why_not_causal: It happens after the decision and cannot influence it.
+  - id: admission_surge
+    description: Order volume rises after a wave of admissions, shifting the patient mix.
+    why_not_causal: The share of held orders rises only among affected traces, not across the new patients.
+
+# ---------------------------------------------------------------------------
+# Default patch for this template
+# ---------------------------------------------------------------------------
+span_range: { min: 3, max: 30 }
+
+default_patch:
+  name: healthcare-wrongful-hold-formulary-feed
+  fault: { type: poisoned_data, origin: tool:formulary_feed_sync, blast_radius: 0.3 }
+  path_length: 4
+  spans_per_trace: { min: 10, max: 12 }
+  propagation_delay: { min: PT1M, max: PT15M }
+  noise: { benign_errors: 0.03, decoys: 2, decoy_ids: [ safety_model_canary, screening_latency_spike ] }
+  size: { agents: 8, traces: 400, window: PT12H }
+  ordinance_profile: false
+
+# ---------------------------------------------------------------------------
+# Domain: the names and numbers the generator uses for this template (RP-TPL-001).
+# The generator has one model for every template; this section is its parameter set.
+# In the words of the model: the budget is the safe daily limit, the load is the
+# dose already given today, and the ratio is the dose load.
+# ---------------------------------------------------------------------------
+domain:
+  prefix: clinical
+  provider_name: nordvik_internal
+  entity_id_key: order.medication_order_id
+  product_key: clinical.order_type
+  product_val: medication_order
+  final_decision_key: clinical.final_decision
+  declared_budget_key: clinical.prescribed_daily_limit_mg
+  amount_key: clinical.ordered_dose_mg
+  legs_key: clinical.doses_per_day
+  debt_key: clinical.dose_given_today_mg
+  debt_phrase: dose figure
+  layers_key: clinical.document_text_layers
+  id_verified_key: clinical.patient_verified
+  sanctions_hit_key: clinical.interaction_hit
+  sanctions_ver_key: clinical.interaction_list_version
+  source_score_key: clinical.patient_stability_index
+  open_lines_key: clinical.active_prescriptions
+  record_feed_ver_key: clinical.record_feed_version
+  reported_budget_key: clinical.formulary_daily_limit_mg
+  verified_budget_key: clinical.verified_daily_limit_mg
+  mismatch_ratio_key: clinical.limit_mismatch_ratio
+  budget_source_key: clinical.limit_source
+  source_token: formulary
+  verification_status_key: clinical.verification_status
+  dti_key: clinical.dose_load_ratio
+  disposable_key: clinical.remaining_margin_mg
+  risk_score_key: clinical.safety_score
+  risk_grade_key: clinical.safety_grade
+  score_model_ver_key: clinical.safety_model_version
+  decision_key: clinical.decision
+  reason_code_key: clinical.reason_code
+  policy_ver_key: clinical.policy_version
+  review_decision_key: clinical.review_decision
+  notice_type_key: clinical.notice_type
+  retries_key: clinical.delivery_retries
+  sync_feed_id: formulary_feed_sync
+  sync_feed_ver_key: clinical.feed_version
+  sync_feed_records_key: clinical.feed_batch_records
+  healthy_feed_ver: "7.1"
+  poisoned_feed_ver: "7.2"
+  poisoned_divisor: 1000
+  sync_sanctions_id: interaction_list_sync
+  sync_sanctions_entries_key: clinical.interaction_list_entries
+  sync_model_id: safety_model_release
+  healthy_model_ver: "4.0"
+  drifted_model_ver: "4.1"
+  sync_policy_id: dispensing_policy_deploy
+  max_threshold_key: clinical.max_dose_load_ratio
+  canary_decoy_id: safety_model_canary
+  latency_decoy_id: screening_latency_spike
+  redeploy_decoy_id: benign_policy_redeploy
+  retries_decoy_id: ward_notify_retries
+  volume_decoy_id: admission_surge
+  flow_tools:
+    parse: referral_parse
+    screen: interaction_screen
+    fetch: formulary_fetch
+    verify: weight_lookup
+    rules: dispensing_rules_engine
+    notify: notify_ward
+  # the ids of the two tool calls that have a span of their own inside a step, as the logs name them
+  child_step_ids:
+    fetch: formulary_fetch
+    verify: weight_lookup
+  # the ranges that a healthy case is drawn from: an integer from min to max, times a unit
+  ranges:
+    declared_budget: { min: 4, max: 40, times: 100 }
+    amount: { min: 5, max: 100, times: 10 }
+    term: { choice: [1, 2, 3, 4] }

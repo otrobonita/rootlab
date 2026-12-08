@@ -1,0 +1,189 @@
+# Help window guide (RP-UX-056). Plain English, shown in this order above the control help.
+# Each paragraph is short. Control help texts are in help.en.yaml.
+
+sections:
+  - id: start
+    title: Quick start
+    paragraphs:
+      - >
+        Pick a template and a scenario, or turn the controls yourself. Then press
+        Generate dataset to create the data. When the validation lights are lit,
+        press Download dataset to get a zip file.
+
+  - id: layout
+    title: Panel and list view
+    paragraphs:
+      - >
+        On wide windows (1200 px and up) the controls are shown as a hardware
+        panel. On narrower windows, such as phones, the same controls are
+        shown as a list, grouped by section. The view follows the window width.
+        There is no switch.
+
+  - id: controls
+    title: Turning the controls
+    paragraphs:
+      - >
+        Knobs turn when you drag them up or down, with a mouse or a finger.
+        Switches turn on and off when you click them. With the keyboard, focus
+        a control and use the arrow keys to change its value.
+
+  - id: plant_eject
+    title: Dataset
+    paragraphs:
+      - >
+        Generate dataset creates the data from your scenario. It runs in a
+        background worker, so the page stays responsive while it works.
+      - >
+        Download dataset saves a zip file with the data, the ground truth
+        file, your scenario and a manifest. It is available only when the
+        validation lights pass. If you tick Counterfactual twin, the zip also contains a
+        copy of the data with the fault removed, in the twin folder. The twin is
+        explained in the next section.
+
+  - id: tests
+    title: Generate Tests
+    paragraphs:
+      - >
+        Generate Tests saves a zip for judging an analysis engine. It holds datasets
+        with real causes: a control, harder variants and two controls where nothing
+        should be found. It also holds checks of the data, two simple methods to
+        compare with, and a file that says what counts as a pass, written before
+        anything runs.
+      - >
+        A pass means the engine did better than the simple methods on this data.
+        It does not mean the engine works on your real traffic.
+
+  - id: twin
+    title: Counterfactual twin
+    paragraphs:
+      - >
+        The twin is a second copy of your data with the fault switched off. Both
+        copies use the same seed and the same scenario, so everything else is
+        identical. The only difference between them is the effect of the fault.
+      - >
+        Tick Counterfactual twin before you generate the dataset to include it.
+        The zip then has a
+        twin folder with traces.otlp.json and, when the signals include them,
+        logs.otlp.json and metrics.otlp.json.
+      - >
+        Use the twin as a control. Run your analysis on the main data and on the
+        twin. The twin has no fault, so a problem that shows up in the twin as
+        well is not caused by the fault.
+      - >
+        Leave the twin off when you want a harder test. A zip without the twin is
+        smaller, but there is nothing to compare against.
+
+  - id: causal_world
+    title: The causal world
+    paragraphs:
+      - >
+        Each scenario has a small world of causes behind it. Every value is
+        computed from the values that cause it, with some noise at each step.
+        The fault is a change to that world, for example a value that is
+        shifted, a value that is not passed on, or a step that reads an old value.
+      - >
+        Rootplant runs the world twice: once with the fault and once without it.
+        A trace is affected when its decision differs between the two runs. The
+        answer key, the chain and the size of the effect come from that comparison,
+        so they are measured, not chosen. Blast radius and path length are then not used.
+      - >
+        In the world, some values move with the outcome without causing it. That
+        is on purpose: a method that follows correlation alone points at them.
+      - >
+        Causal world is on by default. Turn it off in Advanced to make data as
+        Rootplant made it before. Your scenario file then says generation: legacy,
+        and the same seed gives the same bytes as before.
+
+  - id: validation
+    title: Validation lights
+    paragraphs:
+      - >
+        L1 checks that the files are valid OpenTelemetry. L2 checks that Ordinance
+        can read them. A lit light means the check passed. An off light means
+        there is a finding. Open its help to see what to fix.
+      - >
+        You can also upload a zip, json or yaml file to check it without
+        changing your scenario.
+
+  - id: causal_timeline
+    title: The Inspector
+    paragraphs:
+      - >
+        The Inspector has two tabs. Timeline is a preview of your scenario over
+        time: where the fault starts, how it spreads, where the problem shows
+        up, and where the decoys are. Traces draws up to four traces of the
+        dataset you generated, one at a time.
+      - >
+        Preview Summary opens a read-only view of what the download contains. It
+        starts with the planted trace as a waterfall, with the root cause marked,
+        then the counts and examples. It is for you as the designer, and it is
+        never part of the download.
+
+  - id: signals
+    title: "Signals: traces, logs and metrics"
+    paragraphs:
+      - >
+        Traces are the core of the dataset and are always included. Each trace
+        follows one request through the agents, step by step.
+      - >
+        Logs are timestamped messages written during a trace. Use them to read
+        the exact message behind a step, for example an error text. Logs are
+        included when the signals include logs.
+      - >
+        Metrics are numbers over time, such as request rate, error rate and
+        latency. They show that something changed and when, not why. Metrics
+        are included when the signals include metrics.
+      - >
+        Signals do not inject faults. The fault is set in its own section, and
+        the signals only decide which kinds of telemetry are written.
+
+  - id: zip_contents
+    title: What is in the zip
+    paragraphs:
+      - >
+        traces.otlp.json holds the telemetry. Give this file to your analysis
+        tool or to Ordinance. The files use one JSON object per line.
+      - >
+        ground-truth.json is the answer key. It names the real cause, so you can
+        check whether an analysis found it. Keep it away from the system you
+        are testing until you have a result.
+      - >
+        scenario.yaml is your scenario, and manifest.json lists every file with
+        its size and hash. logs.otlp.json is included when the signals include
+        logs.
+
+  - id: patches
+    title: Saving and loading scenarios
+    paragraphs:
+      - >
+        Export YAML saves your scenario as a file. Import YAML loads a saved
+        scenario and replaces the current one. An invalid file is rejected, and
+        the message says why.
+
+  - id: views
+    title: Simple and Advanced
+    paragraphs:
+      - >
+        Rootplant opens in the simple view: pick a scenario, a fault type and a
+        seed, then generate, download or send. Turn on Advanced in the header for
+        every control. Switching views changes nothing in your scenario.
+
+  - id: sending
+    title: Sending a dataset
+    paragraphs:
+      - >
+        Send gives the traces of the generated dataset to your trace gateway,
+        as your agents give it theirs. The answer key stays here. The gateway
+        cleans and signs the traces and sends them on to Ordinance, where you
+        ask Root Cause about the planted outcome. The arrow next to Send picks
+        another target, such as Ordinance, changes the address each one is sent to,
+        and takes the gateway's token. The token is never saved. Whatever the
+        target, only the traces are sent.
+
+  - id: privacy
+    title: Your data stays with you
+    paragraphs:
+      - >
+        Everything runs in your browser. Rootplant has no accounts and does not
+        store your files on a server. A dataset leaves your browser only when
+        you press Send, and only to the address shown in the Send menu.

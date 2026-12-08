@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs before every push, once `git config core.hooksPath .githooks` is set (see CONTRIBUTING.md).
+# A push publishes the history, and a published history can't be taken back, so the checks run first.
+set -e
+npm run --silent check
+node scripts/history-check.mjs --require-signed

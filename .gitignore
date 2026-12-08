@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-cli/
+.env
+.env.*
+!.env.example
+.vercel/
+coverage/
+test-results/
+playwright-report/
+
+# Private working notes never belong here
+fable/
+notes-*
+held-out-notes*

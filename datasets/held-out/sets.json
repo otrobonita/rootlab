@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "note": "One entry per held-out set: id, bundles, domain, made (YYYY-MM-DD) and sha256 of the files. The hash is added before the set is first used. No bundle, no answer key and no fault names are listed.",
+  "sets": []
+}

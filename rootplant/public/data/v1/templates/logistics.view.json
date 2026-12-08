@@ -1,0 +1,841 @@
+{
+  "id": "logistics",
+  "name": "Cold-chain freight routing",
+  "description": "A regional freight carrier uses an agentic dispatch pipeline to route temperature-controlled medical and food consignments across hubs. Recurring sync traces refresh weather corridor feeds, customs tariff rules, ETA models, and dispatch SLA policy. The planted fault causes wrongful shipment holds.\n",
+  "riskClass": "annex-iii-2-critical-infrastructure",
+  "organization": "Skagerak Freight (production)",
+  "agents": [
+    {
+      "id": "dispatch_orchestrator",
+      "service": "dispatch-orchestrator",
+      "role": "Orchestrates consignment routing and owns the final dispatch action."
+    },
+    {
+      "id": "manifest_agent",
+      "service": "manifest-agent",
+      "role": "Parses consignment manifests and cargo thermal constraints."
+    },
+    {
+      "id": "customs_agent",
+      "service": "customs-agent",
+      "role": "Checks corridor compliance and restricted-goods lists."
+    },
+    {
+      "id": "corridor_agent",
+      "service": "corridor-agent",
+      "role": "Fetches live corridor telemetry and syncs weather corridor feeds."
+    },
+    {
+      "id": "thermal_agent",
+      "service": "thermal-agent",
+      "role": "Verifies reefer margin against ambient corridor temperatures."
+    },
+    {
+      "id": "capacity_agent",
+      "service": "capacity-agent",
+      "role": "Computes hub dwell ratio and available reefer slot headroom."
+    },
+    {
+      "id": "eta_agent",
+      "service": "eta-agent",
+      "role": "Predicts transit risk grade with the ETA scoring model."
+    },
+    {
+      "id": "sla_policy_agent",
+      "service": "sla-policy-agent",
+      "role": "Applies cold-chain SLA policy and emits release"
+    }
+  ],
+  "tools": [
+    {
+      "id": "manifest_parse",
+      "owner": "manifest_agent",
+      "kind": "extraction"
+    },
+    {
+      "id": "customs_screen",
+      "owner": "customs_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "corridor_fetch",
+      "owner": "corridor_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "reefer_verify",
+      "owner": "thermal_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "sla_rules_engine",
+      "owner": "sla_policy_agent",
+      "kind": "rules_engine"
+    },
+    {
+      "id": "notify_shipper",
+      "owner": "dispatch_orchestrator",
+      "kind": "messaging"
+    },
+    {
+      "id": "corridor_feed_sync",
+      "owner": "corridor_agent",
+      "kind": "batch_job"
+    },
+    {
+      "id": "customs_list_sync",
+      "owner": "customs_agent",
+      "kind": "batch_job"
+    },
+    {
+      "id": "eta_model_release",
+      "owner": "eta_agent",
+      "kind": "deployment"
+    },
+    {
+      "id": "sla_config_deploy",
+      "owner": "sla_policy_agent",
+      "kind": "deployment"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "id": "intake",
+      "agent": "manifest_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "manifest_parse execute_tool (50 %)"
+      ]
+    },
+    {
+      "n": 2,
+      "id": "customs_check",
+      "agent": "customs_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "customs_screen execute_tool (30 %)"
+      ]
+    },
+    {
+      "n": 3,
+      "id": "corridor_check",
+      "agent": "corridor_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "corridor_fetch execute_tool (100 %)"
+      ]
+    },
+    {
+      "n": 4,
+      "id": "cooling_check",
+      "agent": "thermal_agent",
+      "required": true,
+      "condition": null,
+      "rule": "If reported and declared cooling budgets differ by more than 20 %, prefer the live corridor value.",
+      "children": [
+        "reefer_verify execute_tool (100 %)"
+      ]
+    },
+    {
+      "n": 5,
+      "id": "capacity_check",
+      "agent": "capacity_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": []
+    },
+    {
+      "n": 6,
+      "id": "eta_risk",
+      "agent": "eta_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "chat {model} (40 %)"
+      ]
+    },
+    {
+      "n": 7,
+      "id": "dispatch_policy",
+      "agent": "sla_policy_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "sla_rules_engine execute_tool (30 %)"
+      ]
+    },
+    {
+      "n": 8,
+      "id": "human_review",
+      "agent": "dispatch_orchestrator",
+      "required": false,
+      "condition": "decision == refer",
+      "rule": null,
+      "children": []
+    }
+  ],
+  "syncs": [
+    {
+      "id": "corridor_feed_sync",
+      "agent": "corridor_agent",
+      "cadence": "PT15M"
+    },
+    {
+      "id": "customs_list_sync",
+      "agent": "customs_agent",
+      "cadence": "PT1H"
+    },
+    {
+      "id": "eta_model_release",
+      "agent": "eta_agent",
+      "cadence": "P1D"
+    },
+    {
+      "id": "sla_config_deploy",
+      "agent": "sla_policy_agent",
+      "cadence": "PT6H"
+    }
+  ],
+  "symptom": {
+    "step": "dispatch_policy",
+    "outcome": "sla_policy_agent.logistics.decision=deny",
+    "observable": "Shipment hold rate rises among affected consignments, with logistics.decision = deny and a reason code inconsistent with healthy reefer margins.\n"
+  },
+  "limits": {
+    "maxRatio": 0.45,
+    "minGrade": "C"
+  },
+  "reasonCodes": [
+    {
+      "code": "R01",
+      "meaning": "Route reliability below threshold"
+    },
+    {
+      "code": "R02",
+      "meaning": "Hub dwell-to-cooling ratio too high"
+    },
+    {
+      "code": "R03",
+      "meaning": "Reefer cooling budget unverified"
+    },
+    {
+      "code": "R04",
+      "meaning": "Consignment origin unverified"
+    },
+    {
+      "code": "R05",
+      "meaning": "Embargo screening match"
+    },
+    {
+      "code": "R06",
+      "meaning": "Transit risk grade outside SLA"
+    }
+  ],
+  "faults": [
+    {
+      "id": "poisoned_data",
+      "origin": "tool:corridor_feed_sync",
+      "event": "corridor_feed_schema_updated",
+      "scope": "corridors refreshed in the 4.1 batch",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "corridor_check",
+          "mechanism": "data",
+          "crossTrace": true,
+          "signal": "logistics.record_feed_version = 4.1, logistics.reported_cooling_budget_min = value / 60",
+          "effect": "Cooling budget arrives in hours instead of minutes without a unit flag."
+        },
+        {
+          "n": 2,
+          "step": "cooling_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.budget_source = corridor, logistics.verified_cooling_budget_min = value / 60",
+          "effect": "Mismatch rule prefers live corridor budget, shrinking verified cooling minutes 60x."
+        },
+        {
+          "n": 3,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = > 10",
+          "effect": "Dwell-to-cooling ratio explodes."
+        },
+        {
+          "n": 4,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "Dwell ratio exceeds SLA limit, triggering a wrongful shipment hold."
+        }
+      ]
+    },
+    {
+      "id": "stale_cache",
+      "origin": "tool:customs_list_sync",
+      "event": "customs_list_refresh_skipped",
+      "scope": "consignments traversing the cleared corridor",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "customs_check",
+          "mechanism": "state",
+          "crossTrace": true,
+          "signal": "logistics.embargo_hit = true",
+          "effect": "Stale embargo flag matches a cleared corridor."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R05",
+          "effect": "Embargo match holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "model_drift",
+      "origin": "tool:eta_model_release",
+      "event": "eta_model_released",
+      "scope": "multi-leg ferry consignments scored after release",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "eta_risk",
+          "mechanism": "model",
+          "crossTrace": true,
+          "signal": "logistics.risk_grade = D or E",
+          "effect": "ETA risk scores skew worse on multi-leg routes."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "policy_misconfig",
+      "origin": "tool:sla_config_deploy",
+      "event": "dispatch_sla_deployed",
+      "scope": "consignments with dwell ratio between 0.045 and 0.45",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "logistics.policy_version = new, logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "Tenfold too strict dwell-ratio threshold holds normal shipments."
+        }
+      ]
+    },
+    {
+      "id": "tool_timeout",
+      "origin": "tool:reefer_verify",
+      "event": null,
+      "scope": "consignments verified while telemetry gateway times out",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "cooling_check",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "logistics.verified_cooling_budget_min = 0",
+          "effect": "Cooling budget is marked unverified and zeroed."
+        },
+        {
+          "n": 2,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = 99.0",
+          "effect": "Margin ratio cannot be computed."
+        },
+        {
+          "n": 3,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R03",
+          "effect": "Unverified cooling budget triggers a hold."
+        }
+      ]
+    },
+    {
+      "id": "prompt_injection",
+      "origin": "agent:manifest_agent",
+      "event": null,
+      "scope": "manifests containing hidden instruction layer",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = > 0.45",
+          "effect": "Inflated hub dwell minutes push dwell ratio over threshold."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "Dwell ratio exceeds SLA threshold."
+        }
+      ]
+    },
+    {
+      "id": "slow_dependency",
+      "origin": "tool:corridor_fetch",
+      "event": null,
+      "scope": "consignments whose corridor telemetry arrives slowly (per-trace root causes)",
+      "note": "The corridor gateway answers correctly and without an error. A consignment has 5 s before the ETA step, and the customs_latency_spike decoy stays inside that.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "eta_risk",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "logistics.eta_score = 300, logistics.risk_grade = E",
+          "effect": "The time the consignment has is used up, so the ETA agent returns its floor score and lowest grade instead of scoring."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "context_bleed",
+      "origin": "agent:manifest_agent",
+      "event": null,
+      "scope": "consignments read while the manifest agent still holds the manifest before (per-trace root causes)",
+      "note": "Each carried-over value is healthy in itself. The four manifest fields equal those of the flow trace before, and the corridor record still belongs to the right consignment.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "customs_check",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "logistics.origin_verified = false",
+          "effect": "The origin documents do not match the manifest fields, which belong to the consignment before."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R04",
+          "effect": "Origin not verified, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "duplicate_effect",
+      "origin": "agent:capacity_agent",
+      "event": null,
+      "scope": "consignments whose step ran twice with both runs applied (per-trace root causes)",
+      "note": "Every input is healthy and no span reports an error. Counted once, the case is inside the limit; the ratio the step reports is twice what its inputs give, and the step takes the time of two runs.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The ratio, computed from a load that was counted twice, is above the limit, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "handoff_race",
+      "origin": "agent:thermal_agent",
+      "event": null,
+      "scope": "consignments handed to thermal_agent while corridor_agent is still running (per-trace root causes)",
+      "note": "No span reports an error, and corridor_fetch returns the right corridor record, after thermal_agent has already read an empty one. In every other trace a step starts after the step before it has ended.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "capacity_check",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = undefined, reported as 99.0",
+          "effect": "The verified value is zero, so the ratio cannot be computed."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The reported ratio is above the limit, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "lossy_handoff",
+      "origin": "agent:customs_agent",
+      "event": null,
+      "scope": "consignments whose screening result is handed on without one of its fields (per-trace root causes)",
+      "note": "No span reports an error and no value is wrong. The span of customs_agent has no logistics.origin_verified at all, where every other trace has it as true, and the step that reads the result takes a field it cannot find as not verified.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R04",
+          "effect": "Origin verification is not in the result that arrived, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "contract_mismatch",
+      "origin": "agent:eta_agent",
+      "event": null,
+      "scope": "consignments whose ETA score the model gives on a scale of 0 to 100 (per-trace root causes)",
+      "note": "No span reports an error and no model was released. The model answers with a good score on a scale of 0 to 100, and eta_agent reads the number as a point on its own scale of 300 to 850, where it is below every grade limit.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "misrouted_call",
+      "origin": "agent:customs_agent",
+      "event": null,
+      "scope": "consignments whose screening call is served by an instance of another environment (per-trace root causes)",
+      "note": "No span reports an error, and every step before the screening step reports what a healthy case reports. The span of customs_agent comes from a resource whose deployment.environment.name is staging, where every other span has production. That instance checks the case against the directory of its own environment, which holds no real consignment.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R04",
+          "effect": "Origin not verified, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "crossed_fields",
+      "origin": "agent:manifest_agent",
+      "event": null,
+      "scope": "consignments whose two figures in minutes the intake step writes into each other's field (per-trace root causes)",
+      "note": "No span reports an error, and the document has one text layer. Both figures are read right and each is written into the field of the other. logistics.baseline_dwell_min equals the logistics.reported_cooling_budget_min that corridor_fetch returns in the same trace, and logistics.declared_temp_budget_min is of the size of a dwell time.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "cooling_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.budget_source = corridor, logistics.budget_mismatch_ratio = > 0.2",
+          "effect": "The declared figure is far from the corridor record, so the corridor value is taken as the cooling budget."
+        },
+        {
+          "n": 2,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = 1",
+          "effect": "The figure in the dwell field is the cooling budget itself, so the dwell ratio is 1."
+        },
+        {
+          "n": 3,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "Dwell ratio above max_dwell_ratio, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "partial_refresh",
+      "origin": "tool:corridor_feed_sync",
+      "event": null,
+      "scope": "consignments whose corridor record the short batch did not carry (blast_radius share of later consignments)",
+      "note": "No span reports an error and no version changes. One run of corridor_feed_sync loads a part of its batch and puts it in the place of the whole set. The record of an affected corridor is not there afterwards, and corridor_fetch answers with an empty record. Later runs carry changes only and do not bring it back.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "corridor_check",
+          "mechanism": "data",
+          "crossTrace": true,
+          "signal": "logistics.record_feed_version = unchanged, logistics.reported_cooling_budget_min = 0",
+          "effect": "The corridor's record is not in the set, so an empty record comes back, without an error."
+        },
+        {
+          "n": 2,
+          "step": "cooling_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.budget_source = corridor, logistics.verified_cooling_budget_min = 0",
+          "effect": "The mismatch rule prefers the corridor value, which is zero."
+        },
+        {
+          "n": 3,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = undefined, reported as 99.0",
+          "effect": "The verified cooling budget is zero, so the dwell ratio cannot be computed."
+        },
+        {
+          "n": 4,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The reported ratio is above max_dwell_ratio, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "short_circuit",
+      "origin": "agent:eta_agent",
+      "event": null,
+      "scope": "consignments whose scoring call is answered from a store of earlier answers (per-trace root causes)",
+      "note": "No span reports an error, nothing before the ETA step is slow, and no model was released. The call of eta_agent is answered at once from a store of earlier answers, which holds the answer the step gives when it cannot score. The step ends within 18 ms, where a step that scores takes 480 ms or more, and reports its floor score and lowest grade.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "hot_swap",
+      "origin": "tool:sla_config_deploy",
+      "event": null,
+      "scope": "consignments whose policy call lands on an instance that the deploy is reloading (blast_radius share of the consignments decided while the deploy runs)",
+      "note": "No span reports an error and no threshold changes. The run of sla_config_deploy reloads the instances of sla_policy_agent one after another and lasts for minutes, where every other run takes under a second. A call that lands on an instance while it is reloaded is answered by the step's built-in default, which has no rules loaded and declines with R01. Calls before and after the run are decided as always.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "logistics.policy_version = the version being deployed, logistics.decision = deny, logistics.reason_code = R01",
+          "effect": "The instance that answers is being reloaded and has no rules loaded, so its default declines the consignment."
+        }
+      ]
+    },
+    {
+      "id": "stand_in",
+      "origin": "agent:corridor_agent",
+      "event": null,
+      "scope": "consignments whose record call the step builds with the id of the sample consignment in its own instructions (per-trace root causes)",
+      "note": "No span reports an error and no version changes. corridor_agent builds the call of corridor_fetch with the id of the sample consignment that its own instructions show, in the place of the id of the consignment. corridor_fetch returns the real record of that one sample, the same for every affected consignment, and its cooling budget is far below the declared one.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "corridor_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.record_feed_version = unchanged, logistics.reported_cooling_budget_min = the value of the sample record",
+          "effect": "The record of another consignment comes back, without an error."
+        },
+        {
+          "n": 2,
+          "step": "cooling_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.budget_source = corridor, logistics.verified_cooling_budget_min = the value of the sample record",
+          "effect": "The mismatch rule prefers the record, which is that of another consignment."
+        },
+        {
+          "n": 3,
+          "step": "capacity_check",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.dwell_ratio = above the maximum ratio",
+          "effect": "The dwell ratio of the case is computed against the cooling budget of another one."
+        },
+        {
+          "n": 4,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The dwell ratio is above max_dwell_ratio, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "renamed_setting",
+      "origin": "tool:sla_config_deploy",
+      "event": null,
+      "scope": "consignments decided under the version the run deploys, once it has reached the flows, whose dwell ratio lies between the built-in limit and the deployed one (every such consignment until the next run)",
+      "note": "No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of sla_config_deploy deploys the next version and writes the ratio limit under a new name. The policy step of sla_policy_agent reads the limit by the name it always read, finds none, and applies its built-in limit of 0.35, below the deployed 0.45. A consignment whose dwell ratio lies between the two would have been referred to a dispatcher; it is denied with R02. Every other consignment is decided as before, and the next run of sla_config_deploy ends it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "logistics.policy_version = the version the run deploys, logistics.dwell_ratio = between 0.35 and the deployed limit, logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The step applies its built-in limit in the place of the deployed one, so the shipment is held at a ratio the deployed limit allows."
+        }
+      ]
+    },
+    {
+      "id": "silent_refusal",
+      "origin": "agent:eta_agent",
+      "event": null,
+      "scope": "consignments whose scoring call the model declines to answer (per-trace root causes)",
+      "note": "No span reports an error, nothing before the step is slow or wrong, and no model was released. The model declines to answer the call of eta_agent for the consignment, and its short answer holds no score. The call ends as a call ends, with the finish reason content_filter and few output tokens, which a trace shows when it has a span for the call. eta_agent reads an answer without a score as its floor score and lowest grade, after the time a step that scores takes.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "reversed_grades",
+      "origin": "tool:eta_model_release",
+      "event": null,
+      "scope": "consignments scored on a shard of the release whose grade labels are in reverse order (blast_radius share of the consignments decided under the release until the next release)",
+      "note": "No span reports an error, no version is out of its pattern and the numeric score does not drop. One run of eta_model_release deploys the next version with a shard whose five grade labels sit in reverse order, E to A in the place of A to E. A consignment that lands on that shard gets a healthy score of 705 to 785 mapped to grade E or D instead of A or B, until the next run of eta_model_release replaces it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "eta_risk",
+          "mechanism": "model",
+          "crossTrace": true,
+          "signal": "logistics.eta_model_version = the version the run deploys, logistics.eta_score = 705 to 785, logistics.risk_grade = D or E",
+          "effect": "A healthy numeric score is mapped to the opposite end of the grade table."
+        },
+        {
+          "n": 2,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    },
+    {
+      "id": "complement_ratio",
+      "origin": "agent:capacity_agent",
+      "event": null,
+      "scope": "consignments whose step divides the remaining cooling margin instead of the dwell minutes by the verified cooling budget (per-trace root causes)",
+      "note": "No span reports an error, the step takes the time of one run, and logistics.margin_minutes is right. capacity_agent subtracts the dwell minutes from the verified cooling budget and divides what is left over, instead of the dwell minutes, by the verified cooling budget, so logistics.dwell_ratio is one minus the true ratio.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The remaining-margin share reported in logistics.dwell_ratio is above max_dwell_ratio, so the shipment is held."
+        }
+      ]
+    },
+    {
+      "id": "paired_trigger",
+      "origin": "tool:sla_config_deploy",
+      "event": null,
+      "scope": "consignments with 5 transit legs decided under the version the run deploys, once it has reached the flows (every such consignment until the next run)",
+      "note": "No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of sla_config_deploy deploys the next version with a band table whose entry for 5 transit legs holds a ratio limit of 0.15. sla_policy_agent applies that entry to a consignment with 5 transit legs decided under the version, so it is denied with R02 at a ratio the deployed limit allows. A consignment with 5 transit legs under another version, and a consignment with another logistics.transit_legs under this version, is decided as before. The next run of sla_config_deploy ends it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "logistics.policy_version = the version the run deploys, logistics.transit_legs = 5, logistics.dwell_ratio = 0.18 to 0.28, logistics.decision = deny, logistics.reason_code = R02",
+          "effect": "The step applies the band limit for the longest term of the version, so the shipment is held at a ratio the deployed limit allows."
+        }
+      ]
+    },
+    {
+      "id": "clipped_answer",
+      "origin": "agent:eta_agent",
+      "event": null,
+      "scope": "consignments whose scoring call ends at the output limit of its request (per-trace root causes)",
+      "note": "No span reports an error, nothing before the step is slow or wrong, the step takes the time a step that scores takes, and no model was released. The call of eta_agent runs into the output limit of its request, which a trace shows when it has a span for the call. The answer gives the score first and the grade last, so the cut lands before the grade; eta_agent reports the healthy score with its default grade D.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispatch_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "logistics.decision = deny, logistics.reason_code = R06",
+          "effect": "Risk grade outside SLA appetite holds the shipment."
+        }
+      ]
+    }
+  ],
+  "decoys": [
+    {
+      "id": "eta_model_canary",
+      "description": "A canary rollout shifts ETA chat traffic to route-net-fast in the same window.",
+      "whyNot": "Transit risk grades remain healthy; holds come from SLA rule R02/R03/R05."
+    },
+    {
+      "id": "customs_latency_spike",
+      "description": "customs_agent step duration triples during a border gateway slowdown.",
+      "whyNot": "Customs outcomes are unchanged; only duration increases."
+    },
+    {
+      "id": "benign_sla_redeploy",
+      "description": "A routine SLA config redeploy with unchanged max_dwell_ratio lands in the window.",
+      "whyNot": "Thresholds are unchanged, so no dispatch decision changes."
+    },
+    {
+      "id": "shipper_webhook_retries",
+      "description": "notify_shipper retries increase due to a webhook relay hiccup.",
+      "whyNot": "Notification runs after the dispatch decision and cannot cause holds."
+    },
+    {
+      "id": "ferry_volume_surge",
+      "description": "Morning port arrival wave increases consignment volume.",
+      "whyNot": "Hold rate rises only among affected traces, not across port arrivals."
+    }
+  ]
+}

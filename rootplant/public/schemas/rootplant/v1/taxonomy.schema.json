@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/taxonomy.schema.json",
+  "title": "Rootplant domain taxonomy",
+  "description": "Defines the canonical taxonomy for industries, risk classes, fault types, causal mechanisms, reason codes, and default thresholds used by Rootplant templates and bundles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "updated_at",
+    "industries",
+    "risk_classes",
+    "fault_types",
+    "causal_mechanisms",
+    "reason_codes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "SemVer version of the taxonomy schema."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when this taxonomy snapshot was generated."
+    },
+    "industries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "sublabel",
+          "description",
+          "risk_class",
+          "template_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["banking", "manufacturing", "healthcare", "retail", "insurance", "defence", "other"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "sublabel": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 128
+          },
+          "description": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 256
+          },
+          "risk_class": {
+            "type": "string"
+          },
+          "template_id": {
+            "type": "string",
+            "enum": ["credit", "logistics", "healthcare", "energy", "public-sector"]
+          },
+          "rules": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "default_thresholds": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "risk_classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "framework", "tier"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "framework": { "type": "string" },
+          "tier": { "type": "string" }
+        }
+      }
+    },
+    "fault_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "mechanism", "default_blast_radius"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "mechanism": { "type": "string" },
+          "default_blast_radius": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "causal_mechanisms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "name", "category"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^R\\d{2}$" },
+          "name": { "type": "string" },
+          "category": { "type": "string" }
+        }
+      }
+    }
+  }
+}

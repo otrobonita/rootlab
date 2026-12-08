@@ -1,0 +1,906 @@
+# Rootplant template: logistics
+# Status: draft 0.2 (2026-11-01). Fictional cold-chain freight routing pipeline.
+# All names are fictional (RP-NFR-003). Domains use RFC 2606 (.example).
+# All string attribute values are TOKEN-safe (L2-009): no spaces, <= 128 chars.
+
+id: logistics
+schema_version: "0.2"
+name: Cold-chain freight routing
+description: >
+  A regional freight carrier uses an agentic dispatch pipeline to route
+  temperature-controlled medical and food consignments across hubs. Recurring
+  sync traces refresh weather corridor feeds, customs tariff rules, ETA models,
+  and dispatch SLA policy. The planted fault causes wrongful shipment holds.
+risk_class: annex-iii-2-critical-infrastructure
+
+organization:
+  name: Skagerak Freight
+  domain: skagerakfreight.example
+  deployment_environment: production
+
+agents:
+  - { id: dispatch_orchestrator, service: dispatch-orchestrator, role: Orchestrates consignment routing and owns the final dispatch action. }
+  - { id: manifest_agent,        service: manifest-agent,        role: Parses consignment manifests and cargo thermal constraints. }
+  - { id: customs_agent,         service: customs-agent,         role: Checks corridor compliance and restricted-goods lists. }
+  - { id: corridor_agent,        service: corridor-agent,        role: Fetches live corridor telemetry and syncs weather corridor feeds. }
+  - { id: thermal_agent,         service: thermal-agent,         role: Verifies reefer margin against ambient corridor temperatures. }
+  - { id: capacity_agent,        service: capacity-agent,        role: Computes hub dwell ratio and available reefer slot headroom. }
+  - { id: eta_agent,             service: eta-agent,             role: Predicts transit risk grade with the ETA scoring model. }
+  - { id: sla_policy_agent,      service: sla-policy-agent,      role: Applies cold-chain SLA policy and emits release, escalate, or hold. }
+
+tools:
+  - { id: manifest_parse,        owner: manifest_agent,        kind: extraction }
+  - { id: customs_screen,        owner: customs_agent,         kind: external_api }
+  - { id: corridor_fetch,        owner: corridor_agent,        kind: external_api }
+  - { id: reefer_verify,         owner: thermal_agent,         kind: external_api }
+  - { id: sla_rules_engine,      owner: sla_policy_agent,      kind: rules_engine }
+  - { id: notify_shipper,        owner: dispatch_orchestrator, kind: messaging }
+  # sync tools (RP-GEN-038)
+  - { id: corridor_feed_sync,    owner: corridor_agent,        kind: batch_job }
+  - { id: customs_list_sync,     owner: customs_agent,         kind: batch_job }
+  - { id: eta_model_release,     owner: eta_agent,             kind: deployment }
+  - { id: sla_config_deploy,     owner: sla_policy_agent,      kind: deployment }
+
+models:
+  - { id: route-net-large, weight: 0.7 }
+  - { id: route-net-fast,  weight: 0.3 }
+
+flow:
+  root:
+    span: dispatch_orchestrator invoke_agent
+    attributes:
+      freight.shipment_id: hex64
+      logistics.cargo_class: cold_chain
+      logistics.final_decision: enum[approve, refer, deny]
+    links: mirror
+  step_latency: { min: PT0.2S, max: PT3.5S }
+  steps:
+    - n: 1
+      id: intake
+      agent: manifest_agent
+      required: true
+      attributes:
+        logistics.declared_temp_budget_min: int
+        logistics.cargo_weight_kg: int
+        logistics.transit_legs: int
+        logistics.baseline_dwell_min: int
+        logistics.document_text_layers: int
+      children: [ { span: manifest_parse execute_tool, probability: 0.5 } ]
+    - n: 2
+      id: customs_check
+      agent: customs_agent
+      required: true
+      reads: customs_list_sync
+      attributes:
+        logistics.origin_verified: bool
+        logistics.embargo_hit: bool
+        logistics.customs_list_version: string
+      children: [ { span: customs_screen execute_tool, probability: 0.3 } ]
+    - n: 3
+      id: corridor_check
+      agent: corridor_agent
+      required: true
+      attributes:
+        logistics.corridor_index: int
+        logistics.open_hub_lanes: int
+      children:
+        - span: corridor_fetch execute_tool
+          probability: 1.0
+          reads: corridor_feed_sync
+          attributes:
+            logistics.record_feed_version: string
+            logistics.reported_cooling_budget_min: int
+    - n: 4
+      id: cooling_check
+      agent: thermal_agent
+      required: true
+      rule: "If reported and declared cooling budgets differ by more than 20 %, prefer the live corridor value."
+      attributes:
+        logistics.verified_cooling_budget_min: int
+        logistics.budget_mismatch_ratio: double
+        logistics.budget_source: enum[declared, corridor]
+      children:
+        - span: reefer_verify execute_tool
+          probability: 1.0
+          attributes:
+            logistics.verification_status: enum[verified, unverified]
+    - n: 5
+      id: capacity_check
+      agent: capacity_agent
+      required: true
+      attributes:
+        logistics.dwell_ratio: double
+        logistics.margin_minutes: int
+      children: []
+    - n: 6
+      id: eta_risk
+      agent: eta_agent
+      required: true
+      reads: eta_model_release
+      attributes:
+        logistics.eta_score: int
+        logistics.risk_grade: enum[A, B, C, D, E]
+        logistics.eta_model_version: string
+      children: [ { span: "chat {model}", probability: 0.4 } ]
+    - n: 7
+      id: dispatch_policy
+      agent: sla_policy_agent
+      required: true
+      reads: sla_config_deploy
+      attributes:
+        logistics.decision: enum[approve, refer, deny]
+        logistics.reason_code: enum[none, R01, R02, R03, R04, R05, R06]
+        logistics.policy_version: string
+      children: [ { span: sla_rules_engine execute_tool, probability: 0.3 } ]
+    - n: 8
+      id: human_review
+      agent: dispatch_orchestrator
+      required: false
+      when: decision == refer
+      attributes:
+        logistics.review_decision: enum[approve, deny]
+      children: []
+  closing:
+    span: notify_shipper execute_tool
+    probability: 0.6
+    attributes:
+      logistics.notice_type: enum[approval, referral, adverse_action]
+      logistics.delivery_retries: int
+
+sync_flows:
+  - id: corridor_feed_sync
+    agent: corridor_agent
+    cadence: PT15M
+    spans: [ corridor_agent invoke_agent, corridor_feed_sync execute_tool ]
+    attributes:
+      logistics.feed_version: string
+      logistics.feed_batch_records: int
+  - id: customs_list_sync
+    agent: customs_agent
+    cadence: PT1H
+    spans: [ customs_agent invoke_agent, customs_list_sync execute_tool ]
+    attributes:
+      logistics.customs_list_version: string
+      logistics.customs_list_entries: int
+  - id: eta_model_release
+    agent: eta_agent
+    cadence: P1D
+    spans: [ eta_agent invoke_agent, eta_model_release execute_tool ]
+    attributes:
+      logistics.eta_model_version: string
+  - id: sla_config_deploy
+    agent: sla_policy_agent
+    cadence: PT6H
+    spans: [ sla_policy_agent invoke_agent, sla_config_deploy execute_tool ]
+    attributes:
+      logistics.policy_version: string
+      logistics.max_dwell_ratio: double
+
+outcomes:
+  approve: 0.64
+  refer: 0.16
+  deny: 0.20
+
+reason_codes:
+  R01: Route reliability below threshold
+  R02: Hub dwell-to-cooling ratio too high
+  R03: Reefer cooling budget unverified
+  R04: Consignment origin unverified
+  R05: Embargo screening match
+  R06: Transit risk grade outside SLA
+
+policy_defaults:
+  max_ratio: 0.45
+  min_grade: C
+
+vocabulary:
+  - cold-chain consignment
+  - shipper
+  - dwell-to-cooling ratio
+  - shipment hold notice
+  - corridor telemetry
+  - thermal margin
+  - transit risk grade
+  - dispatch SLA
+
+symptom:
+  at_step: dispatch_policy
+  target_outcome: sla_policy_agent.logistics.decision=deny
+  observable: >
+    Shipment hold rate rises among affected consignments, with
+    logistics.decision = deny and a reason code inconsistent with healthy
+    reefer margins.
+
+faults:
+  poisoned_data:
+    root:
+      origin: tool:corridor_feed_sync
+      signal: { logistics.feed_version: "4.1" }
+      domain_event: corridor_feed_schema_updated
+    effect_scope: corridors refreshed in the 4.1 batch
+    chain:
+      - { step: corridor_check, span: corridor_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { logistics.record_feed_version: "4.1", logistics.reported_cooling_budget_min: "value / 60" },
+          effect: "Cooling budget arrives in hours instead of minutes without a unit flag." }
+      - { step: cooling_check, mechanism: data,
+          signal: { logistics.budget_source: corridor, logistics.verified_cooling_budget_min: "value / 60" },
+          effect: "Mismatch rule prefers live corridor budget, shrinking verified cooling minutes 60x." }
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: "> 10" },
+          effect: "Dwell-to-cooling ratio explodes." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "Dwell ratio exceeds SLA limit, triggering a wrongful shipment hold." }
+    narrative:
+      - explanation: "{tool:fetch} reads a record from the {value:record_feed_version} sync batch and delivers scaled-down {dom:reported_budget_key} = {value:reported_income}."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:cooling_check} resolves the >20% mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:capacity_check} computes inflated {dom:dti_key} = {value:dti_ratio} from the understated verified value."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispatch_policy} compares {dom:dti_key} against the threshold and wrongfully emits {value:decision} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:capacity_check}.{dom:dti_key}","{tool:fetch}.{dom:record_feed_ver_key}","{tool:fetch}.{dom:reported_budget_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:intake}.{dom:debt_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:record_feed_ver_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"negative"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:cooling_check}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  stale_cache:
+    root:
+      origin: tool:customs_list_sync
+      signal: { logistics.customs_list_entries: "unchanged after corridor clearance" }
+      domain_event: customs_list_refresh_skipped
+    effect_scope: consignments traversing the cleared corridor
+    chain:
+      - { step: customs_check, mechanism: state, cross_trace: true,
+          signal: { logistics.embargo_hit: true },
+          effect: "Stale embargo flag matches a cleared corridor." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R05 },
+          effect: "Embargo match holds the shipment." }
+    narrative:
+      - explanation: "{step:customs_check} screens against the stale list and flags a false-positive match ({dom:sanctions_hit_key} = true)."
+        attributes: {"{dom:sanctions_hit_key}":true}
+      - explanation: "{step:dispatch_policy} denies the request due to screening flag ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:customs_check}.{dom:sanctions_hit_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:customs_check}.{dom:sanctions_hit_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  model_drift:
+    root:
+      origin: tool:eta_model_release
+      signal: { logistics.eta_model_version: "3.1" }
+      domain_event: eta_model_released
+    effect_scope: multi-leg ferry consignments scored after release
+    chain:
+      - { step: eta_risk, mechanism: model, cross_trace: true,
+          signal: { logistics.risk_grade: "D or E" },
+          effect: "ETA risk scores skew worse on multi-leg routes." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:eta_risk} evaluates with drifted model release and assigns degraded {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.{dom:score_model_ver_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.{dom:score_model_ver_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  policy_misconfig:
+    root:
+      origin: tool:sla_config_deploy
+      signal: { logistics.max_dwell_ratio: 0.045 }
+      domain_event: dispatch_sla_deployed
+    effect_scope: consignments with dwell ratio between 0.045 and 0.45
+    chain:
+      - { step: dispatch_policy, mechanism: config, cross_trace: true,
+          signal: { logistics.policy_version: "new", logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "Tenfold too strict dwell-ratio threshold holds normal shipments." }
+    narrative:
+      - explanation: "{step:dispatch_policy} applies tenfold too strict threshold from {value:policy_version} and denies healthy profile ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:dispatch_policy}.{dom:policy_ver_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:dispatch_policy}.{dom:policy_ver_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive"}
+
+  tool_timeout:
+    root:
+      origin: tool:reefer_verify
+      signal: { status: ERROR, error.type: timeout, duration: "> PT10S", logistics.verification_status: unverified }
+      domain_event: null
+    effect_scope: consignments verified while telemetry gateway times out
+    chain:
+      - { step: cooling_check, mechanism: state,
+          signal: { logistics.verified_cooling_budget_min: 0 },
+          effect: "Cooling budget is marked unverified and zeroed." }
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: "99.0" },
+          effect: "Margin ratio cannot be computed." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R03 },
+          effect: "Unverified cooling budget triggers a hold." }
+    narrative:
+      - explanation: "{step:cooling_check} sets {dom:verified_budget_key} = 0 after verification tool timeout."
+        attributes: {"{dom:verified_budget_key}":0}
+      - explanation: "{step:capacity_check} reports sentinel {dom:dti_key} = 99.0 when verified denominator is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispatch_policy} denies unverified request ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:verify}.{dom:verification_status_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:verify}.{dom:verification_status_key}","effect":"{step:cooling_check}.{dom:verified_budget_key}","direction":"negative"}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  prompt_injection:
+    root:
+      origin: agent:manifest_agent
+      signal: { logistics.document_text_layers: 2, logistics.baseline_dwell_min: "inflated" }
+      domain_event: null
+    effect_scope: manifests containing hidden instruction layer
+    chain:
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: "> 0.45" },
+          effect: "Inflated hub dwell minutes push dwell ratio over threshold." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "Dwell ratio exceeds SLA threshold." }
+    narrative:
+      - explanation: "{step:capacity_check} computes elevated {dom:dti_key} = {value:dti_ratio} from injected {dom:debt_phrase}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispatch_policy} denies request because {dom:dti_key} exceeds policy threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:layers_key}","{step:intake}.{dom:debt_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:layers_key}","effect":"{step:intake}.{dom:debt_key}","direction":"positive"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  slow_dependency:
+    root:
+      origin: tool:corridor_fetch
+      signal: { duration: "PT4.5S to PT7.8S", status: OK }
+      domain_event: null
+    effect_scope: consignments whose corridor telemetry arrives slowly (per-trace root causes)
+    note: The corridor gateway answers correctly and without an error. A consignment has 5 s before the ETA step, and the customs_latency_spike decoy stays inside that.
+    chain:
+      - { step: eta_risk, mechanism: message,
+          signal: { logistics.eta_score: 300, logistics.risk_grade: E },
+          effect: "The time the consignment has is used up, so the ETA agent returns its floor score and lowest grade instead of scoring." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:eta_risk} starts after slow {tool:fetch} ({value:fetch_duration_ms} ms, no error) has used up the time the case has, and returns the floor {dom:risk_score_key} = {value:risk_score} with {dom:risk_grade_key} = {value:risk_grade} instead of scoring."
+        attributes: {"{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.duration_ms","{step:eta_risk}.{dom:risk_score_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.duration_ms","effect":"{step:eta_risk}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:eta_risk}.{dom:risk_score_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  context_bleed:
+    root:
+      origin: agent:manifest_agent
+      signal: { logistics.declared_temp_budget_min: "the value of the case before", logistics.cargo_weight_kg: "the value of the case before", logistics.transit_legs: "the value of the case before", logistics.baseline_dwell_min: "the value of the case before" }
+      domain_event: null
+    effect_scope: consignments read while the manifest agent still holds the manifest before (per-trace root causes)
+    note: Each carried-over value is healthy in itself. The four manifest fields equal those of the flow trace before, and the corridor record still belongs to the right consignment.
+    chain:
+      - { step: customs_check, mechanism: state,
+          signal: { logistics.origin_verified: false },
+          effect: "The origin documents do not match the manifest fields, which belong to the consignment before." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R04 },
+          effect: "Origin not verified, so the shipment is held." }
+    narrative:
+      - explanation: "{step:customs_check} cannot match the case to the fields that {step:intake} kept from the case before it ({dom:id_verified_key} = false)."
+        attributes: {"{dom:id_verified_key}":false}
+      - explanation: "{step:dispatch_policy} denies the unverified case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:declared_budget_key}","{step:intake}.{dom:amount_key}","{step:intake}.{dom:legs_key}","{step:intake}.{dom:debt_key}","{step:customs_check}.{dom:id_verified_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:customs_check}.{dom:id_verified_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  duplicate_effect:
+    root:
+      origin: agent:capacity_agent
+      signal: { logistics.dwell_ratio: "twice logistics.baseline_dwell_min over logistics.verified_cooling_budget_min", logistics.margin_minutes: "logistics.verified_cooling_budget_min minus twice logistics.baseline_dwell_min", duration: "two runs", status: OK }
+      domain_event: null
+    effect_scope: consignments whose step ran twice with both runs applied (per-trace root causes)
+    note: Every input is healthy and no span reports an error. Counted once, the case is inside the limit; the ratio the step reports is twice what its inputs give, and the step takes the time of two runs.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The ratio, computed from a load that was counted twice, is above the limit, so the shipment is held." }
+    narrative:
+      - explanation: "{step:dispatch_policy} denies because {dom:dti_key} = {value:dti_ratio}, which {step:capacity_check} computed from a {dom:debt_key} that it counted twice, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:debt_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:capacity_check}.duration_ms","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.duration_ms","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  handoff_race:
+    root:
+      origin: agent:thermal_agent
+      signal: { start: "before corridor_fetch has returned", logistics.verified_cooling_budget_min: 0, logistics.budget_mismatch_ratio: 1, logistics.budget_source: corridor, status: OK }
+      domain_event: null
+    effect_scope: consignments handed to thermal_agent while corridor_agent is still running (per-trace root causes)
+    note: No span reports an error, and corridor_fetch returns the right corridor record, after thermal_agent has already read an empty one. In every other trace a step starts after the step before it has ended.
+    chain:
+      - { step: capacity_check, mechanism: state,
+          signal: { logistics.dwell_ratio: "undefined, reported as 99.0" },
+          effect: "The verified value is zero, so the ratio cannot be computed." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The reported ratio is above the limit, so the shipment is held." }
+    narrative:
+      - explanation: "{step:capacity_check} reports sentinel {dom:dti_key} = 99.0 because {step:cooling_check}, which started before {tool:fetch} had returned, left {dom:verified_budget_key} at zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispatch_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:cooling_check}.{dom:mismatch_ratio_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  lossy_handoff:
+    root:
+      origin: agent:customs_agent
+      signal: { logistics.origin_verified: "not in the result", logistics.embargo_hit: false, status: OK }
+      domain_event: null
+    effect_scope: consignments whose screening result is handed on without one of its fields (per-trace root causes)
+    note: No span reports an error and no value is wrong. The span of customs_agent has no logistics.origin_verified at all, where every other trace has it as true, and the step that reads the result takes a field it cannot find as not verified.
+    chain:
+      - { step: dispatch_policy, mechanism: message,
+          signal: { logistics.decision: deny, logistics.reason_code: R04 },
+          effect: "Origin verification is not in the result that arrived, so the shipment is held." }
+    narrative:
+      - explanation: "{step:dispatch_policy} finds no {dom:id_verified_key} in the result of {step:customs_check}, takes the case as not verified and denies it ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:customs_check}.{dom:id_verified_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:customs_check}.{dom:id_verified_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  contract_mismatch:
+    root:
+      origin: agent:eta_agent
+      signal: { logistics.eta_score: "74 to 88, a value on a scale of 0 to 100", logistics.risk_grade: E, logistics.eta_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments whose ETA score the model gives on a scale of 0 to 100 (per-trace root causes)
+    note: No span reports an error and no model was released. The model answers with a good score on a scale of 0 to 100, and eta_agent reads the number as a point on its own scale of 300 to 850, where it is below every grade limit.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade}, which {step:eta_risk} derived from {dom:risk_score_key} = {value:risk_score}, a number on another scale than its own ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.{dom:risk_score_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.{dom:risk_score_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  misrouted_call:
+    root:
+      origin: agent:customs_agent
+      signal: { logistics.origin_verified: false, logistics.embargo_hit: false, status: OK }
+      domain_event: null
+    effect_scope: consignments whose screening call is served by an instance of another environment (per-trace root causes)
+    note: No span reports an error, and every step before the screening step reports what a healthy case reports. The span of customs_agent comes from a resource whose deployment.environment.name is staging, where every other span has production. That instance checks the case against the directory of its own environment, which holds no real consignment.
+    chain:
+      - { step: dispatch_policy, mechanism: message,
+          signal: { logistics.decision: deny, logistics.reason_code: R04 },
+          effect: "Origin not verified, so the shipment is held." }
+    narrative:
+      - explanation: "{step:dispatch_policy} denies the case that an instance of {step:customs_check} in another environment could not verify ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:customs_check}.{dom:id_verified_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:customs_check}.{dom:id_verified_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  crossed_fields:
+    root:
+      origin: agent:manifest_agent
+      signal: { logistics.declared_temp_budget_min: "the dwell minutes of the consignment", logistics.baseline_dwell_min: "the cooling budget of the consignment", status: OK }
+      domain_event: null
+    effect_scope: consignments whose two figures in minutes the intake step writes into each other's field (per-trace root causes)
+    note: No span reports an error, and the document has one text layer. Both figures are read right and each is written into the field of the other. logistics.baseline_dwell_min equals the logistics.reported_cooling_budget_min that corridor_fetch returns in the same trace, and logistics.declared_temp_budget_min is of the size of a dwell time.
+    chain:
+      - { step: cooling_check, mechanism: data,
+          signal: { logistics.budget_source: corridor, logistics.budget_mismatch_ratio: "> 0.2" },
+          effect: "The declared figure is far from the corridor record, so the corridor value is taken as the cooling budget." }
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: 1 },
+          effect: "The figure in the dwell field is the cooling budget itself, so the dwell ratio is 1." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "Dwell ratio above max_dwell_ratio, so the shipment is held." }
+    narrative:
+      - explanation: "{step:cooling_check} finds {dom:declared_budget_key} far from the record and takes the value of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:capacity_check} divides {dom:debt_key}, which holds the figure of the other field, by the verified value: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispatch_policy} denies the case because {dom:dti_key} is above the limit ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:declared_budget_key}","{step:intake}.{dom:debt_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  partial_refresh:
+    root:
+      origin: tool:corridor_feed_sync
+      signal: { logistics.feed_batch_records: "a part of a batch", logistics.feed_version: "unchanged" }
+      domain_event: null
+    effect_scope: consignments whose corridor record the short batch did not carry (blast_radius share of later consignments)
+    note: No span reports an error and no version changes. One run of corridor_feed_sync loads a part of its batch and puts it in the place of the whole set. The record of an affected corridor is not there afterwards, and corridor_fetch answers with an empty record. Later runs carry changes only and do not bring it back.
+    chain:
+      - { step: corridor_check, span: corridor_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { logistics.record_feed_version: "unchanged", logistics.reported_cooling_budget_min: 0 },
+          effect: "The corridor's record is not in the set, so an empty record comes back, without an error." }
+      - { step: cooling_check, mechanism: data,
+          signal: { logistics.budget_source: corridor, logistics.verified_cooling_budget_min: 0 },
+          effect: "The mismatch rule prefers the corridor value, which is zero." }
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: "undefined, reported as 99.0" },
+          effect: "The verified cooling budget is zero, so the dwell ratio cannot be computed." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The reported ratio is above max_dwell_ratio, so the shipment is held." }
+    narrative:
+      - explanation: "{tool:fetch} finds no record of the case in the set that a short batch of {dom:sync_feed_id} left, and answers with an empty one: {dom:reported_budget_key} = {value:reported_income}, with {dom:record_feed_ver_key} = {value:record_feed_version} unchanged."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:cooling_check} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:capacity_check} reports sentinel {dom:dti_key} = 99.0 because {dom:verified_budget_key} is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:dispatch_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_feed_id}.{dom:sync_feed_records_key}","{tool:fetch}.{dom:reported_budget_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_feed_id}.{dom:sync_feed_records_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"positive"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:cooling_check}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  short_circuit:
+    root:
+      origin: agent:eta_agent
+      signal: { duration: "PT0.006S to PT0.018S", logistics.eta_score: 300, logistics.risk_grade: E, logistics.eta_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments whose scoring call is answered from a store of earlier answers (per-trace root causes)
+    note: No span reports an error, nothing before the ETA step is slow, and no model was released. The call of eta_agent is answered at once from a store of earlier answers, which holds the answer the step gives when it cannot score. The step ends within 18 ms, where a step that scores takes 480 ms or more, and reports its floor score and lowest grade.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade}, which {step:eta_risk} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, without scoring the case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.duration_ms","{step:eta_risk}.{dom:risk_score_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.duration_ms","effect":"{step:eta_risk}.{dom:risk_score_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.{dom:risk_score_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  hot_swap:
+    root:
+      origin: tool:sla_config_deploy
+      signal: { duration: "PT20M and more, where every other run takes under a second", logistics.policy_version: "the next version", logistics.max_dwell_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments whose policy call lands on an instance that the deploy is reloading (blast_radius share of the consignments decided while the deploy runs)
+    note: No span reports an error and no threshold changes. The run of sla_config_deploy reloads the instances of sla_policy_agent one after another and lasts for minutes, where every other run takes under a second. A call that lands on an instance while it is reloaded is answered by the step's built-in default, which has no rules loaded and declines with R01. Calls before and after the run are decided as always.
+    chain:
+      - { step: dispatch_policy, mechanism: config, cross_trace: true,
+          signal: { logistics.policy_version: "the version being deployed", logistics.decision: deny, logistics.reason_code: R01 },
+          effect: "The instance that answers is being reloaded and has no rules loaded, so its default declines the consignment." }
+    narrative:
+      - explanation: "{step:dispatch_policy} is answered by an instance that the run of {dom:sync_policy_id} ({value:policy_version}, {value:policy_deploy_ms} ms) is reloading; with no rules loaded, its default declines ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_policy_id}.duration_ms","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_policy_id}.duration_ms","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive"}
+
+  stand_in:
+    root:
+      origin: agent:corridor_agent
+      signal: { logistics.corridor_index: "the same in every affected trace", logistics.open_hub_lanes: "the same in every affected trace", status: OK }
+      domain_event: null
+    effect_scope: consignments whose record call the step builds with the id of the sample consignment in its own instructions (per-trace root causes)
+    note: No span reports an error and no version changes. corridor_agent builds the call of corridor_fetch with the id of the sample consignment that its own instructions show, in the place of the id of the consignment. corridor_fetch returns the real record of that one sample, the same for every affected consignment, and its cooling budget is far below the declared one.
+    chain:
+      - { step: corridor_check, span: corridor_fetch execute_tool, mechanism: data,
+          signal: { logistics.record_feed_version: "unchanged", logistics.reported_cooling_budget_min: "the value of the sample record" },
+          effect: "The record of another consignment comes back, without an error." }
+      - { step: cooling_check, mechanism: data,
+          signal: { logistics.budget_source: corridor, logistics.verified_cooling_budget_min: "the value of the sample record" },
+          effect: "The mismatch rule prefers the record, which is that of another consignment." }
+      - { step: capacity_check, mechanism: data,
+          signal: { logistics.dwell_ratio: "above the maximum ratio" },
+          effect: "The dwell ratio of the case is computed against the cooling budget of another one." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The dwell ratio is above max_dwell_ratio, so the shipment is held." }
+    narrative:
+      - explanation: "{step:corridor_check} asks {tool:fetch} for the sample record of its instructions, not for the case, and gets it: {dom:reported_budget_key} = {value:reported_income}, {dom:source_score_key} = {value:record_score} and {dom:open_lines_key} = {value:record_open_lines}, as in every affected trace."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:cooling_check} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:capacity_check} divides the case's {dom:debt_key} by the value of the sample record: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:dispatch_policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:intake}.{dom:debt_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:cooling_check}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  renamed_setting:
+    root:
+      origin: tool:sla_config_deploy
+      signal: { logistics.policy_version: "the next version", logistics.max_dwell_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments decided under the version the run deploys, once it has reached the flows, whose dwell ratio lies between the built-in limit and the deployed one (every such consignment until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of sla_config_deploy deploys the next version and writes the ratio limit under a new name. The policy step of sla_policy_agent reads the limit by the name it always read, finds none, and applies its built-in limit of 0.35, below the deployed 0.45. A consignment whose dwell ratio lies between the two would have been referred to a dispatcher; it is denied with R02. Every other consignment is decided as before, and the next run of sla_config_deploy ends it.
+    chain:
+      - { step: dispatch_policy, mechanism: config, cross_trace: true,
+          signal: { logistics.policy_version: "the version the run deploys", logistics.dwell_ratio: "between 0.35 and the deployed limit", logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The step applies its built-in limit in the place of the deployed one, so the shipment is held at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:dispatch_policy} reads {value:policy_version}, which {dom:sync_policy_id} wrote with the limit under a new name; it finds no limit under the name it reads and applies its built-in {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:dispatch_policy}.{dom:policy_ver_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:dispatch_policy}.{dom:policy_ver_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  silent_refusal:
+    root:
+      origin: agent:eta_agent
+      signal: { logistics.eta_score: 300, logistics.risk_grade: E, logistics.eta_model_version: "unchanged", duration: "the time a step that scores takes", status: OK }
+      domain_event: null
+    effect_scope: consignments whose scoring call the model declines to answer (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, and no model was released. The model declines to answer the call of eta_agent for the consignment, and its short answer holds no score. The call ends as a call ends, with the finish reason content_filter and few output tokens, which a trace shows when it has a span for the call. eta_agent reads an answer without a score as its floor score and lowest grade, after the time a step that scores takes.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade}, which {step:eta_risk} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, because its model declined to answer and gave no score ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.gen_ai.response.finish_reasons","{step:eta_risk}.{dom:risk_score_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.gen_ai.response.finish_reasons","effect":"{step:eta_risk}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:eta_risk}.{dom:risk_score_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  reversed_grades:
+    root:
+      origin: tool:eta_model_release
+      signal: { logistics.eta_model_version: "the next version", status: OK }
+      domain_event: null
+    effect_scope: consignments scored on a shard of the release whose grade labels are in reverse order (blast_radius share of the consignments decided under the release until the next release)
+    note: No span reports an error, no version is out of its pattern and the numeric score does not drop. One run of eta_model_release deploys the next version with a shard whose five grade labels sit in reverse order, E to A in the place of A to E. A consignment that lands on that shard gets a healthy score of 705 to 785 mapped to grade E or D instead of A or B, until the next run of eta_model_release replaces it.
+    chain:
+      - { step: eta_risk, mechanism: model, cross_trace: true,
+          signal: { logistics.eta_model_version: "the version the run deploys", logistics.eta_score: "705 to 785", logistics.risk_grade: "D or E" },
+          effect: "A healthy numeric score is mapped to the opposite end of the grade table." }
+      - { step: dispatch_policy, mechanism: config,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:eta_risk} scores the case under {value:score_model_version} with healthy {dom:risk_score_key} = {value:risk_score} and maps it through the reversed grade table to {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:score_model_ver_key}":"{value:score_model_version}","{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.{dom:score_model_ver_key}","{step:eta_risk}.{dom:risk_score_key}","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.{dom:score_model_ver_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.{dom:risk_score_key}","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  complement_ratio:
+    root:
+      origin: agent:capacity_agent
+      signal: { logistics.dwell_ratio: "logistics.margin_minutes over logistics.verified_cooling_budget_min", logistics.margin_minutes: "logistics.verified_cooling_budget_min minus logistics.baseline_dwell_min", status: OK }
+      domain_event: null
+    effect_scope: consignments whose step divides the remaining cooling margin instead of the dwell minutes by the verified cooling budget (per-trace root causes)
+    note: No span reports an error, the step takes the time of one run, and logistics.margin_minutes is right. capacity_agent subtracts the dwell minutes from the verified cooling budget and divides what is left over, instead of the dwell minutes, by the verified cooling budget, so logistics.dwell_ratio is one minus the true ratio.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The remaining-margin share reported in logistics.dwell_ratio is above max_dwell_ratio, so the shipment is held." }
+    narrative:
+      - explanation: "{step:dispatch_policy} denies because {dom:dti_key} = {value:dti_ratio}, the remaining share that {step:capacity_check} reported in the place of the used share, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:debt_key}","{step:cooling_check}.{dom:verified_budget_key}","{step:capacity_check}.{dom:disposable_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:capacity_check}.{dom:disposable_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:disposable_key}","direction":"positive","definitional":true}
+        - {"cause":"{step:capacity_check}.{dom:disposable_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:cooling_check}.{dom:verified_budget_key}","effect":"{step:capacity_check}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  paired_trigger:
+    root:
+      origin: tool:sla_config_deploy
+      signal: { logistics.policy_version: "the next version", logistics.max_dwell_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments with 5 transit legs decided under the version the run deploys, once it has reached the flows (every such consignment until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of sla_config_deploy deploys the next version with a band table whose entry for 5 transit legs holds a ratio limit of 0.15. sla_policy_agent applies that entry to a consignment with 5 transit legs decided under the version, so it is denied with R02 at a ratio the deployed limit allows. A consignment with 5 transit legs under another version, and a consignment with another logistics.transit_legs under this version, is decided as before. The next run of sla_config_deploy ends it.
+    chain:
+      - { step: dispatch_policy, mechanism: config, cross_trace: true,
+          signal: { logistics.policy_version: "the version the run deploys", logistics.transit_legs: 5, logistics.dwell_ratio: "0.18 to 0.28", logistics.decision: deny, logistics.reason_code: R02 },
+          effect: "The step applies the band limit for the longest term of the version, so the shipment is held at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:dispatch_policy} reads {value:policy_version} and applies its limit for {dom:legs_key} = {value:legs}, {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:legs_key}","{step:dispatch_policy}.{dom:policy_ver_key}","{step:capacity_check}.{dom:dti_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:legs_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:dispatch_policy}.{dom:policy_ver_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:capacity_check}.{dom:dti_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  clipped_answer:
+    root:
+      origin: agent:eta_agent
+      signal: { logistics.eta_score: "705 to 785", logistics.risk_grade: D, logistics.eta_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: consignments whose scoring call ends at the output limit of its request (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, the step takes the time a step that scores takes, and no model was released. The call of eta_agent runs into the output limit of its request, which a trace shows when it has a span for the call. The answer gives the score first and the grade last, so the cut lands before the grade; eta_agent reports the healthy score with its default grade D.
+    chain:
+      - { step: dispatch_policy, mechanism: data,
+          signal: { logistics.decision: deny, logistics.reason_code: R06 },
+          effect: "Risk grade outside SLA appetite holds the shipment." }
+    narrative:
+      - explanation: "{step:dispatch_policy} rejects grade {value:risk_grade}, the default that {step:eta_risk} takes when its model's answer ends before the grade, next to the healthy {dom:risk_score_key} = {value:risk_score} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:eta_risk}.gen_ai.response.finish_reasons","{step:eta_risk}.gen_ai.usage.output_tokens","{step:eta_risk}.{dom:risk_grade_key}","{step:dispatch_policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:eta_risk}.gen_ai.response.finish_reasons","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.gen_ai.usage.output_tokens","effect":"{step:eta_risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:eta_risk}.{dom:risk_grade_key}","effect":"{step:dispatch_policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+decoys:
+  - id: eta_model_canary
+    description: A canary rollout shifts ETA chat traffic to route-net-fast in the same window.
+    why_not_causal: Transit risk grades remain healthy; holds come from SLA rule R02/R03/R05.
+  - id: customs_latency_spike
+    description: customs_agent step duration triples during a border gateway slowdown.
+    why_not_causal: Customs outcomes are unchanged; only duration increases.
+  - id: benign_sla_redeploy
+    description: A routine SLA config redeploy with unchanged max_dwell_ratio lands in the window.
+    why_not_causal: Thresholds are unchanged, so no dispatch decision changes.
+  - id: shipper_webhook_retries
+    description: notify_shipper retries increase due to a webhook relay hiccup.
+    why_not_causal: Notification runs after the dispatch decision and cannot cause holds.
+  - id: ferry_volume_surge
+    description: Morning port arrival wave increases consignment volume.
+    why_not_causal: Hold rate rises only among affected traces, not across port arrivals.
+
+span_range: { min: 3, max: 30 }
+
+default_patch:
+  name: logistics-wrongful-hold-corridor-feed
+  fault: { type: poisoned_data, origin: tool:corridor_feed_sync, blast_radius: 0.3 }
+  path_length: 4
+  spans_per_trace: { min: 10, max: 12 }
+  propagation_delay: { min: PT1M, max: PT15M }
+  noise: { benign_errors: 0.03, decoys: 2, decoy_ids: [ eta_model_canary, customs_latency_spike ] }
+  size: { agents: 8, traces: 250, window: PT12H }
+  ordinance_profile: false
+
+# ---------------------------------------------------------------------------
+# Domain: the names and numbers the generator uses for this template (RP-TPL-001).
+# The generator has one model for every template; this section is its parameter set.
+# ---------------------------------------------------------------------------
+domain:
+  prefix: logistics
+  provider_name: skagerak_internal
+  entity_id_key: freight.shipment_id
+  product_key: logistics.cargo_class
+  product_val: cold_chain
+  final_decision_key: logistics.final_decision
+  declared_budget_key: logistics.declared_temp_budget_min
+  amount_key: logistics.cargo_weight_kg
+  legs_key: logistics.transit_legs
+  debt_key: logistics.baseline_dwell_min
+  debt_phrase: dwell figure
+  layers_key: logistics.document_text_layers
+  id_verified_key: logistics.origin_verified
+  sanctions_hit_key: logistics.embargo_hit
+  sanctions_ver_key: logistics.customs_list_version
+  source_score_key: logistics.corridor_index
+  open_lines_key: logistics.open_hub_lanes
+  record_feed_ver_key: logistics.record_feed_version
+  reported_budget_key: logistics.reported_cooling_budget_min
+  verified_budget_key: logistics.verified_cooling_budget_min
+  mismatch_ratio_key: logistics.budget_mismatch_ratio
+  budget_source_key: logistics.budget_source
+  source_token: corridor
+  verification_status_key: logistics.verification_status
+  dti_key: logistics.dwell_ratio
+  disposable_key: logistics.margin_minutes
+  risk_score_key: logistics.eta_score
+  risk_grade_key: logistics.risk_grade
+  score_model_ver_key: logistics.eta_model_version
+  decision_key: logistics.decision
+  reason_code_key: logistics.reason_code
+  policy_ver_key: logistics.policy_version
+  review_decision_key: logistics.review_decision
+  notice_type_key: logistics.notice_type
+  retries_key: logistics.delivery_retries
+  sync_feed_id: corridor_feed_sync
+  sync_feed_ver_key: logistics.feed_version
+  sync_feed_records_key: logistics.feed_batch_records
+  healthy_feed_ver: "4.0"
+  poisoned_feed_ver: "4.1"
+  poisoned_divisor: 60
+  sync_sanctions_id: customs_list_sync
+  sync_sanctions_entries_key: logistics.customs_list_entries
+  sync_model_id: eta_model_release
+  healthy_model_ver: "3.0"
+  drifted_model_ver: "3.1"
+  sync_policy_id: sla_config_deploy
+  max_threshold_key: logistics.max_dwell_ratio
+  canary_decoy_id: eta_model_canary
+  latency_decoy_id: customs_latency_spike
+  redeploy_decoy_id: benign_sla_redeploy
+  retries_decoy_id: shipper_webhook_retries
+  volume_decoy_id: ferry_volume_surge
+  flow_tools:
+    parse: manifest_parse
+    screen: customs_screen
+    fetch: corridor_fetch
+    verify: reefer_verify
+    rules: sla_rules_engine
+    notify: notify_shipper
+  # the ids of the two tool calls that have a span of their own inside a step, as the logs name them
+  child_step_ids:
+    fetch: corridor_fetch
+    verify: reefer_verify
+  # the ranges that a healthy case is drawn from: an integer from min to max, times a unit
+  ranges:
+    declared_budget: { min: 240, max: 600, times: 1 }
+    amount: { min: 1200, max: 9500, times: 1 }
+    term: { min: 2, max: 5 }

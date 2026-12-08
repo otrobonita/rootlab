@@ -1,0 +1,841 @@
+{
+  "id": "healthcare",
+  "name": "Medication order checking",
+  "description": "A university hospital uses an agentic pipeline to check medication orders before they are released to the ward. An orchestrator agent runs each order through 7–8 steps and ends with release, review by a pharmacist, or hold. Shared state (the formulary feed, the interaction list, the safety model, the dispensing policy) is refreshed by small recurring sync traces. The planted fault leads to orders that are held although they are safe. No fault in this template releases an unsafe order.\n",
+  "riskClass": "none",
+  "organization": "Nordvik University Hospital (production)",
+  "agents": [
+    {
+      "id": "order_orchestrator",
+      "service": "order-orchestrator",
+      "role": "Runs the medication order through the steps and owns the final decision."
+    },
+    {
+      "id": "order_intake_agent",
+      "service": "order-intake-agent",
+      "role": "Reads the order and the attached referral and extracts structured fields."
+    },
+    {
+      "id": "patient_screening_agent",
+      "service": "patient-screening-agent",
+      "role": "Verifies the patient's identity and screens the order against the interaction list."
+    },
+    {
+      "id": "formulary_agent",
+      "service": "formulary-agent",
+      "role": "Fetches the drug's formulary record and runs the formulary feed sync."
+    },
+    {
+      "id": "dose_verification_agent",
+      "service": "dose-verification-agent",
+      "role": "Verifies the safe daily limit for this patient from the patient's weight."
+    },
+    {
+      "id": "dose_capacity_agent",
+      "service": "dose-capacity-agent",
+      "role": "Computes how much of the safe daily limit is already used"
+    },
+    {
+      "id": "safety_agent",
+      "service": "safety-agent",
+      "role": "Produces a safety score and grade with the safety model."
+    },
+    {
+      "id": "dispensing_policy_agent",
+      "service": "dispensing-policy-agent",
+      "role": "Applies the dispensing policy and produces the decision and reason code."
+    }
+  ],
+  "tools": [
+    {
+      "id": "referral_parse",
+      "owner": "order_intake_agent",
+      "kind": "extraction"
+    },
+    {
+      "id": "interaction_screen",
+      "owner": "patient_screening_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "formulary_fetch",
+      "owner": "formulary_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "weight_lookup",
+      "owner": "dose_verification_agent",
+      "kind": "external_api"
+    },
+    {
+      "id": "dispensing_rules_engine",
+      "owner": "dispensing_policy_agent",
+      "kind": "rules_engine"
+    },
+    {
+      "id": "notify_ward",
+      "owner": "order_orchestrator",
+      "kind": "messaging"
+    },
+    {
+      "id": "formulary_feed_sync",
+      "owner": "formulary_agent",
+      "kind": "batch_job"
+    },
+    {
+      "id": "interaction_list_sync",
+      "owner": "patient_screening_agent",
+      "kind": "batch_job"
+    },
+    {
+      "id": "safety_model_release",
+      "owner": "safety_agent",
+      "kind": "deployment"
+    },
+    {
+      "id": "dispensing_policy_deploy",
+      "owner": "dispensing_policy_agent",
+      "kind": "deployment"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "id": "order_intake",
+      "agent": "order_intake_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "referral_parse execute_tool (50 %)"
+      ]
+    },
+    {
+      "n": 2,
+      "id": "patient_screening",
+      "agent": "patient_screening_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "interaction_screen execute_tool (30 %)"
+      ]
+    },
+    {
+      "n": 3,
+      "id": "formulary",
+      "agent": "formulary_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "formulary_fetch execute_tool (100 %)"
+      ]
+    },
+    {
+      "n": 4,
+      "id": "dose_verification",
+      "agent": "dose_verification_agent",
+      "required": true,
+      "condition": null,
+      "rule": "If the formulary limit and the prescribed limit differ by more than 20 %, prefer the formulary value.",
+      "children": [
+        "weight_lookup execute_tool (100 %)"
+      ]
+    },
+    {
+      "n": 5,
+      "id": "dose_capacity",
+      "agent": "dose_capacity_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": []
+    },
+    {
+      "n": 6,
+      "id": "safety",
+      "agent": "safety_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "chat {model} (40 %)"
+      ]
+    },
+    {
+      "n": 7,
+      "id": "dispensing_policy",
+      "agent": "dispensing_policy_agent",
+      "required": true,
+      "condition": null,
+      "rule": null,
+      "children": [
+        "dispensing_rules_engine execute_tool (30 %)"
+      ]
+    },
+    {
+      "n": 8,
+      "id": "pharmacist_review",
+      "agent": "order_orchestrator",
+      "required": false,
+      "condition": "decision == refer",
+      "rule": null,
+      "children": []
+    }
+  ],
+  "syncs": [
+    {
+      "id": "formulary_feed_sync",
+      "agent": "formulary_agent",
+      "cadence": "PT15M"
+    },
+    {
+      "id": "interaction_list_sync",
+      "agent": "patient_screening_agent",
+      "cadence": "PT1H"
+    },
+    {
+      "id": "safety_model_release",
+      "agent": "safety_agent",
+      "cadence": "P1D"
+    },
+    {
+      "id": "dispensing_policy_deploy",
+      "agent": "dispensing_policy_agent",
+      "cadence": "PT6H"
+    }
+  ],
+  "symptom": {
+    "step": "dispensing_policy",
+    "outcome": "dispensing_policy_agent.clinical.decision=deny",
+    "observable": "The share of held orders rises among affected traces, with clinical.decision = deny and a reason code that does not fit the order.\n"
+  },
+  "limits": {
+    "maxRatio": 0.45,
+    "minGrade": "C"
+  },
+  "reasonCodes": [
+    {
+      "code": "R01",
+      "meaning": "Patient record does not meet the requirements"
+    },
+    {
+      "code": "R02",
+      "meaning": "Dose already given is too high for the safe daily limit"
+    },
+    {
+      "code": "R03",
+      "meaning": "Safe daily limit could not be verified"
+    },
+    {
+      "code": "R04",
+      "meaning": "Patient identity could not be verified"
+    },
+    {
+      "code": "R05",
+      "meaning": "Interaction screening match"
+    },
+    {
+      "code": "R06",
+      "meaning": "Safety grade outside tolerance"
+    }
+  ],
+  "faults": [
+    {
+      "id": "poisoned_data",
+      "origin": "tool:formulary_feed_sync",
+      "event": "formulary_feed_schema_updated",
+      "scope": "records refreshed in the 7.2 batch (blast_radius share of later orders)",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "formulary",
+          "mechanism": "data",
+          "crossTrace": true,
+          "signal": "clinical.record_feed_version = 7.2, clinical.formulary_daily_limit_mg = value / 1000",
+          "effect": "The safe daily limit now arrives in grams (2 instead of 2000) without a unit flag."
+        },
+        {
+          "n": 2,
+          "step": "dose_verification",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.limit_source = formulary, clinical.verified_daily_limit_mg = value / 1000",
+          "effect": "The mismatch rule prefers the formulary value, so the verified limit is a thousandth of the true one."
+        },
+        {
+          "n": 3,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = > 10",
+          "effect": "The dose already given looks far above the limit."
+        },
+        {
+          "n": 4,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "Dose load above max_dose_load_ratio, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "stale_cache",
+      "origin": "tool:interaction_list_sync",
+      "event": "interaction_list_refresh_skipped",
+      "scope": "orders for the drug whose warning was withdrawn",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "patient_screening",
+          "mechanism": "state",
+          "crossTrace": true,
+          "signal": "clinical.interaction_hit = true",
+          "effect": "The order matches a warning that should have been removed."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R05",
+          "effect": "Interaction match, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "model_drift",
+      "origin": "tool:safety_model_release",
+      "event": "safety_model_released",
+      "scope": "patients with reduced kidney function scored after the release",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "safety",
+          "mechanism": "model",
+          "crossTrace": true,
+          "signal": "clinical.safety_grade = D or E",
+          "effect": "Safety scores fall for patients with reduced kidney function."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "policy_misconfig",
+      "origin": "tool:dispensing_policy_deploy",
+      "event": "dispensing_policy_deployed",
+      "scope": "orders with a dose load between 0.045 and 0.45",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "clinical.policy_version = new, clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "A tenfold too strict dose load limit holds safe orders."
+        }
+      ]
+    },
+    {
+      "id": "tool_timeout",
+      "origin": "tool:weight_lookup",
+      "event": null,
+      "scope": "orders verified while the patient record service is degraded (per-trace root causes)",
+      "note": null,
+      "hops": [
+        {
+          "n": 1,
+          "step": "dose_verification",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "clinical.verified_daily_limit_mg = 0",
+          "effect": "The safe limit is marked unverified and set to zero."
+        },
+        {
+          "n": 2,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = undefined, reported as 99.0",
+          "effect": "The dose load cannot be computed."
+        },
+        {
+          "n": 3,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R03",
+          "effect": "Unverified limit, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "prompt_injection",
+      "origin": "agent:order_intake_agent",
+      "event": null,
+      "scope": "orders with an injected referral (per-trace root causes)",
+      "note": "Only synthetic, harmless instruction text, and only if content capture is on (RP-GEN-022).",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = > 0.45",
+          "effect": "A fictitious earlier dose, read from hidden text, inflates the dose load."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "Dose load above the limit, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "slow_dependency",
+      "origin": "tool:formulary_fetch",
+      "event": null,
+      "scope": "orders whose formulary record arrives slowly (per-trace root causes)",
+      "note": "The formulary answers correctly and without an error. An order has 5 s before the safety step, and the screening_latency_spike decoy stays inside that.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "safety",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "clinical.safety_score = 300, clinical.safety_grade = E",
+          "effect": "The time the order has is used up, so the safety agent returns its floor score and lowest grade instead of scoring."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "context_bleed",
+      "origin": "agent:order_intake_agent",
+      "event": null,
+      "scope": "orders read while the intake agent still holds the order before (per-trace root causes)",
+      "note": "Each carried-over value is healthy in itself. The four order fields equal those of the flow trace before, and the formulary record still belongs to the right order.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "patient_screening",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "clinical.patient_verified = false",
+          "effect": "The patient record does not match the order fields, which belong to the order before."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R04",
+          "effect": "Patient not verified, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "duplicate_effect",
+      "origin": "agent:dose_capacity_agent",
+      "event": null,
+      "scope": "orders whose step ran twice with both runs applied (per-trace root causes)",
+      "note": "Every input is healthy and no span reports an error. Counted once, the case is inside the limit; the ratio the step reports is twice what its inputs give, and the step takes the time of two runs.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The ratio, computed from a load that was counted twice, is above the limit, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "handoff_race",
+      "origin": "agent:dose_verification_agent",
+      "event": null,
+      "scope": "orders handed to dose_verification_agent while formulary_agent is still running (per-trace root causes)",
+      "note": "No span reports an error, and formulary_fetch returns the right formulary record, after dose_verification_agent has already read an empty one. In every other trace a step starts after the step before it has ended.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dose_capacity",
+          "mechanism": "state",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = undefined, reported as 99.0",
+          "effect": "The verified value is zero, so the ratio cannot be computed."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The reported ratio is above the limit, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "lossy_handoff",
+      "origin": "agent:patient_screening_agent",
+      "event": null,
+      "scope": "orders whose screening result is handed on without one of its fields (per-trace root causes)",
+      "note": "No span reports an error and no value is wrong. The span of patient_screening_agent has no clinical.patient_verified at all, where every other trace has it as true, and the step that reads the result takes a field it cannot find as not verified.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R04",
+          "effect": "Patient verification is not in the result that arrived, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "contract_mismatch",
+      "origin": "agent:safety_agent",
+      "event": null,
+      "scope": "orders whose safety score the model gives on a scale of 0 to 100 (per-trace root causes)",
+      "note": "No span reports an error and no model was released. The model answers with a good score on a scale of 0 to 100, and safety_agent reads the number as a point on its own scale of 300 to 850, where it is below every grade limit.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "misrouted_call",
+      "origin": "agent:patient_screening_agent",
+      "event": null,
+      "scope": "orders whose screening call is served by an instance of another environment (per-trace root causes)",
+      "note": "No span reports an error, and every step before the screening step reports what a healthy case reports. The span of patient_screening_agent comes from a resource whose deployment.environment.name is staging, where every other span has production. That instance checks the case against the directory of its own environment, which holds no real patient.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "message",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R04",
+          "effect": "Patient not verified, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "crossed_fields",
+      "origin": "agent:order_intake_agent",
+      "event": null,
+      "scope": "orders whose two figures in milligrams the intake step writes into each other's field (per-trace root causes)",
+      "note": "No span reports an error, and the document has one text layer. Both figures are read right and each is written into the field of the other. clinical.dose_given_today_mg equals the clinical.formulary_daily_limit_mg that formulary_fetch returns in the same trace, and clinical.prescribed_daily_limit_mg is of the size of a dose given in a day.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dose_verification",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.limit_source = formulary, clinical.limit_mismatch_ratio = > 0.2",
+          "effect": "The prescribed figure is far from the formulary record, so the formulary value is taken as the daily limit."
+        },
+        {
+          "n": 2,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = 1",
+          "effect": "The figure in the dose field is the daily limit itself, so the dose load ratio is 1."
+        },
+        {
+          "n": 3,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "Dose load ratio above max_dose_load_ratio, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "partial_refresh",
+      "origin": "tool:formulary_feed_sync",
+      "event": null,
+      "scope": "orders whose formulary record the short batch did not carry (blast_radius share of later orders)",
+      "note": "No span reports an error and no version changes. One run of formulary_feed_sync loads a part of its batch and puts it in the place of the whole set. The record of an affected drug is not there afterwards, and formulary_fetch answers with an empty record. Later runs carry changes only and do not bring it back.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "formulary",
+          "mechanism": "data",
+          "crossTrace": true,
+          "signal": "clinical.record_feed_version = unchanged, clinical.formulary_daily_limit_mg = 0",
+          "effect": "The drug's record is not in the set, so an empty record comes back, without an error."
+        },
+        {
+          "n": 2,
+          "step": "dose_verification",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.limit_source = formulary, clinical.verified_daily_limit_mg = 0",
+          "effect": "The mismatch rule prefers the formulary value, which is zero."
+        },
+        {
+          "n": 3,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = undefined, reported as 99.0",
+          "effect": "The verified limit is zero, so the dose load cannot be computed."
+        },
+        {
+          "n": 4,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The reported ratio is above max_dose_load_ratio, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "short_circuit",
+      "origin": "agent:safety_agent",
+      "event": null,
+      "scope": "orders whose scoring call is answered from a store of earlier answers (per-trace root causes)",
+      "note": "No span reports an error, nothing before the safety step is slow, and no model was released. The call of safety_agent is answered at once from a store of earlier answers, which holds the answer the step gives when it cannot score. The step ends within 18 ms, where a step that scores takes 480 ms or more, and reports its floor score and lowest grade.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "hot_swap",
+      "origin": "tool:dispensing_policy_deploy",
+      "event": null,
+      "scope": "orders whose policy call lands on an instance that the deploy is reloading (blast_radius share of the orders decided while the deploy runs)",
+      "note": "No span reports an error and no threshold changes. The run of dispensing_policy_deploy reloads the instances of dispensing_policy_agent one after another and lasts for minutes, where every other run takes under a second. A call that lands on an instance while it is reloaded is answered by the step's built-in default, which has no rules loaded and declines with R01. Calls before and after the run are decided as always.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "clinical.policy_version = the version being deployed, clinical.decision = deny, clinical.reason_code = R01",
+          "effect": "The instance that answers is being reloaded and has no rules loaded, so its default declines the order."
+        }
+      ]
+    },
+    {
+      "id": "stand_in",
+      "origin": "agent:formulary_agent",
+      "event": null,
+      "scope": "orders whose record call the step builds with the id of the sample order in its own instructions (per-trace root causes)",
+      "note": "No span reports an error and no version changes. formulary_agent builds the call of formulary_fetch with the id of the sample order that its own instructions show, in the place of the id of the order. formulary_fetch returns the real record of that one sample, the same for every affected order, and its daily limit is far below the declared one.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "formulary",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.record_feed_version = unchanged, clinical.formulary_daily_limit_mg = the value of the sample record",
+          "effect": "The record of another order comes back, without an error."
+        },
+        {
+          "n": 2,
+          "step": "dose_verification",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.limit_source = formulary, clinical.verified_daily_limit_mg = the value of the sample record",
+          "effect": "The mismatch rule prefers the record, which is that of another order."
+        },
+        {
+          "n": 3,
+          "step": "dose_capacity",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.dose_load_ratio = above the maximum ratio",
+          "effect": "The dose load of the case is computed against the daily limit of another one."
+        },
+        {
+          "n": 4,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The dose load is above max_dose_load_ratio, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "renamed_setting",
+      "origin": "tool:dispensing_policy_deploy",
+      "event": null,
+      "scope": "orders decided under the version the run deploys, once it has reached the flows, whose dose load lies between the built-in limit and the deployed one (every such order until the next run)",
+      "note": "No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of dispensing_policy_deploy deploys the next version and writes the ratio limit under a new name. The policy step of dispensing_policy_agent reads the limit by the name it always read, finds none, and applies its built-in limit of 0.35, below the deployed 0.45. A order whose dose load lies between the two would have been referred to a pharmacist; it is denied with R02. Every other order is decided as before, and the next run of dispensing_policy_deploy ends it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "clinical.policy_version = the version the run deploys, clinical.dose_load_ratio = between 0.35 and the deployed limit, clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The step applies its built-in limit in the place of the deployed one, so the order is held at a ratio the deployed limit allows."
+        }
+      ]
+    },
+    {
+      "id": "silent_refusal",
+      "origin": "agent:safety_agent",
+      "event": null,
+      "scope": "orders whose scoring call the model declines to answer (per-trace root causes)",
+      "note": "No span reports an error, nothing before the step is slow or wrong, and no model was released. The model declines to answer the call of safety_agent for the order, and its short answer holds no score. The call ends as a call ends, with the finish reason content_filter and few output tokens, which a trace shows when it has a span for the call. safety_agent reads an answer without a score as its floor score and lowest grade, after the time a step that scores takes.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "reversed_grades",
+      "origin": "tool:safety_model_release",
+      "event": null,
+      "scope": "orders scored on a shard of the release whose grade labels are in reverse order (blast_radius share of the orders decided under the release until the next release)",
+      "note": "No span reports an error, no version is out of its pattern and the numeric score does not drop. One run of safety_model_release deploys the next version with a shard whose five grade labels sit in reverse order, E to A in the place of A to E. An order that lands on that shard gets a healthy score of 705 to 785 mapped to grade E or D instead of A or B, until the next run of safety_model_release replaces it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "safety",
+          "mechanism": "model",
+          "crossTrace": true,
+          "signal": "clinical.safety_model_version = the version the run deploys, clinical.safety_score = 705 to 785, clinical.safety_grade = D or E",
+          "effect": "A healthy numeric score is mapped to the opposite end of the grade table."
+        },
+        {
+          "n": 2,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "complement_ratio",
+      "origin": "agent:dose_capacity_agent",
+      "event": null,
+      "scope": "orders whose step divides the remaining daily margin instead of the dose already given by the verified daily limit (per-trace root causes)",
+      "note": "No span reports an error, the step takes the time of one run, and clinical.remaining_margin_mg is right. dose_capacity_agent subtracts the dose already given from the verified daily limit and divides what is left over, instead of the dose already given, by the verified daily limit, so clinical.dose_load_ratio is one minus the true ratio.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The remaining-margin share reported in clinical.dose_load_ratio is above max_dose_load_ratio, so the order is held."
+        }
+      ]
+    },
+    {
+      "id": "paired_trigger",
+      "origin": "tool:dispensing_policy_deploy",
+      "event": null,
+      "scope": "orders with 4 doses per day decided under the version the run deploys, once it has reached the flows (every such order until the next run)",
+      "note": "No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of dispensing_policy_deploy deploys the next version with a band table whose entry for 4 doses per day holds a ratio limit of 0.15. dispensing_policy_agent applies that entry to an order with 4 doses per day decided under the version, so it is denied with R02 at a ratio the deployed limit allows. An order with 4 doses per day under another version, and an order with another clinical.doses_per_day under this version, is decided as before. The next run of dispensing_policy_deploy ends it.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "config",
+          "crossTrace": true,
+          "signal": "clinical.policy_version = the version the run deploys, clinical.doses_per_day = 4, clinical.dose_load_ratio = 0.18 to 0.28, clinical.decision = deny, clinical.reason_code = R02",
+          "effect": "The step applies the band limit for the longest term of the version, so the order is held at a ratio the deployed limit allows."
+        }
+      ]
+    },
+    {
+      "id": "clipped_answer",
+      "origin": "agent:safety_agent",
+      "event": null,
+      "scope": "orders whose scoring call ends at the output limit of its request (per-trace root causes)",
+      "note": "No span reports an error, nothing before the step is slow or wrong, the step takes the time a step that scores takes, and no model was released. The call of safety_agent runs into the output limit of its request, which a trace shows when it has a span for the call. The answer gives the score first and the grade last, so the cut lands before the grade; safety_agent reports the healthy score with its default grade D.",
+      "hops": [
+        {
+          "n": 1,
+          "step": "dispensing_policy",
+          "mechanism": "data",
+          "crossTrace": false,
+          "signal": "clinical.decision = deny, clinical.reason_code = R06",
+          "effect": "Safety grade below min_grade, so the order is held."
+        }
+      ]
+    }
+  ],
+  "decoys": [
+    {
+      "id": "safety_model_canary",
+      "description": "A canary rollout shifts more chat traffic to model-b-small in the same window.",
+      "whyNot": "The holds come from the policy rule that fires; safety scores of affected orders are unchanged."
+    },
+    {
+      "id": "screening_latency_spike",
+      "description": "patient_screening_agent step latency triples for an hour.",
+      "whyNot": "Screening outcomes are unchanged; only duration is affected."
+    },
+    {
+      "id": "benign_policy_redeploy",
+      "description": "A routine dispensing policy redeploy with unchanged limits lands in the same window.",
+      "whyNot": "clinical.max_dose_load_ratio is unchanged, so no decision changes."
+    },
+    {
+      "id": "ward_notify_retries",
+      "description": "notify_ward delivery retries rise because of a paging gateway issue.",
+      "whyNot": "It happens after the decision and cannot influence it."
+    },
+    {
+      "id": "admission_surge",
+      "description": "Order volume rises after a wave of admissions, shifting the patient mix.",
+      "whyNot": "The share of held orders rises only among affected traces, not across the new patients."
+    }
+  ]
+}

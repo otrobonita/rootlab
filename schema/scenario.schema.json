@@ -1,0 +1,758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/scenario.schema.json",
+  "title": "Rootplant Scenario Specification",
+  "description": "Validates a Rootplant scenario.yaml (or JSON equivalent) parameterizing a locked industry template (Draft 0.4: RP-SCN-001..040).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "template",
+    "fault"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^0\\.\\d+(\\.\\d+)?$|^1\\.\\d+\\.\\d+$",
+      "description": "Scenario schema version string (RP-SCN-032)."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
+      "description": "Filename-safe scenario slug used in rootplant-<name>-<seed>.zip (RP-OUT-001)."
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "credit",
+        "logistics",
+        "healthcare",
+        "energy",
+        "public-sector"
+      ],
+      "description": "Locked industry template ID (RP-SCN-001)."
+    },
+    "risk_class": {
+      "type": "string",
+      "enum": [
+        "none",
+        "annex-iii-1-biometrics",
+        "annex-iii-2-critical-infrastructure",
+        "annex-iii-3-education",
+        "annex-iii-4-employment",
+        "annex-iii-5a-public-benefits",
+        "annex-iii-5b-creditworthiness",
+        "annex-iii-5c-insurance",
+        "annex-iii-6-law-enforcement",
+        "annex-iii-7-migration",
+        "annex-iii-8-justice"
+      ],
+      "default": "annex-iii-5b-creditworthiness",
+      "description": "EU AI Act Annex III high-risk category or 'none' (RP-SCN-002)."
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agents",
+        "traces",
+        "window"
+      ],
+      "properties": {
+        "agents": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 9,
+          "description": "Active agents in the template topology (RP-SCN-003)."
+        },
+        "traces": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000,
+          "default": 200,
+          "description": "Count of primary flow traces only (sync traces are exempt). UI enforces 10..5000; schema permits 1..5000 for small golden test fixtures (RP-SCN-004)."
+        },
+        "window": {
+          "type": "string",
+          "pattern": "^P(?:[1-7]D|T(?:[1-9]|[1-9]\\d|1[0-6]\\d)H(?:[0-5]?\\dM)?)$",
+          "default": "PT6H",
+          "description": "ISO 8601 duration between PT1H and P7D (RP-SCN-005)."
+        }
+      },
+      "default": {
+        "agents": 8,
+        "traces": 200,
+        "window": "PT6H"
+      }
+    },
+    "spans_per_trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "auto": {
+          "type": "boolean"
+        }
+      },
+      "description": "Span range for flow traces only; sync traces are exempt (RP-SCN-006, RP-SCN-041). The template span range is enforced by the validator, not the schema."
+    },
+    "max_depth": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 6,
+      "default": 4,
+      "description": "Maximum span nesting depth per trace (RP-SCN-007)."
+    },
+    "fault": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "poisoned_data",
+            "model_drift",
+            "tool_timeout",
+            "prompt_injection",
+            "stale_cache",
+            "policy_misconfig",
+            "slow_dependency",
+            "context_bleed",
+            "duplicate_effect",
+            "handoff_race",
+            "lossy_handoff",
+            "contract_mismatch",
+            "misrouted_call",
+            "crossed_fields",
+            "partial_refresh",
+            "short_circuit",
+            "hot_swap",
+            "stand_in",
+            "renamed_setting",
+            "silent_refusal",
+            "reversed_grades",
+            "complement_ratio",
+            "paired_trigger",
+            "clipped_answer"
+          ],
+          "description": "Planted root-cause archetype (RP-SCN-008)."
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^(auto|(agent|tool):[a-z][a-z0-9_]{1,63})$",
+          "default": "auto",
+          "description": "Template agent:<id>, tool:<id>, or 'auto' (RP-SCN-010, RP-SCN-039)."
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^(auto|P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?)?)$",
+          "default": "auto",
+          "description": "ISO 8601 offset from time_anchor within size.window, or 'auto' (RP-SCN-009, RP-SCN-037)."
+        },
+        "blast_radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1.0,
+          "default": 0.2,
+          "description": "Share of flow traces after fault.at affected by the planted fault (RP-SCN-011)."
+        }
+      }
+    },
+    "path_length": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "default": 3,
+      "description": "Number of steps from root cause to symptom (RP-SCN-012, RP-SCN-031)."
+    },
+    "propagation_delay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "string",
+          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$"
+        },
+        "max": {
+          "type": "string",
+          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$"
+        }
+      },
+      "default": {
+        "min": "PT1M",
+        "max": "PT10M"
+      },
+      "description": "ISO 8601 delay bounds applied only to hops crossing from one trace into another (RP-SCN-013, RP-GEN-017)."
+    },
+    "noise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "benign_errors",
+        "decoys"
+      ],
+      "properties": {
+        "benign_errors": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.2,
+          "default": 0.02,
+          "description": "Independent background error rate (RP-SCN-014)."
+        },
+        "decoys": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 2,
+          "description": "Number of correlated non-causal decoys from the template catalogue (RP-SCN-015, RP-SCN-040)."
+        },
+        "decoy_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$"
+          },
+          "uniqueItems": true,
+          "description": "Optional explicit decoy IDs from the template catalogue (RP-SCN-015, RP-SCN-040)."
+        }
+      },
+      "default": {
+        "benign_errors": 0.02,
+        "decoys": 2
+      }
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "weight"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._:-]{1,64}$"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0
+          }
+        }
+      },
+      "description": "Fictional model IDs and selection weights summing to 1.0 (RP-SCN-016, RP-SCN-038)."
+    },
+    "signals": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "traces",
+          "logs",
+          "metrics"
+        ]
+      },
+      "contains": {
+        "const": "traces"
+      },
+      "default": [
+        "traces",
+        "logs"
+      ],
+      "description": "Emitted OTLP signal files; 'traces' is mandatory (RP-SCN-017)."
+    },
+    "annotation_mode": {
+      "type": "string",
+      "enum": [
+        "blind",
+        "annotated"
+      ],
+      "default": "blind",
+      "description": "Telemetry annotation mode (RP-SCN-018, RP-GEN-040..041)."
+    },
+    "ordinance_profile": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, also emits the ordinance.* attributes that the Ordinance platform uses for EU AI Act Art. 12 record-keeping; when false (default), emits vendor-neutral OTel with zero ordinance.* keys (RP-SCN-022, RP-GEN-023)."
+    },
+    "time_anchor": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$",
+      "default": "2026-01-01T00:00:00Z",
+      "description": "UTC ISO 8601 start timestamp for the scenario window (RP-SCN-019)."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Unsigned integer 0..2^53-1 (Number.MAX_SAFE_INTEGER) so it survives JSON.parse without rounding (RP-SCN-020)."
+    },
+    "semconv_version": {
+      "type": "string",
+      "enum": [
+        "1.37.0",
+        "1.40.0"
+      ],
+      "default": "1.37.0",
+      "description": "Pinned OpenTelemetry GenAI semantic conventions version (RP-SCN-021)."
+    },
+    "history": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "timestamp",
+          "origin",
+          "patch"
+        ],
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$"
+          },
+          "origin": {
+            "type": "string",
+            "description": "Who applied the patch. Rootplant writes only \"user\"; \"assistant\" appears only in files saved before the AI assistant was removed (2026-11-15).",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "patch": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/JsonPatchOp"
+            }
+          }
+        }
+      },
+      "description": "System-managed audit log of applied RFC 6902 JSON Patches (RP-SCN-023)."
+    },
+    "generation": {
+      "enum": ["causal", "legacy"],
+      "description": "How the bundle is made. causal, the default, computes values from their causes in the template's world and derives the truth by replay; legacy draws the outcome first and lets the values follow it (RP-SCN-058)."
+    },
+    "causal_model": {
+      "$ref": "#/$defs/CausalModel",
+      "description": "What causes what. When present, the generator computes values from causes and derives the truth by replay (RP-SCN-050..056)."
+    },
+    "realism": {
+      "$ref": "#/$defs/Realism",
+      "description": "Real-world noise on the flow traces: links and attributes left out, retried tool calls, slow or cut-off model answers. None of it is a fault, and the answer key does not change (RP-SCN-060, RP-GEN-070..076)."
+    }
+  },
+  "$defs": {
+    "Realism": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "error_propagation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dropped_links": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Share of span links to runs of shared state that are left out."
+        },
+        "dropped_attributes": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Share of flow-span attributes that are left out; the outcome and the keys an SDK always sets are kept."
+        },
+        "retries": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Share of tool calls that time out once and are tried again."
+        },
+        "slow_first_token": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Share of model calls with a slow first token."
+        },
+        "truncated_output": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Share of model answers cut off at the length limit."
+        }
+      }
+    },
+    "JsonPatchOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "path"
+      ],
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "add",
+            "remove",
+            "replace",
+            "move",
+            "copy",
+            "test"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/.*"
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^/.*"
+        },
+        "value": {}
+      }
+    },
+    "CausalModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period_seconds",
+        "nodes",
+        "edges",
+        "fault"
+      ],
+      "properties": {
+        "period_seconds": {
+          "const": 900
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/$defs/CausalNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "$ref": "#/$defs/CausalEdge"
+          }
+        },
+        "fault": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "node",
+            "weight",
+            "shape",
+            "read_delay_periods"
+          ],
+          "properties": {
+            "node": {
+              "type": "string"
+            },
+            "weight": {
+              "type": "number"
+            },
+            "shape": {
+              "enum": [
+                "step",
+                "intermittent"
+              ]
+            },
+            "on_periods": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "off_periods": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "severity": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "read_delay_periods": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "kind": {
+              "enum": ["shift", "repeat", "rewire", "drop", "stale"],
+              "description": "What the intervention does: shift a node's value, repeat it, rewire an edge to another cause, drop the value an edge passes on, or read it stale. Without it, a shift (specs/causal-world-plan.md)."
+            },
+            "edge": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["cause", "effect"],
+              "properties": {
+                "cause": { "type": "string" },
+                "effect": { "type": "string" }
+              },
+              "description": "The edge that a rewire, a drop or a stale read acts on; node is then its effect."
+            },
+            "to": {
+              "type": "string",
+              "description": "A rewire: the node the effect reads instead. Without it, the edge is cut."
+            },
+            "fallback": {
+              "type": "number",
+              "description": "A drop: the value the effect gets instead, on the working scale of the cause."
+            },
+            "lag": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "A stale read: how many traces, or sync runs, earlier the value is read."
+            },
+            "factor": {
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "maximum": 10.0,
+              "description": "A repeat: the multiplier."
+            },
+            "share": {
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "maximum": 1.0,
+              "description": "The share of the flows in a fault window that the intervention reaches."
+            },
+            "when": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["node"],
+                "properties": {
+                  "node": { "type": "string" },
+                  "above": { "type": "number" },
+                  "below": { "type": "number" },
+                  "equals": { "type": "number" }
+                }
+              },
+              "description": "Conditions that must all hold for the intervention to act on a flow: an interaction fault."
+            }
+          }
+        },
+        "traffic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile"
+          ],
+          "properties": {
+            "profile": {
+              "enum": [
+                "flat",
+                "diurnal",
+                "bursty"
+              ]
+            }
+          }
+        },
+        "dropout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "attributes",
+            "base",
+            "load_slope"
+          ],
+          "properties": {
+            "attributes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "base": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.45
+            },
+            "load_slope": {
+              "type": "number"
+            }
+          }
+        },
+        "shuffle": {
+          "type": "boolean"
+        },
+        "report_outcome": {
+          "type": "boolean"
+        },
+        "absorbed_deviation": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CausalNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "component",
+        "attribute",
+        "scale",
+        "base",
+        "noise"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "scale": {
+          "enum": [
+            "linear",
+            "log",
+            "bernoulli"
+          ]
+        },
+        "base": {
+          "type": "number"
+        },
+        "noise": {
+          "type": "number",
+          "minimum": 0
+        },
+        "level": {
+          "enum": [
+            "trace",
+            "sync",
+            "period"
+          ]
+        },
+        "logged": {
+          "type": "boolean"
+        },
+        "source": {
+          "const": "load"
+        },
+        "shock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rho",
+            "sd"
+          ],
+          "properties": {
+            "rho": {
+              "type": "number"
+            },
+            "sd": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      }
+    },
+    "CausalEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cause",
+        "effect",
+        "weight",
+        "kind"
+      ],
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "linear",
+            "threshold",
+            "u_shape",
+            "interaction"
+          ]
+        },
+        "with": {
+          "type": "string"
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "sharpness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "center": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

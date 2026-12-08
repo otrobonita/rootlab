@@ -1,0 +1,3136 @@
+/**
+ * Rootplant — "Field Unit" Skeuomorphic Hardware Panel Stylesheet (RP-UX-001..004, RP-UX-043..044).
+ *
+ * Palette:
+ *   Powder-coat bone chassis: #ECE8DF
+ *   Module plate:             #E3DED2
+ *   Bevel border:             #BDB6A7
+ *   Engraved ink:             #1E2220
+ *   Muted label ink:          #434946
+ *   Knob graphite:            #232726
+ *   Safety orange accent:     #C63F13 (high contrast white text) / #FF6A38 (on dark CRT)
+ *   Recessed CRT / LCD bay:   #131816
+ *   CRT emerald trace:        #4FE096
+ */
+
+:root {
+  /* The space below a toggle, to the next toggle or control: one value for the whole panel */
+  --rp-control-gap: 10px;
+  --rp-bg-room: #d2cdc2;
+  --rp-chassis: #ece8df;
+  --rp-plate: #e3ded2;
+  --rp-plate-hi: #f4f1ea;
+  --rp-border: #bab2a2;
+  --rp-border-dark: #8b8475;
+  --rp-ink: #1b1f1d;
+  --rp-ink-muted: #414744;
+  /* Silver ink for decoration that is not content, like the quote tagline. The solid tone is 3:1
+     on the plate; the sheen runs from hi (top of each line) to lo (bottom). */
+  --rp-ink-silver: #7a807d;
+  --rp-silver-hi: #9ca29f;
+  --rp-silver-lo: #6a706d;
+  --rp-knob: #232726;
+  --rp-orange: #c63f13;
+  --rp-orange-hover: #a9320c;
+  --rp-orange-glow: #ff6a38;
+  /* Send, when it can be used: the active colour of the dataset actions (RP-UX-070) */
+  --rp-export-blue: #a9d6e6;
+  --rp-export-blue-hover: #c2e3ef;
+  --rp-export-blue-edge: #3f7d96;
+  --rp-crt-bg: #121715;
+  --rp-crt-border: #2c3531;
+  --rp-crt-green: #4fe096;
+  --rp-crt-amber: #f3b844;
+  --rp-font-label: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --rp-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --rp-surface: var(--rp-plate-hi);
+
+  /* Depth and light (UI-MAINTENANCE.md §3, RP-UX-057). Component rules reference these,
+     never literal shadow values. */
+  --rp-elev-chassis:
+    0 14px 32px rgba(24, 26, 24, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.08);
+  /* Modules sit in an engraved groove: a dark ring, a light lip below it, then the old soft drop. */
+  --rp-elev-module:
+    0 0 0 1px rgb(var(--rp-shadow-rgb) / 0.08),
+    0 1px 0 1px rgb(var(--rp-highlight-rgb) / 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+  /* A screwed-down plate stands slightly proud of its module. */
+  --rp-elev-plate:
+    inset 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.5),
+    inset 0 -1px 0 rgb(var(--rp-shadow-rgb) / 0.2),
+    0 1px 1px rgb(var(--rp-shadow-rgb) / 0.25),
+    0 2px 3px rgb(var(--rp-shadow-rgb) / 0.1);
+  /* Engraved rule under a section header: a light line just below the dark one. */
+  --rp-bevel-engraved: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.6);
+  /* Silk-screened label ink: a faint light offset below each glyph. */
+  --rp-text-silkscreen: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.55);
+  /* The same silk-screen offset as a filter, for text filled with a gradient (a text-shadow would
+     paint over the gradient). */
+  --rp-silkscreen-drop: drop-shadow(0 1px 0 rgb(var(--rp-highlight-rgb) / 0.55));
+  /* Powder-coat grain (§4.3): deterministic SVG noise, a few percent dark speckle, no network. */
+  --rp-tex-powder: url("./textures/powder.svg");
+  /* Screw head for plate corners. */
+  --rp-screw: radial-gradient(circle at 40% 35%, #f6f3ec 0 14%, #aaa497 38%, #6d685d 66%, rgb(0 0 0 / 0.35) 70%, transparent 74%);
+  /* Fader cap (§3 C6): lit top bevel, dark base, a tight contact shadow and a cast shadow down the
+     slot, matching the knob's apparent height above the plate. */
+  --rp-elev-cap:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35),
+    0 2px 1px rgb(var(--rp-shadow-rgb) / 0.4),
+    0 4px 7px rgb(var(--rp-shadow-rgb) / 0.3);
+  /* Fader cap states (RP-UX-058, Q16). Same four layers as --rp-elev-cap, so they interpolate.
+     Hover: a brighter top bevel. Grabbed: the cap is pressed onto the slot, so its cast shadow
+     shortens and darkens, and the top bevel stays bright like a lit grip. */
+  --rp-elev-cap-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35),
+    0 2px 1px rgb(var(--rp-shadow-rgb) / 0.4),
+    0 4px 7px rgb(var(--rp-shadow-rgb) / 0.3);
+  --rp-elev-cap-grabbed:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -1px 0 rgb(0 0 0 / 0.35),
+    0 1px 1px rgb(var(--rp-shadow-rgb) / 0.5),
+    0 2px 3px rgb(var(--rp-shadow-rgb) / 0.28);
+  /* Fader track: a shallow well in the plate, and the deep slot the cap rides in. */
+  --rp-inset-track:
+    inset 0 1px 2px rgb(var(--rp-shadow-rgb) / 0.28),
+    inset 0 -1px 0 rgb(var(--rp-highlight-rgb) / 0.5);
+  --rp-inset-slot:
+    inset 0 2px 3px rgb(0 0 0 / 0.75),
+    0 1px 0 rgb(var(--rp-highlight-rgb) / 0.55);
+  --rp-elev-popover: 0 10px 24px rgba(0, 0, 0, 0.42);
+  --rp-elev-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
+  /* Status lights (§3 C12): a lit lens has a tight bloom plus a wide halo; an unlit lens sits
+     slightly recessed in its bezel. */
+  --rp-glow-led-lit: 0 0 3px 1px rgb(28 166 92 / 0.55), 0 0 8px rgb(28 166 92 / 0.3);
+  --rp-glow-led-error: 0 0 3px 1px rgb(255 77 77 / 0.6), 0 0 8px rgb(255 77 77 / 0.35);
+  --rp-glow-lamp-pass: 0 0 3px 1px rgb(79 224 150 / 0.55), 0 0 10px rgb(79 224 150 / 0.3);
+  --rp-glow-lamp-warn: 0 0 3px 1px rgb(243 184 68 / 0.55), 0 0 10px rgb(243 184 68 / 0.3);
+  --rp-glow-lamp-fail: 0 0 3px 1px rgb(255 82 82 / 0.6), 0 0 10px rgb(255 82 82 / 0.32);
+  --rp-led-unlit: inset 0 1px 1px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.12);
+  --rp-text-engraved: 0 1px 0 rgba(255, 255, 255, 0.85);
+  --rp-text-on-hazard: 0 1px 2px rgba(0, 0, 0, 0.85);
+  --rp-text-on-dark: 0 1px 0 rgb(0 0 0 / 0.6);
+
+  /* Toggle rocker (§3 C8): the lever's raised face catches the light; a lit lever's lens glows. */
+  --rp-lever-off: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.45);
+  --rp-lever-on: 0 1px 0 rgb(255 255 255 / 0.1), 0 0 4px rgb(79 224 150 / 0.45);
+
+  /* CRT bay (§3 C14): the screen sits deep in a bezel (falling shadow, inner edge, vignette) with a
+     1 px light lip where the bezel meets the plate. Traces glow like phosphor. */
+  --rp-inset-bay:
+    inset 0 2px 5px rgb(0 0 0 / 0.85),
+    inset 0 0 0 1px rgb(255 255 255 / 0.04),
+    inset 0 0 24px rgb(0 0 0 / 0.6),
+    0 1px 0 rgb(var(--rp-highlight-rgb) / 0.6);
+  --rp-crt-scanlines: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 2px);
+  --rp-crt-glass:
+    radial-gradient(ellipse 70% 55% at 18% 0%, rgb(255 255 255 / 0.07), transparent 70%),
+    linear-gradient(172deg, rgb(255 255 255 / 0.04) 0%, transparent 30%);
+  --rp-phosphor-green: drop-shadow(0 0 2px rgb(79 224 150 / 0.65));
+  --rp-phosphor-orange: drop-shadow(0 0 2px rgb(255 106 56 / 0.65));
+  --rp-phosphor-amber: drop-shadow(0 0 2px rgb(243 184 68 / 0.55));
+  --rp-phosphor-red: drop-shadow(0 0 2px rgb(255 91 91 / 0.65));
+
+  /* Light model (§4.1): one light, top-left. Shadows are warm graphite from --rp-ink, not black. */
+  --rp-shadow-rgb: 27 31 29;
+  --rp-highlight-rgb: 255 253 248;
+
+  /* Key recipes (§4.2, RP-UX-058..061). Four layers each: bevel highlight, bevel shade, contact,
+     ambient. Pressed recipes keep zero-size placeholders so transitions interpolate. */
+  --rp-key-low:
+    inset 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.7),
+    inset 0 -1px 0 rgb(var(--rp-shadow-rgb) / 0.16),
+    0 1px 1px rgb(var(--rp-shadow-rgb) / 0.22),
+    0 2px 3px rgb(var(--rp-shadow-rgb) / 0.1);
+  --rp-key-pressed:
+    inset 0 2px 3px rgb(var(--rp-shadow-rgb) / 0.32),
+    inset 0 -1px 0 rgb(var(--rp-highlight-rgb) / 0.4),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0);
+  --rp-key-raised-dark:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -2px 0 rgb(0 0 0 / 0.3),
+    0 1px 1px rgb(var(--rp-shadow-rgb) / 0.35),
+    0 3px 5px rgb(var(--rp-shadow-rgb) / 0.2);
+  --rp-key-pressed-dark:
+    inset 0 2px 4px rgb(0 0 0 / 0.5),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0);
+  --rp-key-flat:
+    inset 0 1px 0 rgb(var(--rp-highlight-rgb) / 0),
+    inset 0 -1px 0 rgb(var(--rp-shadow-rgb) / 0.08),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0),
+    0 0 0 rgb(var(--rp-shadow-rgb) / 0);
+  --rp-press-depth: 1px;
+  --rp-press-depth-deep: 2px;
+  --rp-press-ms: 70ms;
+  --rp-release-ms: 110ms;
+
+  /* Knob materials (UI-MAINTENANCE.md §4.1). Light from the top-left: *-hi faces the light, *-lo faces away. */
+  --rp-knob-contact: #1b1f1d;
+  /* Trace graphs in the Inspector: the colours the scene draws each element in, shown again in the legend (RP-UX-071) */
+  --rp-graph-root: #00f2ff;
+  --rp-graph-agent: #00e699;
+  --rp-graph-llm: #d855ff;
+  --rp-graph-breach: #ff9d1c;
+  --rp-graph-denial: #ff1e4a;
+  --rp-knob-tick-major: #414744;
+  --rp-knob-tick-minor: #5b605c;
+  --rp-knob-edge: #0b0d0c;
+  --rp-knob-skirt-hi: #4a4f4c;
+  --rp-knob-skirt: #2a2e2c;
+  --rp-knob-skirt-lo: #121514;
+  --rp-knob-knurl-hi: #4f5551;
+  --rp-knob-knurl: #2c302e;
+  --rp-knob-knurl-lo: #141716;
+  --rp-knob-groove: #070808;
+  --rp-knob-face-hi: #3a3f3d;
+  --rp-knob-face: #232726;
+  --rp-knob-face-lo: #161918;
+  --rp-knob-rim: #fffdf8;
+  --rp-knob-paint: #f5f2eb;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(circle at 50% 15%, #dedad0 0%, #c6c0b4 100%);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-label);
+  min-height: 100vh;
+}
+
+.rp-root {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: 14px;
+}
+
+/* Powder-coated hardware chassis */
+.rp-chassis {
+  background:
+    var(--rp-tex-powder),
+    linear-gradient(180deg, #f1ede5 0%, var(--rp-chassis) 45%, #e5e0d5 100%);
+  border: 2px solid var(--rp-border-dark);
+  border-radius: 10px;
+  box-shadow: var(--rp-elev-chassis);
+  padding: 14px 16px 12px;
+  position: relative;
+}
+
+/* Top engraved faceplate bar */
+.rp-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px groove var(--rp-border);
+}
+
+.rp-brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rp-wordmark {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--rp-ink);
+  text-shadow: var(--rp-text-engraved);
+}
+
+.rp-tagline {
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-topbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The Advanced switch sits in the header row, so it keeps to one line */
+.rp-topbar-right .rp-advanced-switch {
+  width: auto;
+}
+
+/* Module bay styling */
+.rp-module {
+  background: var(--rp-tex-powder), var(--rp-plate);
+  border: 1px solid var(--rp-border);
+  border-top-color: var(--rp-plate-hi);
+  border-left-color: var(--rp-plate-hi);
+  border-radius: 6px;
+  padding: 9px 11px;
+  box-shadow: var(--rp-elev-module);
+  position: relative;
+}
+
+.rp-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: var(--rp-bevel-engraved);
+}
+
+.rp-section-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--rp-ink);
+  text-shadow: var(--rp-text-silkscreen);
+}
+
+.rp-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+/* Status LED + text badge (RP-UX-028, RP-UX-042) */
+.rp-status-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #d5cfc2;
+  color: var(--rp-ink);
+  border: 1px solid var(--rp-border-dark);
+}
+
+/* Lens: a specular spot top-left (the light model), the LED color, then a darker rim away from
+   the light. Each light sets --led-hi / --led / --led-lo; the border is the bezel. */
+.rp-status-led-dot,
+.rp-val-bulb {
+  background: radial-gradient(circle at 35% 30%, var(--led-hi) 0 15%, var(--led) 45%, var(--led-lo) 100%);
+}
+
+.rp-status-led-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid #1d2220;
+}
+
+.rp-status-led.is-lit .rp-status-led-dot {
+  --led-hi: #e6fff0;
+  --led: #2fc472;
+  --led-lo: #0f6e3c;
+  box-shadow: var(--rp-glow-led-lit);
+}
+
+.rp-status-led.is-off {
+  background: #3a231d;
+  color: #fff5f0;
+}
+
+/* Error (ERR): a red LED, lit, on a dark tinted lens. */
+.rp-status-led.is-off .rp-status-led-dot {
+  --led-hi: #ffe3e3;
+  --led: #ff4d4d;
+  --led-lo: #8a1414;
+  box-shadow: var(--rp-glow-led-error);
+}
+
+/* Info icon button (RP-UX-024) */
+.rp-info-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--rp-ink);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.rp-info-btn:hover,
+.rp-info-btn[aria-expanded='true'] {
+  background: var(--rp-ink);
+  color: var(--rp-plate-hi);
+}
+
+.rp-info-btn:focus-visible,
+button:focus-visible,
+[role='slider']:focus-visible,
+[role='radio']:focus-visible,
+[role='switch']:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--rp-ink);
+  outline-offset: 2px;
+}
+
+/* The CRT panel is dark, so its focus ring follows the screen green instead of the ink */
+[data-section='scope'] .rp-info-btn:focus-visible {
+  outline-color: var(--rp-crt-green);
+}
+
+/* Anchored help popover (RP-UX-025..028) */
+.rp-help-popover {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  width: 288px;
+  z-index: 60;
+  background: #1b201e;
+  color: #f4f1ea;
+  border: 1px solid var(--rp-orange-glow);
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: var(--rp-elev-popover);
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.rp-help-popover-title {
+  font-family: var(--rp-font-label);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.rp-help-popover-body {
+  margin: 0 0 8px;
+  color: #e6e2d8;
+}
+
+.rp-help-popover-led {
+  padding-top: 6px;
+  border-top: 1px solid #343d39;
+  font-size: 0.7rem;
+}
+
+.rp-help-popover-led.is-lit {
+  color: var(--rp-crt-green);
+}
+
+.rp-help-popover-led.is-off {
+  color: var(--rp-crt-amber);
+}
+
+.rp-help-popover-findings {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: #ffb094;
+  font-size: 0.7rem;
+}
+
+/* Panel Grid vs List View (RP-UX-043) */
+.rp-upper-deck {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rp-main-grid {
+  display: grid;
+  grid-template-columns: 195px 1fr 295px;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+/* The causal timeline takes the whole top row */
+.rp-main-grid > [data-section='scope'] {
+  grid-column: 1 / -1;
+}
+
+.rp-center-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rp-modules-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 10px;
+}
+
+.rp-right-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Wide layout: the cards in a row meet the same top and bottom edges. Columns stretch to the row,
+   and cards in a column share the column height. The list view is a plain column and is not affected. */
+.rp-main-grid,
+.rp-modules-row,
+.rp-bottom-strip {
+  align-items: stretch;
+}
+
+.rp-center-rack,
+.rp-right-rack {
+  min-height: 100%;
+}
+
+.rp-center-rack > .rp-modules-row,
+.rp-right-rack > .rp-module,
+.rp-rack-stack > .rp-module,
+.rp-bottom-stack > .rp-module {
+  flex: 1 1 auto;
+}
+
+.rp-rack-stack,
+.rp-bottom-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rp-chassis:not(.is-list-view):not(.is-basic) .rp-module[data-section='size'] .rp-controls-cluster,
+.rp-chassis:not(.is-list-view):not(.is-basic) .rp-module[data-section='prop'] .rp-controls-cluster,
+.rp-chassis:not(.is-list-view):not(.is-basic) .rp-module[data-section='noise'] .rp-controls-cluster {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+}
+
+.rp-chassis:not(.is-list-view):not(.is-basic) .rp-module[data-section='spans'] .rp-faders-row {
+  flex: 1 1 auto;
+  align-items: center;
+}
+
+.rp-bottom-strip {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 0.9fr 1.6fr;
+  gap: 10px;
+}
+
+/* Simple view (RP-UX-072): compact rack for windowed / 60vw x 40vh viewports */
+.rp-chassis.is-basic {
+  padding: 8px 12px 6px;
+  overflow: hidden;
+}
+
+.rp-chassis.is-basic .rp-topbar {
+  margin-bottom: 6px;
+  padding: 0 4px 4px;
+}
+
+.rp-chassis.is-basic .rp-wordmark {
+  font-size: 1.15rem;
+}
+
+.rp-chassis.is-basic .rp-tagline {
+  font-size: 0.72rem;
+}
+
+.rp-chassis.is-basic .rp-upper-deck,
+.rp-chassis.is-basic.is-list-view .rp-upper-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.rp-chassis.is-basic .rp-scenario-card-narrative {
+  display: none;
+}
+
+.rp-chassis.is-basic .rp-scenario-card {
+  margin-top: 4px;
+  padding: 3px 8px;
+}
+
+.rp-chassis.is-basic .rp-scenario-card-title {
+  font-size: 0.8rem;
+}
+
+.rp-chassis.is-basic .rp-main-grid,
+.rp-chassis.is-basic.is-list-view .rp-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, 0.75fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.rp-chassis.is-basic .rp-main-grid > [data-section='scope'] {
+  grid-column: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-chassis.is-basic .rp-scope-screen {
+  grid-template-columns: 1fr;
+  padding: 4px 6px;
+  min-height: 0;
+  flex: 1;
+}
+
+.rp-chassis.is-basic .rp-scope-key {
+  display: none;
+}
+
+.rp-chassis.is-basic .rp-scope-canvas {
+  width: 100%;
+  max-height: 155px;
+  object-fit: contain;
+}
+
+.rp-chassis.is-basic .rp-scope-garden-btn {
+  display: none;
+}
+
+.rp-chassis.is-basic .rp-basic-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rp-chassis.is-basic .rp-module {
+  padding: 6px 8px;
+}
+
+.rp-chassis.is-basic .rp-module-head {
+  margin-bottom: 4px;
+}
+
+.rp-chassis.is-basic .rp-radio-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.rp-chassis.is-basic .rp-plant-stack {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.rp-chassis.is-basic .rp-plant-stack .rp-btn {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  min-height: 24px;
+}
+
+.rp-chassis.is-basic .rp-seed-cluster {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.rp-chassis.is-basic .rp-seed-input {
+  max-width: 100px;
+}
+
+.rp-chassis.is-basic .rp-footer {
+  margin-top: 4px;
+  padding-top: 3px;
+  font-size: 0.7rem;
+}
+
+/* On a phone the simple view's two columns do not fit: the right column needs 290px of its own, so the modules overlapped.
+   Below 760px it stacks in one column, like the List View of the advanced panel (RP-UX-043, RP-UX-072). */
+@media (max-width: 760px) {
+  .rp-chassis.is-basic .rp-upper-deck,
+  .rp-chassis.is-basic.is-list-view .rp-upper-deck,
+  .rp-chassis.is-basic .rp-main-grid,
+  .rp-chassis.is-basic.is-list-view .rp-main-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* The dataset actions too: in two columns the first one shrank to 65px and Generate and Download became slivers */
+  .rp-chassis.is-basic .rp-plant-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* A selector of many keys (the fault types) takes the whole row, so its keys are not squeezed into a 150px cell */
+  .rp-chassis.is-list-view .rp-controls-cluster > .rp-selector-control {
+    grid-column: 1 / -1;
+  }
+}
+
+.rp-finding-show-btn {
+  margin-left: 6px;
+}
+
+/* List View Mode (below 1200px, RP-UX-043) */
+.rp-chassis.is-list-view .rp-upper-deck,
+.rp-chassis.is-list-view .rp-main-grid,
+.rp-chassis.is-list-view .rp-modules-row,
+.rp-chassis.is-list-view .rp-bottom-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rp-chassis.is-list-view .rp-controls-cluster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+/* Controls common */
+.rp-controls-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.rp-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 84px;
+  flex: 1 1 84px;
+}
+
+.rp-selector-control,
+.rp-toggle-control {
+  align-items: stretch;
+  width: 100%;
+  /* A toggle is one full-width row. Without this, the 84px flex basis stretches it
+     when it sits in a column (Signals, Plant), which opens big gaps between toggles. */
+  flex: none;
+}
+
+/* A toggle placed straight in a module (Auto above the faders, the Ordinance profile switches) keeps
+   the same space below it as the toggles of a stack */
+.rp-module > .rp-toggle-control:not(:last-child) {
+  margin-bottom: var(--rp-control-gap);
+}
+
+.rp-control-label {
+  font-family: var(--rp-font-label);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rp-ink);
+  text-align: center;
+  text-shadow: var(--rp-text-silkscreen);
+}
+
+.rp-selector-control .rp-control-label {
+  text-align: left;
+}
+
+.rp-control-readout {
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--rp-crt-bg);
+  color: var(--rp-crt-green);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--rp-crt-border);
+  text-align: center;
+  min-width: 68px;
+}
+
+.rp-fixed-readout {
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #cbc5b7;
+  color: var(--rp-ink);
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px inset var(--rp-border-dark);
+}
+
+/* Rotary Knob SVG */
+.rp-knob-dial {
+  width: 62px;
+  height: 62px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: 50%;
+}
+
+.rp-knob-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Knob layers (UI-MAINTENANCE.md §4.1). Geometry lives in controls.ts, gradients in the
+   shared #rp-knob-defs, colors in the --rp-knob-* tokens. One SVG unit = one CSS pixel.
+   No transitions: the dial is rebuilt on every value change (RP-UX-067). */
+.rp-knob-contact {
+  fill: url(#rp-knob-g-contact);
+  opacity: 0.91;
+}
+
+.rp-knob-tick {
+  stroke: var(--rp-knob-tick-minor);
+  stroke-width: 1;
+}
+
+.rp-knob-tick.is-major {
+  stroke: var(--rp-knob-tick-major);
+  stroke-width: 2;
+}
+
+.rp-knob-skirt {
+  fill: url(#rp-knob-g-skirt);
+  stroke: var(--rp-knob-edge);
+  stroke-width: 1;
+}
+
+.rp-knob-skirt-rim,
+.rp-knob-cap-rim {
+  fill: none;
+  stroke: url(#rp-knob-g-rim);
+  stroke-width: 1;
+}
+
+/* The rim gradient peaks at the hover strength (70%); at rest these opacities bring it back to
+   35% on the face and 21% on the skirt. */
+.rp-knob-cap-rim {
+  opacity: 0.5;
+  transition: opacity 120ms ease-out;
+}
+
+.rp-knob-skirt-rim {
+  opacity: 0.3;
+  transition: opacity 120ms ease-out;
+}
+
+/* Knob states (RP-UX-066). Hover and grab only change light, never geometry, so the dial's layout
+   box never moves. Focus uses the shared focus-visible outline, kept round by the dial's radius. */
+.rp-knob-dial:hover .rp-knob-cap-rim,
+.rp-knob-dial.is-grabbed .rp-knob-cap-rim {
+  opacity: 1;
+}
+
+.rp-knob-dial:hover .rp-knob-skirt-rim,
+.rp-knob-dial.is-grabbed .rp-knob-skirt-rim {
+  opacity: 0.6;
+}
+
+/* Grabbed: the knob is pressed onto the plate, so its shadow tightens and darkens, and the hand
+   on it shades the specular. */
+.rp-knob-dial.is-grabbed .rp-knob-contact {
+  opacity: 1;
+  transform: translate(-1px, -1px);
+}
+
+.rp-knob-dial.is-grabbed .rp-knob-specular {
+  opacity: 0.45;
+}
+
+html.rp-knob-grabbing,
+html.rp-knob-grabbing * {
+  cursor: grabbing !important;
+}
+
+.rp-knob-knurl-base {
+  fill: none;
+  stroke: url(#rp-knob-g-knurl);
+}
+
+.rp-knob-knurl {
+  fill: none;
+  stroke: var(--rp-knob-groove);
+  opacity: 0.55;
+}
+
+.rp-knob-index {
+  stroke: var(--rp-knob-paint);
+  stroke-width: 1.6;
+}
+
+.rp-knob-cap {
+  fill: url(#rp-knob-g-face);
+  stroke: var(--rp-knob-edge);
+  stroke-width: 1;
+}
+
+.rp-knob-pointer-groove {
+  stroke: var(--rp-knob-groove);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.rp-knob-needle {
+  stroke: var(--rp-knob-paint);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.rp-knob-specular {
+  fill: url(#rp-knob-g-specular);
+}
+
+/* Detented rotary switch */
+.rp-detented-dial {
+  padding: 4px;
+  background: #d5cfc2;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Active decoys sits beside the benign-errors knob: extra top and bottom padding
+   lines its readout up with the knob's readout */
+.rp-module[data-section='noise'] .rp-detented-dial {
+  padding: 10px 6px;
+}
+
+.rp-detented-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  justify-content: center;
+}
+
+.rp-detented-pip {
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  border: 1px solid var(--rp-border-dark);
+}
+
+.rp-detented-pip.is-active {
+  background: var(--rp-knob);
+  color: #ffffff;
+}
+
+/* Dual Fader (Spans per trace, template range) */
+.rp-dual-fader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The scale markup stays in the DOM but is not shown: the range is already read out below the fader */
+.rp-fader-scale {
+  display: none;
+  justify-content: space-between;
+  font-family: var(--rp-font-mono);
+  font-size: 0.7rem;
+  color: var(--rp-ink);
+  background: #d6d0c3;
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+
+.rp-fader-mark.is-forbidden {
+  color: #8c2b0d;
+  text-decoration: line-through;
+}
+
+.rp-fader-channels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rp-fader-channel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+/* The track is a shallow well in the plate; ::before cuts the slot the cap rides in. */
+.rp-fader-track {
+  position: relative;
+  width: 38px;
+  height: 156px;
+  background: linear-gradient(90deg, #cfc8b9 0%, #d9d3c6 50%, #cfc8b9 100%);
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 4px;
+  box-shadow: var(--rp-inset-track);
+  margin: 10px 0;
+}
+
+.rp-fader-track::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 6px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #070808 0%, #1d2120 50%, #070808 100%);
+  box-shadow: var(--rp-inset-slot);
+  pointer-events: none;
+}
+
+.rp-fader-forbidden-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(198, 63, 19, 0.28),
+    rgba(198, 63, 19, 0.28) 5px,
+    rgba(35, 39, 38, 0.28) 5px,
+    rgba(35, 39, 38, 0.28) 10px
+  );
+  border-top: 2px solid var(--rp-orange);
+  pointer-events: none;
+}
+
+.rp-fader-cap {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 24px;
+  transform: translateY(50%);
+  /* Ribbed graphite cap lit from the top-left; the ribs stay faint so the value stays legible. */
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #3d4240 0%, var(--rp-knob) 45%, #141716 100%);
+  color: #ffffff;
+  border: 1px solid #000000;
+  border-top: 2px solid var(--rp-orange-glow);
+  border-radius: 3px;
+  text-shadow: var(--rp-text-on-dark);
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  box-shadow: var(--rp-elev-cap);
+  transition:
+    box-shadow var(--rp-release-ms) ease-out,
+    transform var(--rp-release-ms) ease-out;
+}
+
+/* Cap states (RP-UX-058, spec Q16). Light only, plus the shared press depth added to the cap's own
+   translateY(50%) positioning, so the layout box never moves. The grabbed class is re-applied on
+   every rebuild (see grabbedFaderLabel in controls.ts); :active covers the press before it. */
+.rp-fader-cap:hover {
+  box-shadow: var(--rp-elev-cap-hover);
+}
+
+.rp-fader-cap.is-grabbed,
+.rp-fader-cap:active {
+  box-shadow: var(--rp-elev-cap-grabbed);
+  transform: translateY(calc(50% + var(--rp-press-depth)));
+  /* The grip lights up under the hand: brighter ribs over the same graphite. */
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #474c4a 0%, var(--rp-knob) 45%, #141716 100%);
+  transition-duration: var(--rp-press-ms);
+}
+
+html.rp-fader-grabbing,
+html.rp-fader-grabbing * {
+  cursor: grabbing !important;
+}
+
+.rp-fader-forbidden-note {
+  white-space: pre-line;
+  font-family: var(--rp-font-mono);
+  font-size: 0.68rem;
+  color: var(--rp-ink-muted);
+  text-align: center;
+}
+
+/* Radio & Toggle Switches */
+.rp-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Fault type and time window: full-width buttons in two columns, so both edges line up */
+.rp-module[data-section='fault'] .rp-radio-group,
+.rp-module[data-section='size'] .rp-radio-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.rp-module[data-section='fault'] .rp-radio-btn,
+.rp-module[data-section='size'] .rp-radio-btn {
+  width: 100%;
+}
+
+/* Shared knob gradients (RP-UX-065): the hidden defs holder, and one colour class per gradient stop token.
+   Not display:none: some engines skip gradients defined inside an undisplayed SVG. */
+.rp-knob-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.rp-stop-rp-knob-contact {
+  stop-color: var(--rp-knob-contact);
+}
+
+.rp-stop-rp-knob-face {
+  stop-color: var(--rp-knob-face);
+}
+
+.rp-stop-rp-knob-face-hi {
+  stop-color: var(--rp-knob-face-hi);
+}
+
+.rp-stop-rp-knob-face-lo {
+  stop-color: var(--rp-knob-face-lo);
+}
+
+.rp-stop-rp-knob-knurl {
+  stop-color: var(--rp-knob-knurl);
+}
+
+.rp-stop-rp-knob-knurl-hi {
+  stop-color: var(--rp-knob-knurl-hi);
+}
+
+.rp-stop-rp-knob-knurl-lo {
+  stop-color: var(--rp-knob-knurl-lo);
+}
+
+.rp-stop-rp-knob-rim {
+  stop-color: var(--rp-knob-rim);
+}
+
+.rp-stop-rp-knob-skirt {
+  stop-color: var(--rp-knob-skirt);
+}
+
+.rp-stop-rp-knob-skirt-hi {
+  stop-color: var(--rp-knob-skirt-hi);
+}
+
+.rp-stop-rp-knob-skirt-lo {
+  stop-color: var(--rp-knob-skirt-lo);
+}
+
+/* Small layout helpers that used to be inline styles in app.ts */
+.rp-origin-badge,
+.rp-template-select {
+  width: 100%;
+}
+
+.rp-semconv-wrap {
+  margin-top: 6px;
+}
+
+.rp-signal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-control-gap);
+}
+
+.rp-plant-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-control-gap);
+}
+
+/* Dataset actions: a 2x2 grid of equal, full-width buttons. The columns may not grow with their content,
+   so a longer label can never push the panel out of shape (RP-UX-070). */
+.rp-action-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.rp-action-grid > button {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+}
+
+.rp-knob-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  /* The row is itself an item of a controls cluster. Without this it is only as wide as its knobs
+     and sits at the left of the module, off the centre of the readout above it. */
+  flex: 1 1 auto;
+}
+
+.rp-knob-row > * {
+  flex: 1 1 110px;
+}
+
+.rp-radio-btn {
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  padding: 4px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--rp-border-dark);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  cursor: pointer;
+}
+
+.rp-radio-btn.is-selected {
+  background: var(--rp-knob);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.rp-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--rp-border-dark);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rp-toggle-btn.is-on {
+  background: #222926;
+  color: #f4f1ea;
+}
+
+.rp-toggle-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+/* Rocker lever, same 12 px footprint: two faces split at the middle. Off, the top face stands up
+   into the light; on, the rocker flips, and the raised bottom face shows a lit green lens. */
+.rp-toggle-lever {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a6aca8 0%, #7c827e 46%, #343936 54%, #4d534f 100%);
+  border: 1px solid #151817;
+  box-shadow: var(--rp-lever-off);
+  flex-shrink: 0;
+}
+
+.rp-toggle-btn.is-on .rp-toggle-lever {
+  background:
+    radial-gradient(circle 2.8px at 50% 54%, #eafff3 0 0.6px, var(--rp-crt-green) 1.7px, #1f8a52 2.5px, transparent 2.8px),
+    linear-gradient(180deg, #2b312e 0%, #1a1e1c 46%, #59605c 54%, #7a817d 100%);
+  box-shadow: var(--rp-lever-on);
+}
+
+/* Flip-up safety cover (RP-UX-017) */
+.rp-safety-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  border-radius: 5px;
+  border: 1px solid var(--rp-border-dark);
+  background: #dad4c7;
+}
+
+/* A hinged cover (§3 C9): hazard stripes under a glossy top half, a hinge barrel along the top
+   edge (::before), raised like the action keys and pressed like them. */
+.rp-safety-cover-btn {
+  position: relative;
+  font-family: var(--rp-font-label);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid #1e2220;
+  cursor: pointer;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.2) 0%, rgb(255 255 255 / 0.06) 46%, transparent 52%),
+    repeating-linear-gradient(-45deg, #9a7b00, #9a7b00 8px, #161616 8px, #161616 16px);
+  color: #ffffff;
+  text-shadow: var(--rp-text-on-hazard);
+}
+
+.rp-safety-cover-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(180deg, #6a716d 0%, #2b302d 60%, #121514 100%);
+  pointer-events: none;
+}
+
+.rp-safety-box.is-cover-open .rp-safety-cover-btn {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.12) 0%, transparent 52%),
+    var(--rp-knob);
+}
+
+/* Sealed screwed-down cover panel for locked fields (RP-UX-016) */
+/* Two screw heads in the bottom corners; the title's two ⊕ marks already stand for the top pair. */
+.rp-sealed-plate {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background:
+    var(--rp-screw) left 2px bottom 2px / 6px 6px no-repeat,
+    var(--rp-screw) right 2px bottom 2px / 6px 6px no-repeat,
+    linear-gradient(180deg, #d7d1c4 0%, #c8c1b2 100%);
+  box-shadow: var(--rp-elev-plate);
+  border: 1px solid #7d7769;
+  border-radius: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.68rem;
+  color: var(--rp-ink);
+  position: relative;
+}
+
+.rp-sealed-plate-title {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.rp-inline-number-input {
+  width: 78px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  padding: 2px 4px;
+  border: 1px solid var(--rp-orange);
+  border-radius: 3px;
+  background: #ffffff;
+  color: var(--rp-ink);
+}
+
+/* Dark Oscilloscope Preview (RP-UX-020) */
+.rp-scope-screen {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 45%, #18201d 0%, var(--rp-crt-bg) 60%, #0b0f0d 100%);
+  border: 2px solid #050606;
+  border-radius: 6px;
+  box-shadow: var(--rp-inset-bay);
+  padding: 8px 10px;
+  color: var(--rp-crt-green);
+}
+
+/* Scanlines, then the curved-glass reflection, both over the picture and transparent to the pointer. */
+.rp-scope-screen::before,
+.rp-scope-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.rp-scope-screen::before {
+  background: var(--rp-crt-scanlines);
+}
+
+.rp-scope-screen::after {
+  background: var(--rp-crt-glass);
+}
+
+.rp-scope-baseline,
+.rp-scope-hop,
+.rp-scope-hop-node {
+  filter: var(--rp-phosphor-green);
+}
+
+.rp-scope-fault-line,
+.rp-scope-hop-cross,
+.rp-scope-root-node,
+.rp-scope-symptom-wave {
+  filter: var(--rp-phosphor-orange);
+}
+
+.rp-scope-decoy {
+  filter: var(--rp-phosphor-amber);
+}
+
+.rp-scope-symptom-node {
+  filter: var(--rp-phosphor-red);
+}
+
+.rp-scope-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Strokes keep their own pixel width when the drawing scales up, so the graph lines match the legend */
+.rp-scope-svg :is(line, polyline, path, circle) {
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-scope-grid {
+  stroke: #1f2a26;
+  stroke-width: 1;
+}
+
+.rp-scope-sync-tick {
+  stroke: #58756a;
+  stroke-width: 1.5;
+}
+
+.rp-scope-baseline {
+  fill: none;
+  stroke: #3aa972;
+  stroke-width: 1.6;
+}
+
+.rp-scope-decoy {
+  stroke: var(--rp-crt-amber);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.rp-scope-fault-line {
+  stroke: var(--rp-orange-glow);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.rp-scope-hop {
+  fill: none;
+  stroke: var(--rp-crt-green);
+  stroke-width: 2;
+}
+
+.rp-scope-hop-cross {
+  fill: none;
+  stroke: var(--rp-orange-glow);
+  stroke-width: 2.2;
+  stroke-dasharray: 4 2;
+}
+
+.rp-scope-root-node {
+  fill: var(--rp-orange-glow);
+  stroke: #ffffff;
+  stroke-width: 1.2;
+}
+
+.rp-scope-hop-node {
+  fill: var(--rp-crt-green);
+}
+
+.rp-scope-symptom-node {
+  fill: #ff5b5b;
+  stroke: #ffffff;
+  stroke-width: 1.2;
+}
+
+.rp-scope-symptom-wave {
+  fill: none;
+  stroke: #ff7b54;
+  stroke-width: 2;
+}
+
+.rp-scope-hud {
+  fill: #9eb5ac;
+  font-family: var(--rp-font-mono);
+  font-size: 9px;
+}
+
+.rp-scope-hud-orange {
+  fill: var(--rp-orange-glow);
+  font-weight: 600;
+}
+
+/* Key under the CRT: a bordered square with one swatch and one sentence per drawn element */
+/* The graph takes the left side; the legend sits on the right, one entry per row, top to bottom */
+.rp-scope-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 14px;
+  align-items: center;
+}
+
+.rp-scope-key {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #24302b;
+  border-radius: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.66rem;
+  line-height: 1.4;
+  color: #c9d8d1;
+}
+
+.rp-scope-key-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.rp-scope-key-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.rp-scope-key-swatch {
+  flex: none;
+  width: 28px;
+  height: 14px;
+  margin-top: 1px;
+  overflow: visible;
+}
+
+@media (max-width: 760px) {
+  .rp-scope-screen {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rp-scope-private {
+  color: var(--rp-crt-amber);
+}
+
+/* Seed LCD & Cartridge Bay */
+.rp-lcd-box {
+  background: var(--rp-crt-bg);
+  color: var(--rp-crt-green);
+  border: 2px inset #38423e;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rp-seed-roll {
+  width: 100%;
+  margin-top: 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.rp-lcd-input {
+  background: transparent;
+  border: none;
+  color: var(--rp-crt-green);
+  font-family: var(--rp-font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  width: 100%;
+}
+
+.rp-cartridge-slot {
+  background: #252a28;
+  color: #f4f1ea;
+  border: 2px inset #4d534f;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.73rem;
+}
+
+/* Validation Indicator Lamps (L1, L2) */
+.rp-val-lamps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-val-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--rp-crt-bg);
+  color: #f4f1ea;
+  border: 1px solid var(--rp-crt-border);
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+}
+
+.rp-val-bulb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #070908;
+  --led-hi: rgb(255 255 255 / 0.3);
+  --led: #2e3532;
+  --led-lo: #121614;
+  box-shadow: var(--rp-led-unlit);
+}
+
+.rp-val-lamp.is-pass .rp-val-bulb {
+  --led-hi: #eafff3;
+  --led: var(--rp-crt-green);
+  --led-lo: #1f8a52;
+  box-shadow: var(--rp-glow-lamp-pass);
+}
+
+.rp-val-lamp.is-warn .rp-val-bulb {
+  --led-hi: #fff4d6;
+  --led: var(--rp-crt-amber);
+  --led-lo: #a2701a;
+  box-shadow: var(--rp-glow-lamp-warn);
+}
+
+.rp-val-lamp.is-fail .rp-val-bulb {
+  --led-hi: #ffe0e0;
+  --led: #ff5252;
+  --led-lo: #a51f1f;
+  box-shadow: var(--rp-glow-lamp-fail);
+}
+
+.rp-findings-drawer {
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--rp-crt-bg);
+  color: #f4f1ea;
+  border-radius: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+/* Buttons & Selects */
+.rp-btn,
+.rp-select {
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--rp-border-dark);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  cursor: pointer;
+}
+
+.rp-btn:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.rp-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.rp-btn-primary {
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid #6e1f06;
+  background: var(--rp-orange);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.rp-btn-primary:hover:not(:disabled) {
+  background: var(--rp-orange-hover);
+}
+
+.rp-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rp-btn-eject {
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid #0e1010;
+  background: var(--rp-knob);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.rp-btn-eject:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rp-link-btn {
+  background: transparent;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 3px;
+  padding: 3px 8px;
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  /* The GitHub link is an <a>: without this it is underlined, and the About button beside it is not */
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rp-link-btn:hover {
+  background: var(--rp-plate-hi);
+}
+
+/* Physical keys (UI-MAINTENANCE.md §4.2, RP-UX-058..061).
+   Light keys sit on the plate with --rp-key-low; the orange and graphite action keys stand taller
+   with --rp-key-raised-dark. Pressing inverts the recipe and moves the key down with a transform,
+   so the layout box never changes. A selected radio, active pip or open info button stays latched
+   down. A disabled key is unpowered: flattened and desaturated, not only faded. Every recipe has
+   four layers, so box-shadow transitions interpolate. Release is a little slower than the press. */
+.rp-btn,
+.rp-select,
+.rp-link-btn,
+.rp-info-btn,
+.rp-radio-btn,
+.rp-detented-pip,
+.rp-toggle-btn {
+  box-shadow: var(--rp-key-low);
+}
+
+.rp-btn-primary,
+.rp-btn-eject,
+.rp-safety-cover-btn {
+  box-shadow: var(--rp-key-raised-dark);
+}
+
+.rp-btn,
+.rp-link-btn,
+.rp-info-btn,
+.rp-radio-btn,
+.rp-detented-pip,
+.rp-toggle-btn,
+.rp-btn-primary,
+.rp-btn-eject,
+.rp-safety-cover-btn {
+  transition:
+    box-shadow var(--rp-release-ms) ease-out,
+    transform var(--rp-release-ms) ease-out,
+    background-color 120ms ease-out;
+}
+
+.rp-btn:active:not(:disabled),
+.rp-toggle-btn:active:not(:disabled),
+.rp-link-btn:active,
+.rp-info-btn:active,
+.rp-radio-btn:active,
+.rp-detented-pip:active {
+  box-shadow: var(--rp-key-pressed);
+  transform: translateY(var(--rp-press-depth));
+  transition-duration: var(--rp-press-ms);
+}
+
+.rp-btn-primary:active:not(:disabled),
+.rp-btn-eject:active:not(:disabled),
+.rp-safety-cover-btn:active {
+  box-shadow: var(--rp-key-pressed-dark);
+  transform: translateY(var(--rp-press-depth-deep));
+  transition-duration: var(--rp-press-ms);
+}
+
+/* Latched: held down, keeping today's fill colors so contrast is unchanged (RP-UX-059). */
+.rp-radio-btn.is-selected,
+.rp-detented-pip.is-active,
+.rp-toggle-btn.is-on:not(:disabled),
+.rp-info-btn[aria-expanded='true'] {
+  box-shadow: var(--rp-key-pressed-dark);
+  transform: translateY(var(--rp-press-depth));
+}
+
+/* Unpowered (RP-UX-061): no bevel light, no lift, drained color, plus the existing fade. */
+.rp-btn:disabled,
+.rp-btn-primary:disabled,
+.rp-btn-eject:disabled,
+.rp-toggle-btn:disabled {
+  box-shadow: var(--rp-key-flat);
+  filter: saturate(0.35);
+  transform: none;
+}
+
+/* Dataset actions in Koenigsegg green: lit when the step is open, grey when unpowered.
+   Generate lights up first; Download lights up once a dataset exists (see app.ts). */
+.rp-btn-go {
+  background: linear-gradient(#2d6e4b, #173d2a);
+  border: 1px solid #0a2216;
+  color: #ffffff;
+}
+
+.rp-btn-go:hover:not(:disabled) {
+  background: linear-gradient(#378a5e, #1d4d35);
+}
+
+.rp-btn-go:disabled {
+  background: #8e918d;
+  border-color: #6d706c;
+  color: #f1f1ef;
+  opacity: 0.6;
+}
+
+/* Busy (RP-UX-070): the label keeps its box, so nothing moves, but turns clear while a ring spins in its place.
+   The button stays lit and is not unpowered, because work is going on. */
+.rp-btn-go.is-busy,
+.rp-btn-go.is-busy:disabled {
+  position: relative;
+  background: linear-gradient(#2d6e4b, #173d2a);
+  border-color: #0a2216;
+  box-shadow: var(--rp-key-raised-dark);
+  filter: none;
+  opacity: 1;
+  color: transparent;
+  cursor: progress;
+}
+
+.rp-btn-go.is-busy::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.1em;
+  height: 1.1em;
+  margin: -0.55em 0 0 -0.55em;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #ffffff;
+  animation: rp-spin 0.9s linear infinite;
+}
+
+@keyframes rp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Template lock: full width of its module, with air above it so it does not sit on the sealed plate */
+.rp-template-latch {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Send: blue dataset action button, full width at the bottom of the Dataset stack,
+   disabled (unpowered) until a dataset is generated (RP-UX-070). */
+.rp-export-btn {
+  width: 100%;
+  margin-top: 6px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.rp-btn-export {
+  background: var(--rp-export-blue);
+  border-color: var(--rp-export-blue-edge);
+  color: var(--rp-ink);
+}
+
+.rp-btn-export:hover:not(:disabled) {
+  background: var(--rp-export-blue-hover);
+}
+
+/* Send split button: the main key sends, the narrow caret key picks the target (RP-UX-070) */
+.rp-split {
+  display: flex;
+  gap: 2px;
+}
+
+.rp-split .rp-split-main {
+  flex: 1;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.rp-split .rp-split-caret {
+  flex: 0 0 34px;
+  padding-left: 0;
+  padding-right: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.rp-send-menu,
+.rp-endpoint-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 4px;
+  background: var(--rp-plate-hi);
+  box-shadow: var(--rp-elev-plate);
+}
+
+.rp-send-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px 6px 26px;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--rp-ink);
+  font-family: var(--rp-font-label);
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rp-send-menu-item:hover,
+.rp-send-menu-item:focus-visible {
+  border-color: var(--rp-export-blue-edge);
+  background: var(--rp-export-blue-hover);
+  outline: none;
+}
+
+.rp-send-menu-item[aria-checked='true']::before {
+  content: '●';
+  position: absolute;
+  left: 9px;
+  top: 6px;
+  color: var(--rp-export-blue-edge);
+}
+
+.rp-send-menu-endpoint {
+  font-family: var(--rp-font-mono);
+  font-size: 0.68rem;
+  color: var(--rp-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.rp-send-menu-edit {
+  border-top: 1px solid var(--rp-border);
+  border-radius: 0 0 3px 3px;
+  padding-left: 8px;
+}
+
+.rp-endpoint-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--rp-font-label);
+  font-size: 0.8rem;
+  color: var(--rp-ink);
+}
+
+.rp-endpoint-input {
+  font-size: 0.75rem;
+  padding: 5px 8px;
+  min-width: 0;
+}
+
+.rp-endpoint-note {
+  margin: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.65rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-endpoint-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.rp-endpoint-buttons .rp-btn {
+  flex: 1;
+}
+
+/* Scenario (Patch) two-step selector & details card */
+.rp-patch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rp-patch-selectors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .rp-patch-selectors {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rp-industry-select,
+.rp-preset-select {
+  width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp-scenario-card {
+  background: var(--rp-plate-hi);
+  border: 1px solid var(--rp-border-dark);
+  border-left: 3px solid var(--rp-crt-green);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rp-scenario-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rp-scenario-card-title {
+  font-family: var(--rp-font-label);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rp-ink);
+  text-transform: uppercase;
+}
+
+.rp-scenario-card-industry {
+  font-family: var(--rp-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--rp-knob);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--rp-border-dark);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.rp-scenario-card-narrative {
+  margin: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--rp-ink-muted);
+}
+
+.rp-cartridge-purpose {
+  margin: 6px 0 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--rp-ink-muted);
+}
+
+.rp-patch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Export, Import and New Scenario: one column on the right, all as wide as the widest of them */
+.rp-patch-action-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: max-content;
+  margin-left: auto;
+  gap: 6px;
+}
+
+.rp-patch-action-stack .rp-btn {
+  flex: none;
+  width: 100%;
+}
+
+/* Footer attribution (RP-UX-001, RP-UX-053) */
+.rp-footer {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rp-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+/* About Modal (RP-UX-050..055) */
+.rp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(16, 19, 18, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rp-about-modal {
+  max-width: 520px;
+  width: 100%;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-about-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-about-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-about-serial {
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-about-subtitle {
+  margin: 12px 0 6px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-about-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.rp-about-privacy {
+  background: var(--rp-plate);
+  border-left: 3px solid var(--rp-orange);
+  padding: 8px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+}
+
+.rp-about-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-about-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.rp-about-footer {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rp-border);
+  font-size: 0.74rem;
+  color: var(--rp-ink-muted);
+  text-align: right;
+}
+
+.rp-about-origin {
+  margin: 4px 0 0;
+  font-size: 0.74rem;
+  color: var(--rp-ink-muted);
+  text-align: right;
+}
+
+/* Help Window (RP-UX-056) */
+.rp-help-modal {
+  max-width: 680px;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-help-header {
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-help-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
+}
+
+.rp-help-toc {
+  background: var(--rp-plate);
+  border-radius: 3px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.rp-help-toc-group {
+  margin: 8px 0 2px;
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.rp-help-heading {
+  margin: 18px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.2rem;
+  letter-spacing: 0.05em;
+  border-top: 2px solid var(--rp-border);
+  padding-top: 12px;
+}
+
+.rp-help-subtitle {
+  margin: 14px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-help-text {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+
+.rp-help-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Template window (RP-UX-080) */
+.rp-template-btn {
+  margin-top: 8px;
+}
+
+.rp-template-list {
+  margin: 0 0 8px;
+  padding-left: 28px;
+  font-size: 0.8rem;
+}
+
+.rp-template-list li {
+  margin-bottom: 4px;
+}
+
+.rp-template-signal {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.rp-template-fault {
+  border-top: 1px solid var(--rp-border);
+  margin-top: 10px;
+}
+
+.rp-template-download {
+  margin: 4px 0 8px;
+}
+
+.rp-template-source {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--rp-plate);
+  border-radius: 3px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+.rp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Respect reduced motion preference (RP-UX-044) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Trace Garden (RP-UX-029): read-only, preview-only waterfall */
+.rp-scope-garden-btn {
+  margin-top: 8px;
+}
+
+/* A bottom sheet: it rises from the bottom edge and covers 98% of the width and 96% of the height */
+.rp-garden-backdrop {
+  align-items: flex-end;
+  padding: 0;
+}
+
+@keyframes rp-garden-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Close icon, top right of the sheet */
+.rp-garden-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--rp-ink);
+  cursor: pointer;
+}
+
+.rp-garden-modal {
+  position: relative;
+  width: 98%;
+  height: 96%;
+  max-height: 96%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--rp-tex-powder), var(--rp-surface);
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 6px 6px 0 0;
+  box-shadow: var(--rp-elev-modal);
+  padding: 16px;
+  box-sizing: border-box;
+  animation: rp-garden-rise 260ms ease-out;
+}
+
+/* Title and tag stack on the left edge; the tag no longer runs past the right side */
+.rp-garden-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding-right: 44px;
+  text-align: left;
+}
+
+.rp-garden-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  min-height: 0;
+}
+
+/* Trace Garden as a table: span tree, operation, timing, Gantt column, status */
+.rp-garden-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--rp-font-mono);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.rp-garden-table th {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  padding: 6px 8px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+}
+
+.rp-garden-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rp-garden-table .rp-garden-num {
+  text-align: right;
+}
+
+.rp-garden-table td:nth-child(6) {
+  width: 36%;
+  min-width: 160px;
+}
+
+.rp-garden-table .rp-garden-track {
+  display: block;
+  position: relative;
+  height: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 2px;
+}
+
+.rp-garden-table .rp-garden-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #3b6f5e;
+  border-radius: 2px;
+}
+
+.rp-garden-table .rp-garden-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rp-garden-table .rp-garden-row.is-error .rp-garden-bar {
+  background: #a33a2b;
+}
+
+.rp-garden-table .rp-garden-row.is-root-cause .rp-garden-bar {
+  background: #d9661f;
+  outline: 2px solid #d9661f;
+  outline-offset: 1px;
+}
+
+.rp-garden-mark {
+  display: inline-block;
+  margin-left: 8px;
+  color: #d9661f;
+  font-weight: 600;
+}
+
+/* Validation Lights card: a column, so the lamp row sits on the bottom edge that matches the patch card */
+.rp-upper-deck > [data-section='validation_lights'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-val-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Quote above the Validation Lights heading: a branding tagline, decoration rather than content.
+   Right-aligned, in the panel's label face (RP-UX-004), in silver ink with a metal sheen on every
+   line, silk-screened onto the plate. No italic: only upright Barlow Condensed is loaded. (Two
+   commits back keeps the Georgia italic version.) */
+.rp-valid-quote {
+  margin: 0 0 14px;
+  padding: 12px 14px 14px;
+  text-align: right;
+}
+
+.rp-valid-quote blockquote {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-weight: 600;
+  font-size: 1.3rem;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  color: var(--rp-ink-silver);
+  filter: var(--rp-silkscreen-drop);
+}
+
+/* Sheen: the gradient repeats once per line (background-size = line height), so every line is lit
+   the same. Browsers without text clipping keep the solid silver above. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .rp-valid-quote blockquote {
+    background: linear-gradient(180deg, #484848ab 15%, #737171c9 85%) 0 0 / 100% 1.3em repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.rp-valid-quote figcaption {
+  margin-top: 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.8rem;
+  color: var(--rp-ink-silver);
+  text-shadow: var(--rp-text-silkscreen);
+}
+
+/* Preview Summary: sections of plain tables, read only */
+.rp-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rp-summary-section h3 {
+  margin: 0 0 6px;
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.rp-summary-example h4 {
+  margin: 10px 0 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Summary tables use a sans face: easier to read in rows of numbers and names than the mono used elsewhere */
+.rp-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-summary-table caption {
+  caption-side: top;
+  padding: 0 0 8px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.rp-summary-table th {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--rp-ink-muted);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+}
+
+.rp-summary-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+/* Heading row for each part of the contents table: spans the whole width and sets it apart */
+.rp-summary-table .rp-summary-part th {
+  padding: 14px 10px 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--rp-ink);
+  background: rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+.rp-summary-table .rp-summary-num,
+.rp-summary-contents thead th:nth-child(2) {
+  text-align: right;
+}
+
+.rp-summary-table td.rp-summary-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rp-summary-btn {
+  width: 100%;
+  margin-top: 6px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+/* Inspector (RP-UX-073): the screen area, with a Timeline tab and a Traces tab */
+.rp-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rp-inspector-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--rp-border-dark);
+}
+
+.rp-inspector-tab {
+  padding: 5px 14px 4px;
+  border: 1px solid var(--rp-border-dark);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: var(--rp-plate);
+  color: var(--rp-ink-muted);
+  font-family: var(--rp-font-label);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+
+.rp-inspector-tab[aria-selected='true'] {
+  background: var(--rp-crt-bg);
+  border-color: #050606;
+  color: var(--rp-crt-green);
+}
+
+.rp-inspector-tab:focus-visible {
+  outline: 2px solid var(--rp-orange);
+  outline-offset: 2px;
+}
+
+.rp-inspector-panel[hidden] {
+  display: none;
+}
+
+.rp-inspector-note {
+  margin: 0;
+  padding: 24px 16px;
+  border: 2px solid #050606;
+  border-radius: 6px;
+  background: var(--rp-crt-bg);
+  color: var(--rp-crt-green);
+  font-family: var(--rp-font-mono);
+  font-size: 0.8rem;
+}
+
+.rp-inspector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rp-inspector-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rp-inspector-pick {
+  padding: 4px 10px;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 3px;
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.rp-inspector-pick[aria-pressed='true'] {
+  background: var(--rp-knob);
+  border-color: var(--rp-knob);
+  color: var(--rp-plate-hi);
+}
+
+.rp-inspector-pick:focus-visible {
+  outline: 2px solid var(--rp-orange);
+  outline-offset: 2px;
+}
+
+.rp-inspector-count {
+  margin: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.68rem;
+  color: var(--rp-ink-muted);
+}
+
+/* In the Inspector the card is not a card: it sits flat in the module */
+.rp-inspector .rp-graph-card {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* The graph and its agent list side by side; stacked in the list view */
+.rp-graph-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 12px;
+  align-items: start;
+}
+
+.rp-chassis.is-list-view .rp-graph-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rp-graph-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rp-inspector .rp-graph-screen {
+  height: 300px;
+}
+
+.rp-graph-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--rp-plate);
+  border: 1px solid var(--rp-border);
+  border-radius: 6px;
+  box-shadow: var(--rp-elev-plate);
+}
+
+.rp-graph-head h3 {
+  margin: 2px 0 0;
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.rp-graph-id {
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--rp-ink-muted);
+}
+
+.rp-graph-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+}
+
+.rp-graph-metrics div {
+  display: flex;
+  gap: 5px;
+}
+
+.rp-graph-metrics dt {
+  color: var(--rp-ink-muted);
+}
+
+.rp-graph-metrics dt::after {
+  content: ':';
+}
+
+.rp-graph-metrics dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The graph keeps the colours it is calculated with: no glass or scanlines over it, only the bay's inner shadow */
+.rp-graph-screen {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  background: #02040a;
+  border: 2px solid #050606;
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.rp-graph-screen:focus-visible {
+  outline: 2px solid var(--rp-ink);
+  outline-offset: 2px;
+}
+
+.rp-graph-screen.is-grabbed {
+  cursor: grabbing;
+}
+
+.rp-graph-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  box-shadow: var(--rp-inset-bay);
+  pointer-events: none;
+}
+
+.rp-graph-screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rp-graph-hud {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  color: #c9d6e2;
+  pointer-events: none;
+}
+
+.rp-graph-unavailable {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 36px 20px 16px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  text-align: center;
+  color: #c9d6e2;
+}
+
+.rp-graph-agents {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.rp-graph-agents li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.rp-graph-agent-num {
+  min-width: 2ch;
+  font-weight: 700;
+  text-align: right;
+}
+
+.rp-graph-agent-name {
+  font-weight: 700;
+}
+
+.rp-graph-agent-detail {
+  color: var(--rp-ink-muted);
+}
+
+/* In a whole trace the name of an agent is a button that shows that agent on its own */
+.rp-graph-agent-pick {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Legend: one row per graphic element, with a swatch in the colour the scene draws it in */
+.rp-graph-legend {
+  margin: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.rp-graph-legend-title {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rp-graph-legend-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.rp-graph-legend-list dt {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rp-graph-legend-list dd {
+  margin: 0;
+  color: var(--rp-ink-muted);
+}
+
+.rp-graph-mark {
+  display: inline-block;
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--rp-graph-root);
+}
+
+.rp-graph-mark-agent {
+  background: var(--rp-graph-agent);
+}
+
+.rp-graph-mark-limit {
+  background: transparent;
+  border: 2px solid var(--rp-graph-agent);
+}
+
+.rp-graph-mark-breach {
+  background: var(--rp-graph-breach);
+  border: 2px solid var(--rp-graph-denial);
+}
+
+.rp-graph-mark-llm {
+  background: var(--rp-graph-llm);
+}
+
+.rp-graph-mark-error {
+  background: var(--rp-graph-denial);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+.rp-graph-mark-denial {
+  background: none;
+  border-top: 2px solid var(--rp-graph-denial);
+  border-radius: 0;
+  height: 0;
+  align-self: center;
+}
+
+.rp-graph-mark-rings {
+  background: transparent;
+  border: 1px dashed var(--rp-graph-agent);
+}
+
+.rp-graph-agent-pick:hover .rp-graph-agent-name {
+  text-decoration: underline;
+}
+
+.rp-graph-agent-pick:focus-visible {
+  outline: 2px solid var(--rp-ink);
+  outline-offset: 2px;
+}
+
+.rp-graph-back {
+  margin-top: 6px;
+}
+
+.rp-graph-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.rp-graph-desc code {
+  font-family: var(--rp-font-mono);
+  font-size: 0.92em;
+}
+
+/* Causal timeline info icon: match the dark CRT screen instead of the white plate (RP-UX-024, RP-UX-020) */
+[data-section='scope'] .rp-info-btn {
+  background: var(--rp-crt-bg);
+  color: var(--rp-crt-green);
+  border-color: var(--rp-crt-green);
+}
+
+[data-section='scope'] .rp-info-btn:hover,
+[data-section='scope'] .rp-info-btn[aria-expanded='true'] {
+  background: var(--rp-crt-green);
+  color: var(--rp-crt-bg);
+}
+
+/* Scenario name: a sunken text field with a visible label and hint */
+.rp-name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 50%;
+  min-width: 200px;
+}
+
+.rp-name-field .rp-control-label {
+  text-align: left;
+}
+
+.rp-name-input {
+  font-family: var(--rp-font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--rp-border-dark);
+  background: #fbfaf6;
+  color: var(--rp-ink);
+  box-shadow: var(--rp-bevel-engraved);
+}
+
+.rp-name-input:focus {
+  outline: 2px solid var(--rp-ink);
+  outline-offset: 1px;
+}
+
+.rp-name-hint {
+  font-family: var(--rp-font-mono);
+  font-size: 0.7rem;
+  color: var(--rp-ink);
+  opacity: 0.7;
+}
+
+/* Trace format: which formats Download writes besides OTLP (RP-UX-074) */
+.rp-format-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.rp-format-label {
+  font-family: var(--rp-font-label);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-ink);
+  white-space: nowrap;
+}
+.rp-format-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}

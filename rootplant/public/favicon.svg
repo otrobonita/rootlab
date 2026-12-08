@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rootplant">
+  <rect width="64" height="64" rx="10" fill="#ECE8DF" stroke="#232524" stroke-width="3"/>
+  <g fill="none" stroke="#1E684B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 14v14m0 0L18 42m14-14 14 14m-14-14v22"/>
+    <path d="M32 24c-8 0-11-6-10-12 7 0 10 4 10 12Zm0-3c0-7 4-11 11-11 1 6-3 11-11 13"/>
+  </g>
+  <circle cx="32" cy="28" r="4" fill="#D94A1E"/>
+  <circle cx="18" cy="42" r="3.5" fill="#1E684B"/>
+  <circle cx="46" cy="42" r="3.5" fill="#1E684B"/>
+  <circle cx="32" cy="50" r="3.5" fill="#1E684B"/>
+</svg>

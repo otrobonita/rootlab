@@ -1,0 +1,47 @@
+# Rootlab
+
+Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
+beside them, and measure an engine against it.
+
+Rootlab is upstream of Ordinance and does not depend on it.
+
+| Folder | What it is | Status |
+|---|---|---|
+| [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template and the taxonomy, and the format specification | Published |
+| [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
+| `rootproof/` *(planned)* | The scorer: runs an engine on bundles and writes a scorecard | Planned |
+| [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
+
+## Datasets
+
+The bytes of a published set are on Hugging Face, under the user [`Otrobonita`](https://huggingface.co/Otrobonita), one dataset
+per set, grouped in the collection [Rootlab Datasets](https://huggingface.co/collections/Otrobonita/rootlab-datasets). A set made by Rootplant is named `rootplant-<id>`. This repository keeps a
+manifest for each: the Rootplant version, the seed, the command and the hash of every file, so anyone can regenerate a set and
+compare it with the published one.
+
+| Set | Bundles | Manifest |
+|---|---|---|
+| [`rootplant-dev-v1`](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1) | 234: 24 fault types on three templates, clean and with noise | [`dev-v1.json`](datasets/published/dev-v1.json) |
+
+Sets used to judge an engine are **held out**: they are not published, because a set that engines can see stops measuring them.
+[`datasets/held-out/`](datasets/held-out/) says what they are for and how to get a score.
+
+## Start
+
+```powershell
+cd rootplant
+npm ci --ignore-scripts
+npm run rootplant -- list faults --template credit
+npm run rootplant -- generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+```
+
+Without a checkout, each release carries the `rootplant` command as one file that needs only Node.js: see
+[rootplant/README.md](rootplant/README.md#without-a-checkout).
+
+The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+Code, schemas and the format specification: Apache License 2.0 ([LICENSE](LICENSE)). The names Rootlab, Rootplant and Rootproof
+are not licensed ([TRADEMARKS.md](TRADEMARKS.md)). Bundled packages keep their own licences ([NOTICE.md](NOTICE.md)).
+Published datasets are synthetic and licensed CC BY 4.0, as each dataset card says.

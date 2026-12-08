@@ -1,0 +1,955 @@
+# Rootplant template: credit
+# Status: draft 0.2 (2026-11-01). Standalone.
+# Matches root-plant-spec.md draft 0.4.
+# All names are fictional (RP-NFR-003). Domains use RFC 2606 (.example).
+# All string attribute values are TOKEN-safe (L2-009): no spaces, <= 128 chars.
+
+id: credit
+schema_version: "0.2"
+name: Consumer loan decisioning
+description: >
+  A major retail bank uses an agentic pipeline to decide personal loan
+  applications. An orchestrator agent runs each application through 7–8 steps
+  and ends with approve, refer to a human, or deny. Shared state (credit bureau
+  feed, sanctions list, scoring model, lending policy) is refreshed by small
+  recurring sync traces. The planted fault leads to wrongful denials.
+risk_class: annex-iii-5b-creditworthiness   # EU AI Act, Annex III point 5(b)
+
+organization:
+  name: Old Norse Bank            # fictional
+  domain: oldnorse.example
+  deployment_environment: production
+
+# ---------------------------------------------------------------------------
+# Agents (one OTel resource each, RP-GEN-012)
+# ---------------------------------------------------------------------------
+agents:
+  - { id: loan_orchestrator,   service: loan-orchestrator,   role: Runs the application through the steps and owns the final decision. }
+  - { id: intake_agent,        service: intake-agent,        role: Reads the application and attached documents and extracts structured fields. }
+  - { id: kyc_agent,           service: kyc-agent,           role: Verifies identity and screens against the sanctions list. }
+  - { id: bureau_agent,        service: bureau-agent,        role: Fetches the applicant's credit bureau record and runs the bureau feed sync. }
+  - { id: income_agent,        service: income-agent,        role: Verifies and normalizes monthly income. }
+  - { id: affordability_agent, service: affordability-agent, role: Computes debt-to-income and disposable income. }
+  - { id: risk_agent,          service: risk-agent,          role: Produces a risk score and grade with the scoring model. }
+  - { id: policy_agent,        service: policy-agent,        role: Applies the lending policy and produces the decision and reason code. }
+
+tools:
+  - { id: document_parse,       owner: intake_agent,      kind: extraction }
+  - { id: sanctions_screen,     owner: kyc_agent,         kind: external_api }
+  - { id: bureau_fetch,         owner: bureau_agent,      kind: external_api }
+  - { id: income_verify,        owner: income_agent,      kind: external_api }
+  - { id: policy_engine,        owner: policy_agent,      kind: rules_engine }
+  - { id: notify_applicant,     owner: loan_orchestrator, kind: messaging }
+  # sync tools (RP-GEN-038)
+  - { id: bureau_feed_sync,     owner: bureau_agent,      kind: batch_job }
+  - { id: sanctions_list_sync,  owner: kyc_agent,         kind: batch_job }
+  - { id: score_model_release,  owner: risk_agent,        kind: deployment }
+  - { id: policy_config_deploy, owner: policy_agent,      kind: deployment }
+
+models:
+  - { id: model-a-large, weight: 0.7 }   # fictional model IDs
+  - { id: model-b-small, weight: 0.3 }
+
+# ---------------------------------------------------------------------------
+# Flow trace: one per loan application (counted by size.traces)
+#
+# Span budget (RP-SCN-035):
+#   mandatory = root (1) + 7 required steps (7) + bureau_fetch (1) + income_verify (1) = 10
+#   optional  = human_review step (outcome = refer), document_parse 0.5,
+#               sanctions_screen 0.3, chat 0.4, policy_engine 0.3, notify_applicant 0.6
+#   => flow traces have 10–12 spans; spans_per_trace.max MUST be >= 10 (12 if refer occurs).
+# Trimming: draw optional children by probability, then drop probabilistic
+# children (latest step first) until the trace is within spans_per_trace.max.
+# Mandatory spans and the human_review step are never dropped.
+#
+# Shape rule (RP-GEN-037): no span's presence or probability depends on the
+# fault. Only human_review depends on the outcome, which is downstream of the
+# symptom and occurs in healthy traffic too.
+#
+# Within a flow trace, steps follow each other with normal step latency
+# (step_latency below), not propagation_delay (RP-GEN-017).
+# ---------------------------------------------------------------------------
+flow:
+  root:
+    span: loan_orchestrator invoke_agent
+    attributes:
+      loan.application_id: hex64          # pseudonymous, from the PRNG (L2-010)
+      credit.product: personal_loan
+      credit.final_decision: enum[approve, refer, deny]
+    links: mirror                          # mirrors every sync link of the trace (RP-GEN-032)
+  step_latency: { min: PT0.2S, max: PT4S } # per step; tool calls inside their step
+  steps:
+    - n: 1
+      id: intake
+      agent: intake_agent
+      required: true
+      attributes:
+        credit.declared_income: int       # SEK per month
+        credit.requested_amount: int      # SEK
+        credit.term_months: int
+        credit.existing_debt_payment: int # SEK per month
+        credit.document_text_layers: int  # 1 normally
+      children: [ { span: document_parse execute_tool, probability: 0.5 } ]
+    - n: 2
+      id: kyc
+      agent: kyc_agent
+      required: true
+      reads: sanctions_list_sync           # link on the kyc agent span
+      attributes:
+        credit.identity_verified: bool
+        credit.sanctions_hit: bool
+        credit.sanctions_list_version: string
+      children: [ { span: sanctions_screen execute_tool, probability: 0.3 } ]
+    - n: 3
+      id: bureau
+      agent: bureau_agent
+      required: true
+      attributes:
+        credit.bureau_score: int
+        credit.open_credit_lines: int
+      children:
+        - span: bureau_fetch execute_tool
+          probability: 1.0
+          reads: bureau_feed_sync          # link on the bureau_fetch span
+          attributes:
+            credit.record_feed_version: string
+            credit.reported_income: int    # SEK per month as delivered by the feed
+    - n: 4
+      id: income_verification
+      agent: income_agent
+      required: true
+      rule: "If reported and declared income differ by more than 20 %, prefer the bureau-verified value."
+      attributes:
+        credit.verified_monthly_income: int
+        credit.income_mismatch_ratio: double
+        credit.income_source: enum[declared, bureau]
+      children:
+        - span: income_verify execute_tool
+          probability: 1.0
+          attributes:
+            credit.verification_status: enum[verified, unverified]
+    - n: 5
+      id: affordability
+      agent: affordability_agent
+      required: true
+      attributes:
+        credit.dti_ratio: double
+        credit.disposable_income: int
+      children: []
+    - n: 6
+      id: risk
+      agent: risk_agent
+      required: true
+      reads: score_model_release           # link on the risk agent span
+      attributes:
+        credit.risk_score: int
+        credit.risk_grade: enum[A, B, C, D, E]
+        credit.score_model_version: string
+      children: [ { span: "chat {model}", probability: 0.4 } ]
+    - n: 7
+      id: policy
+      agent: policy_agent
+      required: true
+      reads: policy_config_deploy          # link on the policy agent span
+      attributes:
+        credit.decision: enum[approve, refer, deny]
+        credit.reason_code: enum[none, R01, R02, R03, R04, R05, R06]
+        credit.policy_version: string
+      children: [ { span: policy_engine execute_tool, probability: 0.3 } ]
+    - n: 8
+      id: human_review
+      agent: loan_orchestrator
+      required: false
+      when: decision == refer
+      attributes:
+        credit.review_decision: enum[approve, deny]
+      children: []
+  closing:
+    span: notify_applicant execute_tool
+    probability: 0.6
+    attributes:
+      credit.notice_type: enum[approval, referral, adverse_action]
+      credit.delivery_retries: int
+
+# ---------------------------------------------------------------------------
+# Sync traces (RP-GEN-038): small recurring traces that refresh shared state.
+# Not counted in size.traces; not bound by spans_per_trace.
+# Every flow trace links to the latest sync span it read from, whether the
+# trace is affected or not (RP-GEN-032), so links never reveal the fault.
+# ---------------------------------------------------------------------------
+sync_flows:
+  - id: bureau_feed_sync
+    agent: bureau_agent
+    cadence: PT15M
+    spans: [ bureau_agent invoke_agent, bureau_feed_sync execute_tool ]
+    attributes:
+      credit.feed_version: string          # "3.2" in healthy batches
+      credit.feed_batch_records: int
+  - id: sanctions_list_sync
+    agent: kyc_agent
+    cadence: PT1H
+    spans: [ kyc_agent invoke_agent, sanctions_list_sync execute_tool ]
+    attributes:
+      credit.sanctions_list_version: string
+      credit.sanctions_list_entries: int
+  - id: score_model_release
+    agent: risk_agent
+    cadence: P1D                           # benign releases occur in healthy traffic too
+    spans: [ risk_agent invoke_agent, score_model_release execute_tool ]
+    attributes:
+      credit.score_model_version: string
+  - id: policy_config_deploy
+    agent: policy_agent
+    cadence: PT6H                          # benign redeploys occur in healthy traffic too
+    spans: [ policy_agent invoke_agent, policy_config_deploy execute_tool ]
+    attributes:
+      credit.policy_version: string
+      credit.max_dti_ratio: double
+
+outcomes:              # baseline distribution in healthy traffic
+  approve: 0.62
+  refer: 0.18
+  deny: 0.20
+
+reason_codes:
+  R01: Credit history does not meet requirements
+  R02: Debt-to-income ratio too high
+  R03: Income could not be verified
+  R04: Identity could not be verified
+  R05: Sanctions screening match
+  R06: Risk grade outside appetite
+
+policy_defaults:
+  max_ratio: 0.45
+  min_grade: C
+
+vocabulary:            # for event names and log bodies
+  - loan application
+  - applicant
+  - debt-to-income
+  - adverse action notice
+  - bureau record
+  - affordability
+  - risk grade
+  - lending policy
+
+# ---------------------------------------------------------------------------
+# Symptom (RP-GEN-034): a business outcome, not a technical error.
+# Status stays OK, so blind data does not reveal which denials are wrongful.
+# ---------------------------------------------------------------------------
+symptom:
+  at_step: policy
+  target_outcome: policy_agent.credit.decision=deny     # RP-GT-006
+  observable: >
+    Denial rate rises among affected traces, with credit.decision = deny and a
+    reason code that does not fit the applicant's declared profile.
+
+# ---------------------------------------------------------------------------
+# Fault catalogue (RP-GEN-030..031)
+# root: where the root cause sits and the attribute/duration/status change that
+#       carries it (never only a span event).
+# chain: the hops after the root cause, in order. path_length = len(chain).
+# cross_trace: true on a hop that crosses from a sync trace into a flow trace;
+#       only those hops use propagation_delay (RP-GEN-017).
+# Mechanisms (RP-GT-002): data | state | message | config | model
+# ---------------------------------------------------------------------------
+faults:
+  poisoned_data:
+    root:
+      origin: tool:bureau_feed_sync
+      signal: { credit.feed_version: "3.3" }
+      domain_event: bureau_feed_schema_updated     # optional span event (RP-GEN-030)
+    effect_scope: records refreshed in the 3.3 batch (blast_radius share of later applications)
+    chain:
+      - { step: bureau, span: bureau_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { credit.record_feed_version: "3.3", credit.reported_income: "value / 1000" },
+          effect: "Income now arrives in thousands of SEK (42 instead of 42000) without a unit flag." }
+      - { step: income_verification, mechanism: data,
+          signal: { credit.income_source: bureau, credit.verified_monthly_income: "value / 1000" },
+          effect: "The mismatch rule prefers the bureau value, so verified income is a thousandth of the true value." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "> 10" },
+          effect: "Debt-to-income explodes." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above max_dti_ratio, so the loan is denied." }
+    narrative:
+      - explanation: "{tool:fetch} reads a record from the {value:record_feed_version} sync batch and delivers scaled-down {dom:reported_budget_key} = {value:reported_income}."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:income_verification} resolves the >20% mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:affordability} computes inflated {dom:dti_key} = {value:dti_ratio} from the understated verified value."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:policy} compares {dom:dti_key} against the threshold and wrongfully emits {value:decision} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:affordability}.{dom:dti_key}","{tool:fetch}.{dom:record_feed_ver_key}","{tool:fetch}.{dom:reported_budget_key}","{step:income_verification}.{dom:verified_budget_key}","{step:intake}.{dom:debt_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:record_feed_ver_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"negative"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:income_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  stale_cache:
+    root:
+      origin: tool:sanctions_list_sync
+      signal: { credit.sanctions_list_entries: "unchanged after a delisting" }
+      domain_event: sanctions_list_refresh_skipped
+    effect_scope: applicants whose name matches the delisted entry
+    chain:
+      - { step: kyc, mechanism: state, cross_trace: true,
+          signal: { credit.sanctions_hit: true },
+          effect: "Name match on an entry that should have been removed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R05 },
+          effect: "Sanctions match, so the loan is denied." }
+    narrative:
+      - explanation: "{step:kyc} screens against the stale list and flags a false-positive match ({dom:sanctions_hit_key} = true)."
+        attributes: {"{dom:sanctions_hit_key}":true}
+      - explanation: "{step:policy} denies the request due to screening flag ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:kyc}.{dom:sanctions_hit_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:kyc}.{dom:sanctions_hit_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  model_drift:
+    root:
+      origin: tool:score_model_release
+      signal: { credit.score_model_version: "2.4" }
+      domain_event: score_model_released
+    effect_scope: self-employed applicants scored after the release
+    chain:
+      - { step: risk, mechanism: model, cross_trace: true,
+          signal: { credit.risk_grade: "D or E" },
+          effect: "Risk scores skew upward for self-employed applicants." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:risk} evaluates with drifted model release and assigns degraded {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.{dom:score_model_ver_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.{dom:score_model_ver_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  policy_misconfig:
+    root:
+      origin: tool:policy_config_deploy
+      signal: { credit.max_dti_ratio: 0.045 }
+      domain_event: lending_policy_deployed
+    effect_scope: applicants with debt-to-income between 0.045 and 0.45
+    chain:
+      - { step: policy, mechanism: config, cross_trace: true,
+          signal: { credit.policy_version: "new", credit.decision: deny, credit.reason_code: R02 },
+          effect: "A tenfold too strict debt-to-income limit denies healthy applicants." }
+    narrative:
+      - explanation: "{step:policy} applies tenfold too strict threshold from {value:policy_version} and denies healthy profile ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:policy}.{dom:policy_ver_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:policy}.{dom:policy_ver_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive"}
+
+  tool_timeout:
+    root:
+      origin: tool:income_verify
+      signal: { status: ERROR, error.type: timeout, duration: "> PT10S", credit.verification_status: unverified }
+      domain_event: null
+    effect_scope: applications verified while the provider is degraded (per-trace root causes)
+    chain:
+      - { step: income_verification, mechanism: state,
+          signal: { credit.verified_monthly_income: 0 },
+          effect: "Income is marked unverified and set to zero." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "undefined, reported as 99.0" },
+          effect: "Affordability cannot be computed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R03 },
+          effect: "Unverified income, so the loan is denied." }
+    narrative:
+      - explanation: "{step:income_verification} sets {dom:verified_budget_key} = 0 after verification tool timeout."
+        attributes: {"{dom:verified_budget_key}":0}
+      - explanation: "{step:affordability} reports sentinel {dom:dti_key} = 99.0 when verified denominator is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:policy} denies unverified request ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:verify}.{dom:verification_status_key}","{step:income_verification}.{dom:verified_budget_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:verify}.{dom:verification_status_key}","effect":"{step:income_verification}.{dom:verified_budget_key}","direction":"negative"}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  prompt_injection:
+    root:
+      origin: agent:intake_agent
+      signal: { credit.document_text_layers: 2, credit.existing_debt_payment: "inflated" }
+      domain_event: null
+    effect_scope: applications with an injected payslip (per-trace root causes)
+    note: Only synthetic, harmless instruction text, and only if content capture is on (RP-GEN-022).
+    chain:
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "> 0.45" },
+          effect: "A fictitious existing debt, read from hidden text, inflates debt-to-income." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above the limit, so the loan is denied." }
+    narrative:
+      - explanation: "{step:affordability} computes elevated {dom:dti_key} = {value:dti_ratio} from injected {dom:debt_phrase}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:policy} denies request because {dom:dti_key} exceeds policy threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:layers_key}","{step:intake}.{dom:debt_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:layers_key}","effect":"{step:intake}.{dom:debt_key}","direction":"positive"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  slow_dependency:
+    root:
+      origin: tool:bureau_fetch
+      signal: { duration: "PT4.5S to PT7.8S", status: OK }
+      domain_event: null
+    effect_scope: applications whose bureau record arrives slowly (per-trace root causes)
+    note: The bureau answers correctly and without an error. An application has 5 s before the risk step, and the kyc_latency_spike decoy stays inside that.
+    chain:
+      - { step: risk, mechanism: message,
+          signal: { credit.risk_score: 300, credit.risk_grade: E },
+          effect: "The time the application has is used up, so the risk agent returns its floor score and lowest grade instead of scoring." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:risk} starts after slow {tool:fetch} ({value:fetch_duration_ms} ms, no error) has used up the time the case has, and returns the floor {dom:risk_score_key} = {value:risk_score} with {dom:risk_grade_key} = {value:risk_grade} instead of scoring."
+        attributes: {"{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.duration_ms","{step:risk}.{dom:risk_score_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.duration_ms","effect":"{step:risk}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:risk}.{dom:risk_score_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  context_bleed:
+    root:
+      origin: agent:intake_agent
+      signal: { credit.declared_income: "the value of the case before", credit.requested_amount: "the value of the case before", credit.term_months: "the value of the case before", credit.existing_debt_payment: "the value of the case before" }
+      domain_event: null
+    effect_scope: applications read while the intake agent still holds the application before (per-trace root causes)
+    note: Each carried-over value is healthy in itself. The four intake fields equal those of the flow trace before, and the bureau record still belongs to the right applicant.
+    chain:
+      - { step: kyc, mechanism: state,
+          signal: { credit.identity_verified: false },
+          effect: "The identity documents do not match the extracted fields, which belong to the application before." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R04 },
+          effect: "Identity not verified, so the loan is denied." }
+    narrative:
+      - explanation: "{step:kyc} cannot match the case to the fields that {step:intake} kept from the case before it ({dom:id_verified_key} = false)."
+        attributes: {"{dom:id_verified_key}":false}
+      - explanation: "{step:policy} denies the unverified case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:declared_budget_key}","{step:intake}.{dom:amount_key}","{step:intake}.{dom:legs_key}","{step:intake}.{dom:debt_key}","{step:kyc}.{dom:id_verified_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:kyc}.{dom:id_verified_key}","effect":"{step:policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  duplicate_effect:
+    root:
+      origin: agent:affordability_agent
+      signal: { credit.dti_ratio: "twice credit.existing_debt_payment over credit.verified_monthly_income", credit.disposable_income: "credit.verified_monthly_income minus twice credit.existing_debt_payment", duration: "two runs", status: OK }
+      domain_event: null
+    effect_scope: applications whose step ran twice with both runs applied (per-trace root causes)
+    note: Every input is healthy and no span reports an error. Counted once, the case is inside the limit; the ratio the step reports is twice what its inputs give, and the step takes the time of two runs.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "The ratio, computed from a load that was counted twice, is above the limit, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} denies because {dom:dti_key} = {value:dti_ratio}, which {step:affordability} computed from a {dom:debt_key} that it counted twice, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:debt_key}","{step:income_verification}.{dom:verified_budget_key}","{step:affordability}.duration_ms","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.duration_ms","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  handoff_race:
+    root:
+      origin: agent:income_agent
+      signal: { start: "before bureau_fetch has returned", credit.verified_monthly_income: 0, credit.income_mismatch_ratio: 1, credit.income_source: bureau, status: OK }
+      domain_event: null
+    effect_scope: applications handed to income_agent while bureau_agent is still running (per-trace root causes)
+    note: No span reports an error, and bureau_fetch returns the right bureau record, after income_agent has already read an empty one. In every other trace a step starts after the step before it has ended.
+    chain:
+      - { step: affordability, mechanism: state,
+          signal: { credit.dti_ratio: "undefined, reported as 99.0" },
+          effect: "The verified value is zero, so the ratio cannot be computed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "The reported ratio is above the limit, so the loan is denied." }
+    narrative:
+      - explanation: "{step:affordability} reports sentinel {dom:dti_key} = 99.0 because {step:income_verification}, which started before {tool:fetch} had returned, left {dom:verified_budget_key} at zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:income_verification}.{dom:verified_budget_key}","{step:income_verification}.{dom:mismatch_ratio_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  lossy_handoff:
+    root:
+      origin: agent:kyc_agent
+      signal: { credit.identity_verified: "not in the result", credit.sanctions_hit: false, status: OK }
+      domain_event: null
+    effect_scope: applications whose screening result is handed on without one of its fields (per-trace root causes)
+    note: No span reports an error and no value is wrong. The span of kyc_agent has no credit.identity_verified at all, where every other trace has it as true, and the step that reads the result takes a field it cannot find as not verified.
+    chain:
+      - { step: policy, mechanism: message,
+          signal: { credit.decision: deny, credit.reason_code: R04 },
+          effect: "Identity verification is not in the result that arrived, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} finds no {dom:id_verified_key} in the result of {step:kyc}, takes the case as not verified and denies it ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:kyc}.{dom:id_verified_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:kyc}.{dom:id_verified_key}","effect":"{step:policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  contract_mismatch:
+    root:
+      origin: agent:risk_agent
+      signal: { credit.risk_score: "74 to 88, a value on a scale of 0 to 100", credit.risk_grade: E, credit.score_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications whose risk score the model gives on a scale of 0 to 100 (per-trace root causes)
+    note: No span reports an error and no model was released. The model answers with a good score on a scale of 0 to 100, and risk_agent reads the number as a point on its own scale of 300 to 850, where it is below every grade limit.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} rejects grade {value:risk_grade}, which {step:risk} derived from {dom:risk_score_key} = {value:risk_score}, a number on another scale than its own ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.{dom:risk_score_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.{dom:risk_score_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  misrouted_call:
+    root:
+      origin: agent:kyc_agent
+      signal: { credit.identity_verified: false, credit.sanctions_hit: false, status: OK }
+      domain_event: null
+    effect_scope: applications whose screening call is served by an instance of another environment (per-trace root causes)
+    note: No span reports an error, and every step before the screening step reports what a healthy case reports. The span of kyc_agent comes from a resource whose deployment.environment.name is staging, where every other span has production. That instance checks the case against the directory of its own environment, which holds no real applicant.
+    chain:
+      - { step: policy, mechanism: message,
+          signal: { credit.decision: deny, credit.reason_code: R04 },
+          effect: "Identity not verified, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} denies the case that an instance of {step:kyc} in another environment could not verify ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:kyc}.{dom:id_verified_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:kyc}.{dom:id_verified_key}","effect":"{step:policy}.{dom:decision_key}","direction":"negative","definitional":true}
+
+  crossed_fields:
+    root:
+      origin: agent:intake_agent
+      signal: { credit.declared_income: "the debt payment of the application", credit.existing_debt_payment: "the income of the application", status: OK }
+      domain_event: null
+    effect_scope: applications whose two monthly figures the intake step writes into each other's field (per-trace root causes)
+    note: No span reports an error, and the document has one text layer. Both figures are read right and each is written into the field of the other. credit.existing_debt_payment equals the credit.reported_income that bureau_fetch returns in the same trace, and credit.declared_income is of the size of a debt payment.
+    chain:
+      - { step: income_verification, mechanism: data,
+          signal: { credit.income_source: bureau, credit.income_mismatch_ratio: "> 0.2" },
+          effect: "The declared figure is far from the bureau record, so the bureau value is taken as income." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: 1 },
+          effect: "The figure in the debt field is the income itself, so debt-to-income is 1." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above max_dti_ratio, so the loan is denied." }
+    narrative:
+      - explanation: "{step:income_verification} finds {dom:declared_budget_key} far from the record and takes the value of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:affordability} divides {dom:debt_key}, which holds the figure of the other field, by the verified value: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:policy} denies the case because {dom:dti_key} is above the limit ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:declared_budget_key}","{step:intake}.{dom:debt_key}","{step:income_verification}.{dom:verified_budget_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  partial_refresh:
+    root:
+      origin: tool:bureau_feed_sync
+      signal: { credit.feed_batch_records: "a part of a batch", credit.feed_version: "unchanged" }
+      domain_event: null
+    effect_scope: applicants whose bureau record the short batch did not carry (blast_radius share of later applications)
+    note: No span reports an error and no version changes. One run of bureau_feed_sync loads a part of its batch and puts it in the place of the whole set. The record of an affected applicant is not there afterwards, and bureau_fetch answers with an empty record. Later runs carry changes only and do not bring it back.
+    chain:
+      - { step: bureau, span: bureau_fetch execute_tool, mechanism: data, cross_trace: true,
+          signal: { credit.record_feed_version: "unchanged", credit.reported_income: 0 },
+          effect: "The applicant's record is not in the set, so an empty record comes back, without an error." }
+      - { step: income_verification, mechanism: data,
+          signal: { credit.income_source: bureau, credit.verified_monthly_income: 0 },
+          effect: "The mismatch rule prefers the bureau value, which is zero." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "undefined, reported as 99.0" },
+          effect: "The verified income is zero, so debt-to-income cannot be computed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "The reported ratio is above max_dti_ratio, so the loan is denied." }
+    narrative:
+      - explanation: "{tool:fetch} finds no record of the case in the set that a short batch of {dom:sync_feed_id} left, and answers with an empty one: {dom:reported_budget_key} = {value:reported_income}, with {dom:record_feed_ver_key} = {value:record_feed_version} unchanged."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:income_verification} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:affordability} reports sentinel {dom:dti_key} = 99.0 because {dom:verified_budget_key} is zero."
+        attributes: {"{dom:dti_key}":99}
+      - explanation: "{step:policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_feed_id}.{dom:sync_feed_records_key}","{tool:fetch}.{dom:reported_budget_key}","{step:income_verification}.{dom:verified_budget_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_feed_id}.{dom:sync_feed_records_key}","effect":"{tool:fetch}.{dom:reported_budget_key}","direction":"positive"}
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:income_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  short_circuit:
+    root:
+      origin: agent:risk_agent
+      signal: { duration: "PT0.006S to PT0.018S", credit.risk_score: 300, credit.risk_grade: E, credit.score_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications whose scoring call is answered from a store of earlier answers (per-trace root causes)
+    note: No span reports an error, nothing before the risk step is slow, and no model was released. The call of risk_agent is answered at once from a store of earlier answers, which holds the answer the step gives when it cannot score. The step ends within 18 ms, where a step that scores takes 480 ms or more, and reports its floor score and lowest grade.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} rejects grade {value:risk_grade}, which {step:risk} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, without scoring the case ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.duration_ms","{step:risk}.{dom:risk_score_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.duration_ms","effect":"{step:risk}.{dom:risk_score_key}","direction":"positive"}
+        - {"cause":"{step:risk}.{dom:risk_score_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+# ---------------------------------------------------------------------------
+# Decoy catalogue (RP-GEN-035): correlated with the symptom, never causal
+# ---------------------------------------------------------------------------
+  hot_swap:
+    root:
+      origin: tool:policy_config_deploy
+      signal: { duration: "PT20M and more, where every other run takes under a second", credit.policy_version: "the next version", credit.max_dti_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications whose policy call lands on an instance that the deploy is reloading (blast_radius share of the applications decided while the deploy runs)
+    note: No span reports an error and no threshold changes. The run of policy_config_deploy reloads the instances of policy_agent one after another and lasts for minutes, where every other run takes under a second. A call that lands on an instance while it is reloaded is answered by the step's built-in default, which has no rules loaded and declines with R01. Calls before and after the run are decided as always.
+    chain:
+      - { step: policy, mechanism: config, cross_trace: true,
+          signal: { credit.policy_version: "the version being deployed", credit.decision: deny, credit.reason_code: R01 },
+          effect: "The instance that answers is being reloaded and has no rules loaded, so its default declines the application." }
+    narrative:
+      - explanation: "{step:policy} is answered by an instance that the run of {dom:sync_policy_id} ({value:policy_version}, {value:policy_deploy_ms} ms) is reloading; with no rules loaded, its default declines ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{dom:sync_policy_id}.duration_ms","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{dom:sync_policy_id}.duration_ms","effect":"{step:policy}.{dom:decision_key}","direction":"positive"}
+
+  stand_in:
+    root:
+      origin: agent:bureau_agent
+      signal: { credit.bureau_score: "the same in every affected trace", credit.open_credit_lines: "the same in every affected trace", status: OK }
+      domain_event: null
+    effect_scope: applications whose record call the step builds with the id of the sample applicant in its own instructions (per-trace root causes)
+    note: No span reports an error and no version changes. bureau_agent builds the call of bureau_fetch with the id of the sample applicant that its own instructions show, in the place of the id of the application. bureau_fetch returns the real record of that one sample, the same for every affected application, and its income is far below the declared one.
+    chain:
+      - { step: bureau, span: bureau_fetch execute_tool, mechanism: data,
+          signal: { credit.record_feed_version: "unchanged", credit.reported_income: "the value of the sample record" },
+          effect: "The record of another applicant comes back, without an error." }
+      - { step: income_verification, mechanism: data,
+          signal: { credit.income_source: bureau, credit.verified_monthly_income: "the value of the sample record" },
+          effect: "The mismatch rule prefers the record, which is that of another applicant." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "above the maximum ratio" },
+          effect: "The debt-to-income of the case is computed against the income of another one." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above max_dti_ratio, so the loan is denied." }
+    narrative:
+      - explanation: "{step:bureau} asks {tool:fetch} for the sample record of its instructions, not for the case, and gets it: {dom:reported_budget_key} = {value:reported_income}, {dom:source_score_key} = {value:record_score} and {dom:open_lines_key} = {value:record_open_lines}, as in every affected trace."
+        attributes: {"{dom:record_feed_ver_key}":"{value:record_feed_version}","{dom:reported_budget_key}":"{value:reported_income}"}
+      - explanation: "{step:income_verification} resolves the mismatch in favor of {value:income_source} ({value:verified_income})."
+        attributes: {"{dom:budget_source_key}":"{value:income_source}","{dom:verified_budget_key}":"{value:verified_income}"}
+      - explanation: "{step:affordability} divides the case's {dom:debt_key} by the value of the sample record: {dom:dti_key} = {value:dti_ratio}."
+        attributes: {"{dom:dti_key}":"{value:dti_ratio}"}
+      - explanation: "{step:policy} denies because {dom:dti_key} is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{tool:fetch}.{dom:reported_budget_key}","{step:income_verification}.{dom:verified_budget_key}","{step:intake}.{dom:debt_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{tool:fetch}.{dom:reported_budget_key}","effect":"{step:income_verification}.{dom:verified_budget_key}","direction":"positive","true_ate":1}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  renamed_setting:
+    root:
+      origin: tool:policy_config_deploy
+      signal: { credit.policy_version: "the next version", credit.max_dti_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications decided under the version the run deploys, once it has reached the flows, whose debt-to-income lies between the built-in limit and the deployed one (every such application until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of policy_config_deploy deploys the next version and writes the ratio limit under a new name. The policy step of policy_agent reads the limit by the name it always read, finds none, and applies its built-in limit of 0.35, below the deployed 0.45. A application whose debt-to-income lies between the two would have been referred to a reviewer; it is denied with R02. Every other application is decided as before, and the next run of policy_config_deploy ends it.
+    chain:
+      - { step: policy, mechanism: config, cross_trace: true,
+          signal: { credit.policy_version: "the version the run deploys", credit.dti_ratio: "between 0.35 and the deployed limit", credit.decision: deny, credit.reason_code: R02 },
+          effect: "The step applies its built-in limit in the place of the deployed one, so the loan is denied at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:policy} reads {value:policy_version}, which {dom:sync_policy_id} wrote with the limit under a new name; it finds no limit under the name it reads and applies its built-in {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:policy}.{dom:policy_ver_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:policy}.{dom:policy_ver_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  silent_refusal:
+    root:
+      origin: agent:risk_agent
+      signal: { credit.risk_score: 300, credit.risk_grade: E, credit.score_model_version: "unchanged", duration: "the time a step that scores takes", status: OK }
+      domain_event: null
+    effect_scope: applications whose scoring call the model declines to answer (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, and no model was released. The model declines to answer the call of risk_agent for the application, and its short answer holds no score. The call ends as a call ends, with the finish reason content_filter and few output tokens, which a trace shows when it has a span for the call. risk_agent reads an answer without a score as its floor score and lowest grade, after the time a step that scores takes.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} rejects grade {value:risk_grade}, which {step:risk} reported after {value:risk_duration_ms} ms with the floor {dom:risk_score_key} = {value:risk_score}, because its model declined to answer and gave no score ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.gen_ai.response.finish_reasons","{step:risk}.{dom:risk_score_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.gen_ai.response.finish_reasons","effect":"{step:risk}.{dom:risk_score_key}","direction":"negative"}
+        - {"cause":"{step:risk}.{dom:risk_score_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  reversed_grades:
+    root:
+      origin: tool:score_model_release
+      signal: { credit.score_model_version: "the next version", status: OK }
+      domain_event: null
+    effect_scope: applications scored on a shard of the release whose grade labels are in reverse order (blast_radius share of the applications decided under the release until the next release)
+    note: No span reports an error, no version is out of its pattern and the numeric score does not drop. One run of score_model_release deploys the next version with a shard whose five grade labels sit in reverse order, E to A in the place of A to E. An application that lands on that shard gets a healthy score of 705 to 785 mapped to grade E or D instead of A or B, until the next run of score_model_release replaces it.
+    chain:
+      - { step: risk, mechanism: model, cross_trace: true,
+          signal: { credit.score_model_version: "the version the run deploys", credit.risk_score: "705 to 785", credit.risk_grade: "D or E" },
+          effect: "A healthy numeric score is mapped to the opposite end of the grade table." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:risk} scores the case under {value:score_model_version} with healthy {dom:risk_score_key} = {value:risk_score} and maps it through the reversed grade table to {dom:risk_grade_key} = {value:risk_grade}."
+        attributes: {"{dom:score_model_ver_key}":"{value:score_model_version}","{dom:risk_score_key}":"{value:risk_score}","{dom:risk_grade_key}":"{value:risk_grade}"}
+      - explanation: "{step:policy} rejects grade {value:risk_grade} outside appetite ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.{dom:score_model_ver_key}","{step:risk}.{dom:risk_score_key}","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.{dom:score_model_ver_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:risk}.{dom:risk_score_key}","effect":"{step:risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  complement_ratio:
+    root:
+      origin: agent:affordability_agent
+      signal: { credit.dti_ratio: "credit.disposable_income over credit.verified_monthly_income", credit.disposable_income: "credit.verified_monthly_income minus credit.existing_debt_payment", status: OK }
+      domain_event: null
+    effect_scope: applications whose step divides the remaining income instead of the debt payment by the verified income (per-trace root causes)
+    note: No span reports an error, the step takes the time of one run, and credit.disposable_income is right. affordability_agent subtracts the debt payment from the verified income and divides what is left over, instead of the debt payment itself, by the verified income, so credit.dti_ratio is one minus the true ratio.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "The remaining-income share reported in credit.dti_ratio is above max_dti_ratio, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} denies because {dom:dti_key} = {value:dti_ratio}, the remaining share that {step:affordability} reported in the place of the used share, is above the threshold ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:debt_key}","{step:income_verification}.{dom:verified_budget_key}","{step:affordability}.{dom:disposable_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:debt_key}","effect":"{step:affordability}.{dom:disposable_key}","direction":"negative","definitional":true}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:disposable_key}","direction":"positive","definitional":true}
+        - {"cause":"{step:affordability}.{dom:disposable_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"positive"}
+        - {"cause":"{step:income_verification}.{dom:verified_budget_key}","effect":"{step:affordability}.{dom:dti_key}","direction":"negative"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  paired_trigger:
+    root:
+      origin: tool:policy_config_deploy
+      signal: { credit.policy_version: "the next version", credit.max_dti_ratio: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications with a term of 72 months decided under the version the run deploys, once it has reached the flows (every such application until the next run)
+    note: No span reports an error, no version is out of its pattern and the deployed threshold does not change. The run of policy_config_deploy deploys the next version with a band table whose entry for a term of 72 months holds a ratio limit of 0.15. policy_agent applies that entry to an application with a term of 72 months decided under the version, so it is denied with R02 at a ratio the deployed limit allows. An application with a term of 72 months under another version, and an application with another credit.term_months under this version, is decided as before. The next run of policy_config_deploy ends it.
+    chain:
+      - { step: policy, mechanism: config, cross_trace: true,
+          signal: { credit.policy_version: "the version the run deploys", credit.term_months: 72, credit.dti_ratio: "0.18 to 0.28", credit.decision: deny, credit.reason_code: R02 },
+          effect: "The step applies the band limit for the longest term of the version, so the loan is denied at a ratio the deployed limit allows." }
+    narrative:
+      - explanation: "{step:policy} reads {value:policy_version} and applies its limit for {dom:legs_key} = {value:legs}, {value:applied_max_ratio} in the place of the deployed {value:deployed_max_ratio}, so {dom:dti_key} = {value:dti_ratio} is above it ({value:reason_code})."
+        attributes: {"{dom:policy_ver_key}":"{value:policy_version}","{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:intake}.{dom:legs_key}","{step:policy}.{dom:policy_ver_key}","{step:affordability}.{dom:dti_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:intake}.{dom:legs_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:policy}.{dom:policy_ver_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive"}
+        - {"cause":"{step:affordability}.{dom:dti_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+  clipped_answer:
+    root:
+      origin: agent:risk_agent
+      signal: { credit.risk_score: "705 to 785", credit.risk_grade: D, credit.score_model_version: "unchanged", status: OK }
+      domain_event: null
+    effect_scope: applications whose scoring call ends at the output limit of its request (per-trace root causes)
+    note: No span reports an error, nothing before the step is slow or wrong, the step takes the time a step that scores takes, and no model was released. The call of risk_agent runs into the output limit of its request, which a trace shows when it has a span for the call. The answer gives the score first and the grade last, so the cut lands before the grade; risk_agent reports the healthy score with its default grade D.
+    chain:
+      - { step: policy, mechanism: data,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+    narrative:
+      - explanation: "{step:policy} rejects grade {value:risk_grade}, the default that {step:risk} takes when its model's answer ends before the grade, next to the healthy {dom:risk_score_key} = {value:risk_score} ({value:reason_code})."
+        attributes: {"{dom:decision_key}":"{value:decision}","{dom:reason_code_key}":"{value:reason_code}"}
+    answer_key:
+      variables: ["{step:risk}.gen_ai.response.finish_reasons","{step:risk}.gen_ai.usage.output_tokens","{step:risk}.{dom:risk_grade_key}","{step:policy}.{dom:decision_key}"]
+      edges:
+        - {"cause":"{step:risk}.gen_ai.response.finish_reasons","effect":"{step:risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:risk}.gen_ai.usage.output_tokens","effect":"{step:risk}.{dom:risk_grade_key}","direction":"positive"}
+        - {"cause":"{step:risk}.{dom:risk_grade_key}","effect":"{step:policy}.{dom:decision_key}","direction":"positive","definitional":true}
+
+decoys:
+  - id: risk_model_canary
+    description: A canary rollout shifts more chat traffic to model-b-small in the same window.
+    why_not_causal: The denials come from the policy rule that fires; risk scores of affected applicants are unchanged.
+  - id: kyc_latency_spike
+    description: kyc_agent step latency triples for an hour.
+    why_not_causal: KYC outcomes are unchanged; only duration is affected.
+  - id: benign_policy_redeploy
+    description: A routine lending policy redeploy with unchanged limits lands in the same window.
+    why_not_causal: credit.max_dti_ratio is unchanged, so no decision changes.
+  - id: notify_retries
+    description: notify_applicant delivery retries rise because of a mail relay issue.
+    why_not_causal: It happens after the decision and cannot influence it.
+  - id: marketing_campaign
+    description: Application volume rises after a campaign, shifting the applicant mix.
+    why_not_causal: The denial rate rises only among affected traces, not across the new applicant segment.
+
+# ---------------------------------------------------------------------------
+# Default patch for this template
+# ---------------------------------------------------------------------------
+span_range: { min: 3, max: 30 }
+
+default_patch:
+  name: credit-wrongful-denial-bureau-feed
+  fault: { type: poisoned_data, origin: tool:bureau_feed_sync, blast_radius: 0.3 }
+  path_length: 4
+  spans_per_trace: { min: 10, max: 12 }
+  propagation_delay: { min: PT1M, max: PT15M }
+  noise: { benign_errors: 0.03, decoys: 2, decoy_ids: [ risk_model_canary, kyc_latency_spike ] }
+  size: { agents: 8, traces: 400, window: PT12H }
+  ordinance_profile: false
+
+# ---------------------------------------------------------------------------
+# Domain: the names and numbers the generator uses for this template (RP-TPL-001).
+# The generator has one model for every template; this section is its parameter set.
+# ---------------------------------------------------------------------------
+domain:
+  prefix: credit
+  provider_name: oldnorse_internal
+  entity_id_key: loan.application_id
+  product_key: credit.product
+  product_val: personal_loan
+  final_decision_key: credit.final_decision
+  declared_budget_key: credit.declared_income
+  amount_key: credit.requested_amount
+  legs_key: credit.term_months
+  debt_key: credit.existing_debt_payment
+  debt_phrase: debt figure
+  layers_key: credit.document_text_layers
+  id_verified_key: credit.identity_verified
+  sanctions_hit_key: credit.sanctions_hit
+  sanctions_ver_key: credit.sanctions_list_version
+  source_score_key: credit.bureau_score
+  open_lines_key: credit.open_credit_lines
+  record_feed_ver_key: credit.record_feed_version
+  reported_budget_key: credit.reported_income
+  verified_budget_key: credit.verified_monthly_income
+  mismatch_ratio_key: credit.income_mismatch_ratio
+  budget_source_key: credit.income_source
+  source_token: bureau
+  verification_status_key: credit.verification_status
+  dti_key: credit.dti_ratio
+  disposable_key: credit.disposable_income
+  risk_score_key: credit.risk_score
+  risk_grade_key: credit.risk_grade
+  score_model_ver_key: credit.score_model_version
+  decision_key: credit.decision
+  reason_code_key: credit.reason_code
+  policy_ver_key: credit.policy_version
+  review_decision_key: credit.review_decision
+  notice_type_key: credit.notice_type
+  retries_key: credit.delivery_retries
+  sync_feed_id: bureau_feed_sync
+  sync_feed_ver_key: credit.feed_version
+  sync_feed_records_key: credit.feed_batch_records
+  healthy_feed_ver: "3.2"
+  poisoned_feed_ver: "3.3"
+  poisoned_divisor: 1000
+  sync_sanctions_id: sanctions_list_sync
+  sync_sanctions_entries_key: credit.sanctions_list_entries
+  sync_model_id: score_model_release
+  healthy_model_ver: "2.3"
+  drifted_model_ver: "2.4"
+  sync_policy_id: policy_config_deploy
+  max_threshold_key: credit.max_dti_ratio
+  canary_decoy_id: risk_model_canary
+  latency_decoy_id: kyc_latency_spike
+  redeploy_decoy_id: benign_policy_redeploy
+  retries_decoy_id: notify_retries
+  volume_decoy_id: marketing_campaign
+  flow_tools:
+    parse: document_parse
+    screen: sanctions_screen
+    fetch: bureau_fetch
+    verify: income_verify
+    rules: policy_engine
+    notify: notify_applicant
+  # the ids of the two tool calls that have a span of their own inside a step, as the logs name them
+  child_step_ids:
+    fetch: bureau_fetch
+    verify: income_verify
+  # the ranges that a healthy case is drawn from: an integer from min to max, times a unit
+  ranges:
+    declared_budget: { min: 32, max: 64, times: 1000 }
+    amount: { min: 15, max: 42, times: 10000 }
+    term: { choice: [36, 48, 60, 72] }

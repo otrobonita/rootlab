@@ -1,0 +1,266 @@
+{
+  "note": "Draft catalog of agentic failure modes. Not in any bundle yet. Source: the failure list in the prototype needs.",
+  "faults": [
+    {
+      "id": "A-01",
+      "group": "Volume and position",
+      "failure": "Context rot",
+      "mechanism": "Performance drops with length; attention gets diluted",
+      "signal": "Tokens in context",
+      "engine_view": "Threshold: error rate rises after X tokens",
+      "pilot": false
+    },
+    {
+      "id": "A-02",
+      "group": "Volume and position",
+      "failure": "Lost in the middle",
+      "mechanism": "Information in the middle of the context is used worse",
+      "signal": "Position of decisive source",
+      "engine_view": "Moderated effect of position",
+      "pilot": false
+    },
+    {
+      "id": "A-03",
+      "group": "Volume and position",
+      "failure": "Truncation",
+      "mechanism": "The window fills up and older content silently drops out",
+      "signal": "Truncation flag, tokens discarded",
+      "engine_view": "Direct effect, often lagged",
+      "pilot": true
+    },
+    {
+      "id": "A-04",
+      "group": "Volume and position",
+      "failure": "Compaction drops constraints",
+      "mechanism": "Summarizing earlier steps loses conditions and limits",
+      "signal": "Compactions, steps since last compaction",
+      "engine_view": "Lagged effect and regime shift",
+      "pilot": false
+    },
+    {
+      "id": "A-05",
+      "group": "Volume and position",
+      "failure": "Recency or primacy bias",
+      "mechanism": "The latest or first item gets too much weight",
+      "signal": "Source order, turn number",
+      "engine_view": "Moderation by order",
+      "pilot": false
+    },
+    {
+      "id": "B-06",
+      "group": "Content quality",
+      "failure": "Retrieval miss",
+      "mechanism": "The right document is never retrieved",
+      "signal": "Hit count, retrieval score",
+      "engine_view": "Mediated: retrieval, then wrong answer",
+      "pilot": false
+    },
+    {
+      "id": "B-08",
+      "group": "Content quality",
+      "failure": "Source conflict",
+      "mechanism": "Sources contradict each other, or the model's own knowledge",
+      "signal": "Conflict flag from a check",
+      "engine_view": "Errors only when conflict is present",
+      "pilot": false
+    },
+    {
+      "id": "B-09",
+      "group": "Content quality",
+      "failure": "Stale data",
+      "mechanism": "Old documents, prices or rules",
+      "signal": "Source age in days",
+      "engine_view": "Threshold on age",
+      "pilot": true
+    },
+    {
+      "id": "B-10",
+      "group": "Content quality",
+      "failure": "Self-poisoning",
+      "mechanism": "The agent's own wrong statement is repeated",
+      "signal": "Share of self-generated content",
+      "engine_view": "Errors amplify across turns",
+      "pilot": false
+    },
+    {
+      "id": "C-11",
+      "group": "Input and tools",
+      "failure": "Prompt injection",
+      "mechanism": "Untrusted text contains instructions",
+      "signal": "Share of untrusted sources, detector flag",
+      "engine_view": "Moderation by provenance; planted probes",
+      "pilot": false
+    },
+    {
+      "id": "C-12",
+      "group": "Input and tools",
+      "failure": "Misread tool output",
+      "mechanism": "An error is returned as data, or the format has changed",
+      "signal": "Tool error code, schema version",
+      "engine_view": "Regime shift at tool version",
+      "pilot": false
+    },
+    {
+      "id": "C-13",
+      "group": "Input and tools",
+      "failure": "Tool output flooding",
+      "mechanism": "A huge tool response crowds out the instructions",
+      "signal": "Tool response size in tokens",
+      "engine_view": "Threshold",
+      "pilot": false
+    },
+    {
+      "id": "D-14",
+      "group": "Instructions and goals",
+      "failure": "Instruction dilution",
+      "mechanism": "The system instruction drowns in a long context",
+      "signal": "Ratio of instruction to total context",
+      "engine_view": "Threshold on the ratio",
+      "pilot": false
+    },
+    {
+      "id": "D-15",
+      "group": "Instructions and goals",
+      "failure": "Conflicting instructions",
+      "mechanism": "System, user and tool say different things",
+      "signal": "Conflict flag",
+      "engine_view": "Moderation",
+      "pilot": false
+    },
+    {
+      "id": "D-17",
+      "group": "Instructions and goals",
+      "failure": "Goal drift",
+      "mechanism": "The goal shifts over long horizons",
+      "signal": "Step count, deviation from plan",
+      "engine_view": "Threshold and lagged effect",
+      "pilot": false
+    },
+    {
+      "id": "D-19",
+      "group": "Instructions and goals",
+      "failure": "Anchoring on the first result",
+      "mechanism": "\"Mug A because it came first\"",
+      "signal": "Rank of the chosen option",
+      "engine_view": "Effect of rank, checked by randomized order",
+      "pilot": false
+    },
+    {
+      "id": "E-21",
+      "group": "Memory",
+      "failure": "Stale memory",
+      "mechanism": "Stored facts have become wrong",
+      "signal": "Memory record age",
+      "engine_view": "Threshold on age",
+      "pilot": false
+    },
+    {
+      "id": "E-23",
+      "group": "Memory",
+      "failure": "Identity mix-up",
+      "mechanism": "Wrong customer record or case",
+      "signal": "Flag for id mismatch between steps",
+      "engine_view": "Direct; often harm",
+      "pilot": false
+    },
+    {
+      "id": "F-24",
+      "group": "Environment and time",
+      "failure": "Date and time errors",
+      "mechanism": "The agent assumes a different date, or miscalculates periods",
+      "signal": "Date-in-context flag, time zone",
+      "engine_view": "Moderation",
+      "pilot": false
+    },
+    {
+      "id": "F-26",
+      "group": "Environment and time",
+      "failure": "Input distribution shift",
+      "mechanism": "New products, customers or case types",
+      "signal": "Category, novelty flag",
+      "engine_view": "Regime shift, transportability",
+      "pilot": false
+    },
+    {
+      "id": "F-28",
+      "group": "Environment and time",
+      "failure": "Timeout and partial context",
+      "mechanism": "A slow response yields incomplete context",
+      "signal": "Latency, timeout flag",
+      "engine_view": "Threshold on latency",
+      "pilot": false
+    },
+    {
+      "id": "G-30",
+      "group": "Multiple agents",
+      "failure": "Error cascade",
+      "mechanism": "An early error amplifies at every hop",
+      "signal": "Position in chain, upstream error status",
+      "engine_view": "Mediated and interference",
+      "pilot": false
+    },
+    {
+      "id": "G-33",
+      "group": "Setup and context",
+      "failure": "Silent model swap",
+      "mechanism": "The new model handles long context worse",
+      "signal": "Model version by context length",
+      "engine_view": "Interaction; compare per segment",
+      "pilot": false
+    },
+    {
+      "id": "H-36",
+      "group": "Structure and format",
+      "failure": "Format drift",
+      "mechanism": "Structured output breaks as context grows",
+      "signal": "Schema validation failures, context length",
+      "engine_view": "Threshold; interaction with length",
+      "pilot": false
+    },
+    {
+      "id": "I-42",
+      "group": "Reasoning over context",
+      "failure": "Aggregation errors",
+      "mechanism": "Sums and comparisons across many values go wrong",
+      "signal": "Number of values to combine",
+      "engine_view": "Threshold",
+      "pilot": false
+    },
+    {
+      "id": "I-45",
+      "group": "Reasoning over context",
+      "failure": "Premature completion",
+      "mechanism": "The agent declares done too early",
+      "signal": "Steps taken vs expected",
+      "engine_view": "Direct effect",
+      "pilot": false
+    },
+    {
+      "id": "M-61",
+      "group": "Actions and the world",
+      "failure": "Duplicate side effects",
+      "mechanism": "Retries without idempotency repeat the action",
+      "signal": "Retry count, duplicate action flag",
+      "engine_view": "Direct; harm",
+      "pilot": true
+    },
+    {
+      "id": "M-62",
+      "group": "Actions and the world",
+      "failure": "Acting before confirmation",
+      "mechanism": "The agent proceeds before the environment confirms",
+      "signal": "Time between action and confirmation",
+      "engine_view": "Threshold",
+      "pilot": false
+    },
+    {
+      "id": "T-65",
+      "group": "Threats to evidence",
+      "failure": "Evaluation awareness",
+      "mechanism": "The agent behaves differently when it detects a probe",
+      "signal": "Probe flag, behavior difference",
+      "engine_view": "If probes and live traffic differ, probe evidence is down-weighted",
+      "pilot": false
+    }
+  ]
+}

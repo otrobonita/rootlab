@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-cli/
+coverage/
+
+# Environment and secrets: never commit
+.env
+.env-local
+.env*
+!.env.example
+
+# Logs and local scratch
+*.log
+*.bak
+.playwright-mcp/
+tmp/
+
+# Local Vercel link created by `vercel link` (project and org ids)
+.vercel/
+
+# Visual capture output (UI-MAINTENANCE.md §6.2): regenerable, never committed
+specs/ui-polish/captures/

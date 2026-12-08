@@ -1,0 +1,535 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json",
+  "title": "Rootplant Ground-Truth Answer Key",
+  "description": "Span- and hop-level causal ground truth required by Rootplant Draft 0.4 (RP-GT-001..008, L2-001..003), plus an optional answer key over variable families.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scenario_name",
+    "template",
+    "seed",
+    "target_outcome",
+    "root_cause",
+    "chain",
+    "symptoms",
+    "decoys",
+    "affected_trace_ids"
+  ],
+  "if": {
+    "properties": {
+      "affected_trace_ids": {
+        "minItems": 2
+      }
+    },
+    "required": [
+      "affected_trace_ids"
+    ]
+  },
+  "then": {
+    "required": [
+      "affected_traces"
+    ]
+  },
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^0\\.\\d+(\\.\\d+)?$|^1\\.\\d+\\.\\d+$",
+      "description": "Ground-truth schema version (RP-GT-005)."
+    },
+    "scenario_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "credit",
+        "logistics",
+        "healthcare",
+        "energy",
+        "public-sector"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "fault_type": {
+      "type": "string",
+      "enum": [
+        "poisoned_data",
+        "model_drift",
+        "tool_timeout",
+        "prompt_injection",
+        "stale_cache",
+        "policy_misconfig",
+        "slow_dependency",
+        "context_bleed",
+        "duplicate_effect",
+        "handoff_race",
+        "lossy_handoff",
+        "contract_mismatch",
+        "misrouted_call",
+        "crossed_fields",
+        "partial_refresh",
+        "short_circuit",
+        "hot_swap",
+        "stand_in",
+        "renamed_setting",
+        "silent_refusal",
+        "reversed_grades",
+        "complement_ratio",
+        "paired_trigger",
+        "clipped_answer"
+      ]
+    },
+    "path_length": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6
+    },
+    "target_outcome": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Telemetry variable representing the symptom, e.g. 'policy_agent.credit.decision=deny' (RP-GT-006)."
+    },
+    "root_cause": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RootCause"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Planted root-cause span, carrying structured signal, optional event name, and timestamp (RP-GT-001, RP-GEN-039). Null when the planted change had no measured effect (RP-GT-010)."
+    },
+    "chain": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "$ref": "#/$defs/ChainHop"
+      },
+      "description": "Canonical ordered causal chain from hop 1 to path_length (RP-GT-002)."
+    },
+    "symptoms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SymptomSpan"
+      },
+      "description": "Observable symptom spans across affected flow traces (RP-GT-003)."
+    },
+    "decoys": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DecoySpan"
+      },
+      "description": "Correlated non-causal decoy spans and why each is not causal (RP-GT-003)."
+    },
+    "affected_trace_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "description": "All flow trace IDs affected by the planted fault (RP-GT-004)."
+    },
+    "affected_traces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/AffectedTraceChain"
+      },
+      "description": "Per-trace origin/reading span, hop spans, and symptom span; required whenever more than one flow trace is affected (RP-GT-007)."
+    },
+    "variable_answer_key": {
+      "$ref": "#/$defs/VariableAnswerKey",
+      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of ordinance_profile (RP-GT-008)."
+    },
+    "inert": {
+      "type": "boolean",
+      "description": "The planted change had no measured effect (RP-GT-010)."
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "affected_share",
+        "excess",
+        "ci",
+        "twin_seed"
+      ],
+      "properties": {
+        "outcome": {
+          "type": "string"
+        },
+        "affected_share": {
+          "type": "number"
+        },
+        "excess": {
+          "type": "number"
+        },
+        "ci": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "twin_seed": {
+          "type": "integer"
+        }
+      },
+      "description": "The fault's effect measured by replay (RP-GT-009)."
+    }
+  },
+  "$defs": {
+    "SignalCarrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "attributes": {
+          "type": "object",
+          "minProperties": 1
+        },
+        "duration_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "status_code": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "description": "Structured span carrier for a causal step: attributes, duration_ms, and/or status_code (RP-GEN-030..031)."
+    },
+    "RootCause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "spanId",
+        "signal",
+        "event_name",
+        "timestamp_unix_nano",
+        "description"
+      ],
+      "properties": {
+        "traceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "spanId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^(agent|tool):[a-z][a-z0-9_]{1,63}$"
+        },
+        "signal": {
+          "$ref": "#/$defs/SignalCarrier"
+        },
+        "event_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Domain event name if emitted on the root-cause span, otherwise null (RP-GT-001)."
+        },
+        "timestamp_unix_nano": {
+          "type": "string",
+          "pattern": "^\\d{16,20}$"
+        },
+        "timestamp_iso": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "ChainHop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hop",
+        "traceId",
+        "spanId",
+        "mechanism",
+        "signal",
+        "explanation"
+      ],
+      "properties": {
+        "hop": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cross_trace": {
+          "type": "boolean",
+          "default": false
+        },
+        "traceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "spanId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "mechanism": {
+          "type": "string",
+          "enum": [
+            "data",
+            "state",
+            "message",
+            "config",
+            "model"
+          ]
+        },
+        "signal": {
+          "$ref": "#/$defs/SignalCarrier"
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "AffectedTraceChain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "origin_span_id",
+        "hop_span_ids",
+        "symptom_span_id"
+      ],
+      "properties": {
+        "traceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "origin_span_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$",
+          "description": "In-trace fault origin span, or the span that read the poisoned shared state (RP-GT-007)."
+        },
+        "hop_span_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        },
+        "symptom_span_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "SymptomSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "spanId",
+        "observable"
+      ],
+      "properties": {
+        "traceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "spanId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "step": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "signal": {
+          "$ref": "#/$defs/SignalCarrier"
+        },
+        "observable": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "DecoySpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decoy_id",
+        "traceId",
+        "spanId",
+        "why_not_causal"
+      ],
+      "properties": {
+        "decoy_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        },
+        "traceId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "spanId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "service": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "why_not_causal": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "VariableAnswerKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_outcome",
+        "variables",
+        "edges",
+        "noise"
+      ],
+      "properties": {
+        "target_outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "randomized": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "children"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "children": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        "noise": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "aliases": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cause",
+              "effect",
+              "lag"
+            ],
+            "properties": {
+              "cause": {
+                "type": "string"
+              },
+              "effect": {
+                "type": "string"
+              },
+              "lag": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "positive",
+                  "negative"
+                ]
+              },
+              "true_ate": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "default": null
+              },
+              "definitional": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

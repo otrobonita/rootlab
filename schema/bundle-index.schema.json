@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/bundle-index.schema.json",
+  "title": "Rootplant Bundle Folder Index",
+  "description": "The index.json of a bundle folder: the bundles that `rootplant suite` wrote, what each one holds, and what was skipped. It names the fault of every bundle, so it is part of the answer key (specs/cli-conventions.md, CLI-050, CLI-051).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["index_version", "tool", "version", "args", "bundles", "skipped"],
+  "properties": {
+    "index_version": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Version of this format. A reader refuses a first number it does not know and ignores keys it does not know."
+    },
+    "tool": { "const": "rootplant" },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The version of Rootplant that wrote the folder, from Git."
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The arguments of `rootplant suite` that decide the content, in the order given, without --out, --force, --json and --quiet. The same arguments and version give the same folder."
+    },
+    "bundles": {
+      "type": "array",
+      "description": "One entry per bundle, in the order of the file names.",
+      "items": { "$ref": "#/$defs/bundle" }
+    },
+    "skipped": {
+      "type": "array",
+      "description": "Combinations that were asked for and could not be made, each with its reason.",
+      "items": { "$ref": "#/$defs/skipped" }
+    }
+  },
+  "$defs": {
+    "combination": {
+      "type": "object",
+      "required": ["template", "fault", "negative", "seed", "traces"],
+      "properties": {
+        "template": { "type": "string" },
+        "fault": {
+          "type": ["string", "null"],
+          "description": "The fault type, or null for a negative control."
+        },
+        "negative": {
+          "description": "false, or the arm of a negative control.",
+          "oneOf": [{ "const": false }, { "enum": ["inert", "shuffled"] }]
+        },
+        "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "traces": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The number of flow traces asked for (size.traces)."
+        }
+      }
+    },
+    "bundle": {
+      "allOf": [{ "$ref": "#/$defs/combination" }],
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["file", "sha256", "bytes", "flow_traces", "sync_traces", "spans", "origin", "path_length", "affected_traces", "inert", "target_outcome"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.zip$",
+          "description": "The bundle's file, beside index.json."
+        },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "flow_traces": { "type": "integer", "minimum": 0 },
+        "sync_traces": { "type": "integer", "minimum": 0 },
+        "spans": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Spans of flow traces and sync traces together."
+        },
+        "origin": { "type": "string" },
+        "path_length": { "type": "integer", "minimum": 1 },
+        "affected_traces": { "type": "integer", "minimum": 0 },
+        "inert": {
+          "type": "boolean",
+          "description": "True when the planted change had no measured effect on the outcome (RP-GT-010)."
+        },
+        "target_outcome": { "type": "string" }
+      }
+    },
+    "skipped": {
+      "allOf": [{ "$ref": "#/$defs/combination" }],
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,353 @@
+{
+  "$schema": "https://rootplant.ordinance.eu/schemas/rootplant/v1/taxonomy.schema.json",
+  "version": "1.0.0",
+  "updated_at": "2026-11-24T23:45:00Z",
+  "industries": [
+    {
+      "id": "banking",
+      "name": "Banking & Finance",
+      "sublabel": "Old Norse Bank · Credit decisions, fraud detection, underwriting",
+      "description": "Credit decisions, fraud detection, trading",
+      "risk_class": "annex-iii-5b-creditworthiness",
+      "template_id": "credit",
+      "rules": [
+        "bureau_income_divergence",
+        "sanctions_check_freshness",
+        "dti_ratio_ceiling"
+      ],
+      "default_thresholds": {
+        "max_dti_ratio": 0.45,
+        "min_risk_grade": "C"
+      }
+    },
+    {
+      "id": "manufacturing",
+      "name": "Manufacturing & Logistics",
+      "sublabel": "Skagerak Freight · Cold-chain dispatch, predictive routing, SLA controls",
+      "description": "Quality control, predictive maintenance, cold-chain transport",
+      "risk_class": "annex-iii-2-critical-infrastructure",
+      "template_id": "logistics",
+      "rules": [
+        "corridor_thermal_margin",
+        "customs_embargo_screening",
+        "dwell_to_cooling_ratio"
+      ],
+      "default_thresholds": {
+        "max_dwell_ratio": 0.45,
+        "min_risk_grade": "C"
+      }
+    },
+    {
+      "id": "healthcare",
+      "name": "Healthcare & Clinical",
+      "sublabel": "Medication order checking, formulary, interaction screening",
+      "description": "Clinical support, triage, diagnosis, prior authorization",
+      "risk_class": "none",
+      "template_id": "healthcare",
+      "rules": [
+        "lab_unit_normalization",
+        "drug_interaction_freshness",
+        "ehr_timeout_fallback"
+      ],
+      "default_thresholds": {
+        "max_contraindication_score": 0.0,
+        "min_evidence_grade": "B"
+      }
+    },
+    {
+      "id": "retail",
+      "name": "E-commerce & Retail",
+      "sublabel": "Customer operations, order dispatch, dynamic pricing",
+      "description": "Recommendations, pricing, customer service",
+      "risk_class": "none",
+      "template_id": "logistics",
+      "rules": [
+        "price_margin_consistency",
+        "order_hold_sla",
+        "refund_authorization_ceiling"
+      ],
+      "default_thresholds": {
+        "max_refund_unattended_usd": 50.0,
+        "max_fulfillment_dwell_hours": 24
+      }
+    },
+    {
+      "id": "insurance",
+      "name": "Insurance",
+      "sublabel": "Claims evaluation, fraud screening, payout policy",
+      "description": "Claims, underwriting, risk assessment",
+      "risk_class": "annex-iii-5c-insurance",
+      "template_id": "credit",
+      "rules": [
+        "claims_valuation_consistency",
+        "fraud_syndicate_registry_sync",
+        "deductible_rule_bounds"
+      ],
+      "default_thresholds": {
+        "min_deductible_sek": 1500,
+        "auto_approval_limit_sek": 25000
+      }
+    },
+    {
+      "id": "defence",
+      "name": "Defence & Security",
+      "sublabel": "Sensor telemetry, corridor security, mission routing veto",
+      "description": "Sensor telemetry, perimeter security, tactical mission veto",
+      "risk_class": "annex-iii-2-critical-infrastructure",
+      "template_id": "logistics",
+      "rules": [
+        "radar_feed_continuity",
+        "threat_clearance_freshness",
+        "mission_abort_tolerance"
+      ],
+      "default_thresholds": {
+        "max_telemetry_jitter_ms": 200,
+        "perimeter_margin_min": 15
+      }
+    },
+    {
+      "id": "other",
+      "name": "Other & Public Sector",
+      "sublabel": "Case management, compliance, generic agent pipelines",
+      "description": "Case management, compliance, generic agent workflows",
+      "risk_class": "annex-iii-5a-public-benefits",
+      "template_id": "credit",
+      "rules": [
+        "input_validation_ceiling",
+        "compliance_sync_freshness"
+      ],
+      "default_thresholds": {
+        "max_case_dwell_days": 14
+      }
+    }
+  ],
+  "risk_classes": [
+    {
+      "id": "none",
+      "label": "Standard commercial risk (No EU AI Act Annex III classification)",
+      "framework": "Commercial",
+      "tier": "low_risk"
+    },
+    {
+      "id": "annex-iii-1-biometrics",
+      "label": "Annex III 1 — Biometrics and emotion recognition",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-2-critical-infrastructure",
+      "label": "Annex III 2 — Critical infrastructure (Transport, energy, water, digital)",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-3-education",
+      "label": "Annex III 3 — Educational and vocational training admission",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-4-employment",
+      "label": "Annex III 4 — Employment, worker management and recruitment",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-5a-public-benefits",
+      "label": "Annex III 5(a) — Essential public services and benefit evaluation",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-5b-creditworthiness",
+      "label": "Annex III 5(b) — Evaluation of creditworthiness or credit scoring",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-5c-insurance",
+      "label": "Annex III 5(c) — Risk assessment and pricing in life/health insurance",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-6-law-enforcement",
+      "label": "Annex III 6 — Law enforcement and policing decisions",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-7-migration",
+      "label": "Annex III 7 — Migration, asylum and border control management",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    },
+    {
+      "id": "annex-iii-8-justice",
+      "label": "Annex III 8 — Administration of justice and democratic processes",
+      "framework": "EU AI Act",
+      "tier": "high_risk"
+    }
+  ],
+  "fault_types": [
+    {
+      "id": "poisoned_data",
+      "label": "Poisoned Shared Data / Unit Shift",
+      "mechanism": "data",
+      "default_blast_radius": 0.35
+    },
+    {
+      "id": "stale_cache",
+      "label": "Stale Cache / Skipped State Sync",
+      "mechanism": "state",
+      "default_blast_radius": 0.25
+    },
+    {
+      "id": "tool_timeout",
+      "label": "External Gateway Timeout Cascade",
+      "mechanism": "message",
+      "default_blast_radius": 0.35
+    },
+    {
+      "id": "prompt_injection",
+      "label": "Document / Indirect Prompt Injection",
+      "mechanism": "data",
+      "default_blast_radius": 0.2
+    },
+    {
+      "id": "policy_misconfig",
+      "label": "Policy Rule Engine Deployment Typo",
+      "mechanism": "config",
+      "default_blast_radius": 0.65
+    },
+    {
+      "id": "model_drift",
+      "label": "Scoring Model Weight Drift",
+      "mechanism": "model",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "slow_dependency",
+      "label": "Slow Dependency / Deadline Fallback Without Error",
+      "mechanism": "message",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "context_bleed",
+      "label": "Cross-Case Context Bleed / Working Memory Not Cleared",
+      "mechanism": "state",
+      "default_blast_radius": 0.2
+    },
+    {
+      "id": "duplicate_effect",
+      "label": "Duplicate Effect / A Step's Work Applied Twice",
+      "mechanism": "state",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "handoff_race",
+      "label": "Handoff Race / A Step Reads Before Its Input Is Written",
+      "mechanism": "state",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "lossy_handoff",
+      "label": "Lossy Handoff / A Step's Result Arrives Without One of Its Fields",
+      "mechanism": "message",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "contract_mismatch",
+      "label": "Contract Mismatch / A Step Answers on a Scale Its Reader Does Not Use",
+      "mechanism": "data",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "misrouted_call",
+      "label": "Misrouted Call / A Step Is Served by an Instance of Another Environment",
+      "mechanism": "config",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "crossed_fields",
+      "label": "Crossed Fields / A Step Writes Two Figures into Each Other's Field",
+      "mechanism": "data",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "partial_refresh",
+      "label": "Partial Refresh / A Sync Run Loads a Part of Its Batch in Place of the Whole",
+      "mechanism": "data",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "short_circuit",
+      "label": "Short Circuit / A Step Answers Without Doing Its Work",
+      "mechanism": "state",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "hot_swap",
+      "label": "Hot Swap / A Change Is Applied While Calls Are Answered",
+      "mechanism": "config",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "stand_in",
+      "label": "Stand In / A Step Asks for Another Case Than Its Own",
+      "mechanism": "data",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "renamed_setting",
+      "label": "Renamed Setting / A Deploy Writes a Limit Under a Name the Step Does Not Read",
+      "mechanism": "config",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "silent_refusal",
+      "label": "Silent Refusal / The Model Declines and the Step Reads No Score",
+      "mechanism": "model",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "reversed_grades",
+      "label": "Reversed Grades / A Model Release Maps High Scores to the Low End of the Grade Table",
+      "mechanism": "model",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "complement_ratio",
+      "label": "Complement Ratio / A Step Reports the Remaining Share in Place of the Used Share",
+      "mechanism": "data",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "paired_trigger",
+      "label": "Paired Trigger / A Release Changes the Outcome Only for One Segment of Cases",
+      "mechanism": "config",
+      "default_blast_radius": 0.3
+    },
+    {
+      "id": "clipped_answer",
+      "label": "Clipped Answer / A Model Answer Ends Early With No Error",
+      "mechanism": "model",
+      "default_blast_radius": 0.3
+    }
+  ],
+  "causal_mechanisms": [
+    { "id": "data", "description": "Carried in attribute payloads or corrupted scalar values" },
+    { "id": "state", "description": "Carried in cache staleness, database records, or memory flags" },
+    { "id": "message", "description": "Carried across inter-agent RPC or message queues via status code or latency" },
+    { "id": "config", "description": "Carried in rules engine limits, threshold parameters, or gitops configs" },
+    { "id": "model", "description": "Carried in model weights, temperature, or prompt templates" }
+  ],
+  "reason_codes": [
+    { "code": "R01", "name": "Appetite Below Threshold", "category": "scoring" },
+    { "code": "R02", "name": "Affordability or Capacity Ratio Exceeded", "category": "capacity" },
+    { "code": "R03", "name": "Verification Provider Unverified or Timeout", "category": "verification" },
+    { "code": "R04", "name": "Entity Origin or Identity Unverified", "category": "identity" },
+    { "code": "R05", "name": "Sanctions or Embargo Screening Match", "category": "compliance" },
+    { "code": "R06", "name": "Model Risk Grade Outside Policy Limits", "category": "risk" }
+  ]
+}

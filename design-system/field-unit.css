@@ -1,0 +1,187 @@
+/**
+ * Rootlab Field Unit Design System — Base Hardware Primitives
+ * Import after tokens.css.
+ */
+
+.rp-shell {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: 14px;
+}
+
+.rp-chassis {
+  background:
+    var(--rp-screw) left 7px top 7px / 8px 8px no-repeat,
+    var(--rp-screw) right 7px top 7px / 8px 8px no-repeat,
+    var(--rp-screw) left 7px bottom 7px / 8px 8px no-repeat,
+    var(--rp-screw) right 7px bottom 7px / 8px 8px no-repeat,
+    var(--rp-tex-powder),
+    linear-gradient(180deg, #f1ede5 0%, var(--rp-chassis) 45%, #e5e0d5 100%);
+  border: 2px solid var(--rp-border-dark);
+  border-radius: 10px;
+  box-shadow: var(--rp-elev-chassis);
+  padding: 16px 18px 20px;
+  position: relative;
+}
+
+.rp-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px groove var(--rp-border);
+}
+
+.rp-wordmark {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--rp-ink);
+  text-shadow: var(--rp-text-engraved);
+  text-transform: uppercase;
+}
+
+.rp-module {
+  background: var(--rp-tex-powder), var(--rp-plate);
+  border: 1px solid var(--rp-border);
+  border-top-color: var(--rp-plate-hi);
+  border-left-color: var(--rp-plate-hi);
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: var(--rp-elev-module);
+  position: relative;
+}
+
+.rp-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: var(--rp-bevel-engraved);
+}
+
+.rp-section-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--rp-ink);
+  text-shadow: var(--rp-text-silkscreen);
+}
+
+.rp-detented-dial {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  background: #d5cfc2;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 2px rgb(var(--rp-shadow-rgb) / 0.16);
+}
+
+.rp-btn {
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--rp-border-dark);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  box-shadow: var(--rp-key-low);
+  cursor: pointer;
+  transition:
+    box-shadow var(--rp-release-ms) ease-out,
+    transform var(--rp-release-ms) ease-out,
+    background-color 120ms ease-out;
+}
+
+.rp-btn:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.rp-btn:active:not(:disabled) {
+  box-shadow: var(--rp-key-pressed);
+  transform: translateY(var(--rp-press-depth));
+  transition-duration: var(--rp-press-ms);
+}
+
+.rp-btn.is-active,
+.rp-btn[aria-pressed='true'] {
+  background: var(--rp-knob);
+  border-color: #0e1010;
+  color: #ffffff;
+  box-shadow: var(--rp-key-pressed-dark);
+  transform: translateY(var(--rp-press-depth));
+}
+
+.rp-btn:disabled {
+  box-shadow: var(--rp-key-flat);
+  filter: saturate(0.35);
+  opacity: 0.52;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.rp-btn-primary {
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid #6e1f06;
+  background: var(--rp-orange);
+  color: #ffffff;
+  box-shadow: var(--rp-key-raised-dark);
+  cursor: pointer;
+}
+
+.rp-btn-primary:hover:not(:disabled) {
+  background: var(--rp-orange-hover);
+}
+
+.rp-btn-primary:active:not(:disabled) {
+  box-shadow: var(--rp-key-pressed-dark);
+  transform: translateY(var(--rp-press-depth-deep));
+  transition-duration: var(--rp-press-ms);
+}
+
+.rp-scope-screen {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 45%, #18201d 0%, var(--rp-crt-bg) 60%, #0b0f0d 100%);
+  border: 2px solid #050606;
+  border-radius: 6px;
+  box-shadow: var(--rp-inset-bay);
+  padding: 8px 10px;
+  color: var(--rp-crt-green);
+}
+
+.rp-scope-screen::before,
+.rp-scope-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.rp-scope-screen::before {
+  background: var(--rp-crt-scanlines);
+}
+
+.rp-scope-screen::after {
+  background: var(--rp-crt-glass);
+}

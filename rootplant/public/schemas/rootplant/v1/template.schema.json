@@ -1,0 +1,616 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/template.schema.json",
+  "title": "Rootplant Template",
+  "description": "A Rootplant industry template: its story (agents, flow, syncs, faults, decoys) and its domain, the parameter set that the generator uses for it (RP-TPL-001..003).",
+  "type": "object",
+  "required": [
+    "id",
+    "schema_version",
+    "name",
+    "description",
+    "organization",
+    "agents",
+    "tools",
+    "flow",
+    "sync_flows",
+    "outcomes",
+    "faults",
+    "decoys",
+    "default_patch",
+    "domain"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "schema_version": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "service",
+          "role"
+        ]
+      }
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "kind"
+        ]
+      }
+    },
+    "flow": {
+      "type": "object",
+      "required": [
+        "root",
+        "steps"
+      ],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "description": "The generator has eight steps in fixed places (RP-TPL-002)."
+        }
+      }
+    },
+    "sync_flows": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "faults": {
+      "type": "object",
+      "required": [
+        "poisoned_data",
+        "stale_cache",
+        "model_drift",
+        "policy_misconfig",
+        "tool_timeout",
+        "prompt_injection",
+        "slow_dependency",
+        "context_bleed",
+        "duplicate_effect",
+        "handoff_race",
+        "lossy_handoff",
+        "contract_mismatch",
+        "misrouted_call",
+        "crossed_fields",
+        "partial_refresh",
+        "short_circuit",
+        "hot_swap",
+        "stand_in",
+        "renamed_setting",
+        "silent_refusal",
+        "reversed_grades",
+        "complement_ratio",
+        "paired_trigger",
+        "clipped_answer"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "root",
+          "chain",
+          "narrative",
+          "answer_key"
+        ],
+        "properties": {
+          "chain": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "step",
+                "mechanism"
+              ]
+            }
+          },
+          "narrative": {
+            "type": "array",
+            "description": "One entry per hop of the chain, in order.",
+            "items": {
+              "type": "object",
+              "required": [
+                "explanation",
+                "attributes"
+              ]
+            }
+          },
+          "answer_key": {
+            "type": "object",
+            "required": [
+              "variables",
+              "edges"
+            ],
+            "properties": {
+              "variables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "cause",
+                    "effect",
+                    "direction"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "decoys": {
+      "type": "array",
+      "minItems": 1
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prefix",
+        "provider_name",
+        "entity_id_key",
+        "product_key",
+        "product_val",
+        "final_decision_key",
+        "declared_budget_key",
+        "amount_key",
+        "legs_key",
+        "debt_key",
+        "debt_phrase",
+        "layers_key",
+        "id_verified_key",
+        "sanctions_hit_key",
+        "sanctions_ver_key",
+        "source_score_key",
+        "open_lines_key",
+        "record_feed_ver_key",
+        "reported_budget_key",
+        "verified_budget_key",
+        "mismatch_ratio_key",
+        "budget_source_key",
+        "source_token",
+        "verification_status_key",
+        "dti_key",
+        "disposable_key",
+        "risk_score_key",
+        "risk_grade_key",
+        "score_model_ver_key",
+        "decision_key",
+        "reason_code_key",
+        "policy_ver_key",
+        "review_decision_key",
+        "notice_type_key",
+        "retries_key",
+        "sync_feed_id",
+        "sync_feed_ver_key",
+        "sync_feed_records_key",
+        "healthy_feed_ver",
+        "poisoned_feed_ver",
+        "poisoned_divisor",
+        "sync_sanctions_id",
+        "sync_sanctions_entries_key",
+        "sync_model_id",
+        "healthy_model_ver",
+        "drifted_model_ver",
+        "sync_policy_id",
+        "max_threshold_key",
+        "canary_decoy_id",
+        "latency_decoy_id",
+        "redeploy_decoy_id",
+        "retries_decoy_id",
+        "volume_decoy_id",
+        "flow_tools",
+        "ranges",
+        "child_step_ids"
+      ],
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "provider_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "entity_id_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "product_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "product_val": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "final_decision_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "declared_budget_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "amount_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "legs_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "debt_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "debt_phrase": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "layers_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "id_verified_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sanctions_hit_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sanctions_ver_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_score_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "open_lines_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "record_feed_ver_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reported_budget_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "verified_budget_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mismatch_ratio_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "budget_source_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "verification_status_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dti_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "disposable_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "risk_score_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "risk_grade_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "score_model_ver_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "decision_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason_code_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "policy_ver_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "review_decision_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "notice_type_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "retries_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_feed_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_feed_ver_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_feed_records_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "healthy_feed_ver": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "poisoned_feed_ver": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "poisoned_divisor": {
+          "type": "number"
+        },
+        "sync_sanctions_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_sanctions_entries_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "healthy_model_ver": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "drifted_model_ver": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sync_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "max_threshold_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "canary_decoy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "latency_decoy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "redeploy_decoy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "retries_decoy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "volume_decoy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "flow_tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parse",
+            "screen",
+            "fetch",
+            "verify",
+            "rules",
+            "notify"
+          ],
+          "properties": {
+            "parse": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "screen": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "fetch": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "verify": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "rules": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "notify": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            }
+          }
+        },
+        "ranges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "declared_budget",
+            "amount",
+            "term"
+          ],
+          "properties": {
+            "declared_budget": {
+              "$ref": "#/$defs/Range"
+            },
+            "amount": {
+              "$ref": "#/$defs/Range"
+            },
+            "term": {
+              "$ref": "#/$defs/Range"
+            }
+          }
+        },
+        "child_step_ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fetch",
+            "verify"
+          ],
+          "properties": {
+            "fetch": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "verify": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "times": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "choice": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "min",
+            "max"
+          ]
+        },
+        {
+          "required": [
+            "choice"
+          ]
+        }
+      ]
+    }
+  }
+}

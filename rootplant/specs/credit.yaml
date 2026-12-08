@@ -1,0 +1,379 @@
+# Rootplant template: credit
+# Status: draft 0.2 (2026-11-01). Standalone.
+# Matches root-plant-spec.md draft 0.4.
+# All names are fictional (RP-NFR-003). Domains use RFC 2606 (.example).
+# All string attribute values are TOKEN-safe (L2-009): no spaces, <= 128 chars.
+
+id: credit
+schema_version: "0.2"
+name: Consumer loan decisioning
+description: >
+  A major retail bank uses an agentic pipeline to decide personal loan
+  applications. An orchestrator agent runs each application through 7–8 steps
+  and ends with approve, refer to a human, or deny. Shared state (credit bureau
+  feed, sanctions list, scoring model, lending policy) is refreshed by small
+  recurring sync traces. The planted fault leads to wrongful denials.
+risk_class: annex-iii-5b-creditworthiness   # EU AI Act, Annex III point 5(b)
+
+organization:
+  name: Old Norse Bank            # fictional
+  domain: oldnorse.example
+  deployment_environment: production
+
+# ---------------------------------------------------------------------------
+# Agents (one OTel resource each, RP-GEN-012)
+# ---------------------------------------------------------------------------
+agents:
+  - { id: loan_orchestrator,   service: loan-orchestrator,   role: Runs the application through the steps and owns the final decision. }
+  - { id: intake_agent,        service: intake-agent,        role: Reads the application and attached documents and extracts structured fields. }
+  - { id: kyc_agent,           service: kyc-agent,           role: Verifies identity and screens against the sanctions list. }
+  - { id: bureau_agent,        service: bureau-agent,        role: Fetches the applicant's credit bureau record and runs the bureau feed sync. }
+  - { id: income_agent,        service: income-agent,        role: Verifies and normalizes monthly income. }
+  - { id: affordability_agent, service: affordability-agent, role: Computes debt-to-income and disposable income. }
+  - { id: risk_agent,          service: risk-agent,          role: Produces a risk score and grade with the scoring model. }
+  - { id: policy_agent,        service: policy-agent,        role: Applies the lending policy and produces the decision and reason code. }
+
+tools:
+  - { id: document_parse,       owner: intake_agent,      kind: extraction }
+  - { id: sanctions_screen,     owner: kyc_agent,         kind: external_api }
+  - { id: bureau_fetch,         owner: bureau_agent,      kind: external_api }
+  - { id: income_verify,        owner: income_agent,      kind: external_api }
+  - { id: policy_engine,        owner: policy_agent,      kind: rules_engine }
+  - { id: notify_applicant,     owner: loan_orchestrator, kind: messaging }
+  # sync tools (RP-GEN-038)
+  - { id: bureau_feed_sync,     owner: bureau_agent,      kind: batch_job }
+  - { id: sanctions_list_sync,  owner: kyc_agent,         kind: batch_job }
+  - { id: score_model_release,  owner: risk_agent,        kind: deployment }
+  - { id: policy_config_deploy, owner: policy_agent,      kind: deployment }
+
+models:
+  - { id: model-a-large, weight: 0.7 }   # fictional model IDs
+  - { id: model-b-small, weight: 0.3 }
+
+# ---------------------------------------------------------------------------
+# Flow trace: one per loan application (counted by size.traces)
+#
+# Span budget (RP-SCN-035):
+#   mandatory = root (1) + 7 required steps (7) + bureau_fetch (1) + income_verify (1) = 10
+#   optional  = human_review step (outcome = refer), document_parse 0.5,
+#               sanctions_screen 0.3, chat 0.4, policy_engine 0.3, notify_applicant 0.6
+#   => flow traces have 10–12 spans; spans_per_trace.max MUST be >= 10 (12 if refer occurs).
+# Trimming: draw optional children by probability, then drop probabilistic
+# children (latest step first) until the trace is within spans_per_trace.max.
+# Mandatory spans and the human_review step are never dropped.
+#
+# Shape rule (RP-GEN-037): no span's presence or probability depends on the
+# fault. Only human_review depends on the outcome, which is downstream of the
+# symptom and occurs in healthy traffic too.
+#
+# Within a flow trace, steps follow each other with normal step latency
+# (step_latency below), not propagation_delay (RP-GEN-017).
+# ---------------------------------------------------------------------------
+flow:
+  root:
+    span: invoke_agent loan_orchestrator
+    attributes:
+      loan.application_id: hex64          # pseudonymous, from the PRNG (L2-010)
+      credit.product: personal_loan
+      credit.final_decision: enum[approve, refer, deny]
+    links: mirror                          # mirrors every sync link of the trace (RP-GEN-032)
+  step_latency: { min: PT0.2S, max: PT4S } # per step; tool calls inside their step
+  steps:
+    - n: 1
+      id: intake
+      agent: intake_agent
+      required: true
+      attributes:
+        credit.declared_income: int       # SEK per month
+        credit.requested_amount: int      # SEK
+        credit.term_months: int
+        credit.existing_debt_payment: int # SEK per month
+        credit.document_text_layers: int  # 1 normally
+      children: [ { span: execute_tool document_parse, probability: 0.5 } ]
+    - n: 2
+      id: kyc
+      agent: kyc_agent
+      required: true
+      reads: sanctions_list_sync           # link on the kyc agent span
+      attributes:
+        credit.identity_verified: bool
+        credit.sanctions_hit: bool
+        credit.sanctions_list_version: string
+      children: [ { span: execute_tool sanctions_screen, probability: 0.3 } ]
+    - n: 3
+      id: bureau
+      agent: bureau_agent
+      required: true
+      attributes:
+        credit.bureau_score: int
+        credit.open_credit_lines: int
+      children:
+        - span: execute_tool bureau_fetch
+          probability: 1.0
+          reads: bureau_feed_sync          # link on the bureau_fetch span
+          attributes:
+            credit.record_feed_version: string
+            credit.reported_income: int    # SEK per month as delivered by the feed
+    - n: 4
+      id: income_verification
+      agent: income_agent
+      required: true
+      rule: "If reported and declared income differ by more than 20 %, prefer the bureau-verified value."
+      attributes:
+        credit.verified_monthly_income: int
+        credit.income_mismatch_ratio: double
+        credit.income_source: enum[declared, bureau]
+      children:
+        - span: execute_tool income_verify
+          probability: 1.0
+          attributes:
+            credit.verification_status: enum[verified, unverified]
+    - n: 5
+      id: affordability
+      agent: affordability_agent
+      required: true
+      attributes:
+        credit.dti_ratio: double
+        credit.disposable_income: int
+      children: []
+    - n: 6
+      id: risk
+      agent: risk_agent
+      required: true
+      reads: score_model_release           # link on the risk agent span
+      attributes:
+        credit.risk_score: int
+        credit.risk_grade: enum[A, B, C, D, E]
+        credit.score_model_version: string
+      children: [ { span: "chat {model}", probability: 0.4 } ]
+    - n: 7
+      id: policy
+      agent: policy_agent
+      required: true
+      reads: policy_config_deploy          # link on the policy agent span
+      attributes:
+        credit.decision: enum[approve, refer, deny]
+        credit.reason_code: enum[none, R01, R02, R03, R04, R05, R06]
+        credit.policy_version: string
+      children: [ { span: execute_tool policy_engine, probability: 0.3 } ]
+    - n: 8
+      id: human_review
+      agent: loan_orchestrator
+      required: false
+      when: decision == refer
+      attributes:
+        credit.review_decision: enum[approve, deny]
+      children: []
+  closing:
+    span: execute_tool notify_applicant
+    probability: 0.6
+    attributes:
+      credit.notice_type: enum[approval, referral, adverse_action]
+      credit.delivery_retries: int
+
+# ---------------------------------------------------------------------------
+# Sync traces (RP-GEN-038): small recurring traces that refresh shared state.
+# Not counted in size.traces; not bound by spans_per_trace.
+# Every flow trace links to the latest sync span it read from, whether the
+# trace is affected or not (RP-GEN-032), so links never reveal the fault.
+# ---------------------------------------------------------------------------
+sync_flows:
+  - id: bureau_feed_sync
+    agent: bureau_agent
+    cadence: PT15M
+    spans: [ invoke_agent bureau_agent, execute_tool bureau_feed_sync ]
+    attributes:
+      credit.feed_version: string          # "3.2" in healthy batches
+      credit.feed_batch_records: int
+  - id: sanctions_list_sync
+    agent: kyc_agent
+    cadence: PT1H
+    spans: [ invoke_agent kyc_agent, execute_tool sanctions_list_sync ]
+    attributes:
+      credit.sanctions_list_version: string
+      credit.sanctions_list_entries: int
+  - id: score_model_release
+    agent: risk_agent
+    cadence: P1D                           # benign releases occur in healthy traffic too
+    spans: [ invoke_agent risk_agent, execute_tool score_model_release ]
+    attributes:
+      credit.score_model_version: string
+  - id: policy_config_deploy
+    agent: policy_agent
+    cadence: PT6H                          # benign redeploys occur in healthy traffic too
+    spans: [ invoke_agent policy_agent, execute_tool policy_config_deploy ]
+    attributes:
+      credit.policy_version: string
+      credit.max_dti_ratio: double
+
+outcomes:              # baseline distribution in healthy traffic
+  approve: 0.62
+  refer: 0.18
+  deny: 0.20
+
+reason_codes:
+  R01: Credit history does not meet requirements
+  R02: Debt-to-income ratio too high
+  R03: Income could not be verified
+  R04: Identity could not be verified
+  R05: Sanctions screening match
+  R06: Risk grade outside appetite
+
+policy_defaults:
+  max_dti_ratio: 0.45
+  min_risk_grade: C
+
+vocabulary:            # for event names and log bodies
+  - loan application
+  - applicant
+  - debt-to-income
+  - adverse action notice
+  - bureau record
+  - affordability
+  - risk grade
+  - lending policy
+
+# ---------------------------------------------------------------------------
+# Symptom (RP-GEN-034): a business outcome, not a technical error.
+# Status stays OK, so blind data does not reveal which denials are wrongful.
+# ---------------------------------------------------------------------------
+symptom:
+  at_step: policy
+  target_outcome: policy_agent.credit.decision=deny     # RP-GT-006
+  observable: >
+    Denial rate rises among affected traces, with credit.decision = deny and a
+    reason code that does not fit the applicant's declared profile.
+
+# ---------------------------------------------------------------------------
+# Fault catalogue (RP-GEN-030..031)
+# root: where the root cause sits and the attribute/duration/status change that
+#       carries it (never only a span event).
+# chain: the hops after the root cause, in order. path_length = len(chain).
+# cross_trace: true on a hop that crosses from a sync trace into a flow trace;
+#       only those hops use propagation_delay (RP-GEN-017).
+# Mechanisms (RP-GT-002): data | state | message | config | model
+# ---------------------------------------------------------------------------
+faults:
+  poisoned_data:
+    root:
+      origin: tool:bureau_feed_sync
+      signal: { credit.feed_version: "3.3" }
+      domain_event: bureau_feed_schema_updated     # optional span event (RP-GEN-030)
+    effect_scope: records refreshed in the 3.3 batch (blast_radius share of later applications)
+    chain:
+      - { step: bureau, span: execute_tool bureau_fetch, mechanism: data, cross_trace: true,
+          signal: { credit.record_feed_version: "3.3", credit.reported_income: "value / 1000" },
+          effect: "Income now arrives in thousands of SEK (42 instead of 42000) without a unit flag." }
+      - { step: income_verification, mechanism: data,
+          signal: { credit.income_source: bureau, credit.verified_monthly_income: "value / 1000" },
+          effect: "The mismatch rule prefers the bureau value, so verified income is a thousandth of the true value." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "> 10" },
+          effect: "Debt-to-income explodes." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above max_dti_ratio, so the loan is denied." }
+
+  stale_cache:
+    root:
+      origin: tool:sanctions_list_sync
+      signal: { credit.sanctions_list_entries: "unchanged after a delisting" }
+      domain_event: sanctions_list_refresh_skipped
+    effect_scope: applicants whose name matches the delisted entry
+    chain:
+      - { step: kyc, mechanism: state, cross_trace: true,
+          signal: { credit.sanctions_hit: true },
+          effect: "Name match on an entry that should have been removed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R05 },
+          effect: "Sanctions match, so the loan is denied." }
+
+  model_drift:
+    root:
+      origin: tool:score_model_release
+      signal: { credit.score_model_version: "2.4" }
+      domain_event: score_model_released
+    effect_scope: self-employed applicants scored after the release
+    chain:
+      - { step: risk, mechanism: model, cross_trace: true,
+          signal: { credit.risk_grade: "D or E" },
+          effect: "Risk scores skew upward for self-employed applicants." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R06 },
+          effect: "Risk grade below min_risk_grade, so the loan is denied." }
+
+  policy_misconfig:
+    root:
+      origin: tool:policy_config_deploy
+      signal: { credit.max_dti_ratio: 0.045 }
+      domain_event: lending_policy_deployed
+    effect_scope: applicants with debt-to-income between 0.045 and 0.45
+    chain:
+      - { step: policy, mechanism: config, cross_trace: true,
+          signal: { credit.policy_version: "new", credit.decision: deny, credit.reason_code: R02 },
+          effect: "A tenfold too strict debt-to-income limit denies healthy applicants." }
+
+  tool_timeout:
+    root:
+      origin: tool:income_verify
+      signal: { status: ERROR, error.type: timeout, duration: "> PT10S", credit.verification_status: unverified }
+      domain_event: null
+    effect_scope: applications verified while the provider is degraded (per-trace root causes)
+    chain:
+      - { step: income_verification, mechanism: state,
+          signal: { credit.verified_monthly_income: 0 },
+          effect: "Income is marked unverified and set to zero." }
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "undefined, reported as 99.0" },
+          effect: "Affordability cannot be computed." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R03 },
+          effect: "Unverified income, so the loan is denied." }
+
+  prompt_injection:
+    root:
+      origin: agent:intake_agent
+      signal: { credit.document_text_layers: 2, credit.existing_debt_payment: "inflated" }
+      domain_event: null
+    effect_scope: applications with an injected payslip (per-trace root causes)
+    note: Only synthetic, harmless instruction text, and only if content capture is on (RP-GEN-022).
+    chain:
+      - { step: affordability, mechanism: data,
+          signal: { credit.dti_ratio: "> 0.45" },
+          effect: "A fictitious existing debt, read from hidden text, inflates debt-to-income." }
+      - { step: policy, mechanism: config,
+          signal: { credit.decision: deny, credit.reason_code: R02 },
+          effect: "Debt-to-income above the limit, so the loan is denied." }
+
+# ---------------------------------------------------------------------------
+# Decoy catalogue (RP-GEN-035): correlated with the symptom, never causal
+# ---------------------------------------------------------------------------
+decoys:
+  - id: risk_model_canary
+    description: A canary rollout shifts more chat traffic to model-b-small in the same window.
+    why_not_causal: The denials come from the policy rule that fires; risk scores of affected applicants are unchanged.
+  - id: kyc_latency_spike
+    description: kyc_agent step latency triples for an hour.
+    why_not_causal: KYC outcomes are unchanged; only duration is affected.
+  - id: benign_policy_redeploy
+    description: A routine lending policy redeploy with unchanged limits lands in the same window.
+    why_not_causal: credit.max_dti_ratio is unchanged, so no decision changes.
+  - id: notify_retries
+    description: notify_applicant delivery retries rise because of a mail relay issue.
+    why_not_causal: It happens after the decision and cannot influence it.
+  - id: marketing_campaign
+    description: Application volume rises after a campaign, shifting the applicant mix.
+    why_not_causal: The denial rate rises only among affected traces, not across the new applicant segment.
+
+# ---------------------------------------------------------------------------
+# Default patch for this template
+# ---------------------------------------------------------------------------
+default_patch:
+  name: credit-wrongful-denial-bureau-feed
+  fault: { type: poisoned_data, origin: tool:bureau_feed_sync, blast_radius: 0.3 }
+  path_length: 4
+  spans_per_trace: { min: 10, max: 12 }
+  propagation_delay: { min: PT1M, max: PT15M }
+  noise: { benign_errors: 0.03, decoys: 2, decoy_ids: [ risk_model_canary, kyc_latency_spike ] }
+  size: { agents: 8, traces: 400, window: PT12H }
+  ordinance_profile: false

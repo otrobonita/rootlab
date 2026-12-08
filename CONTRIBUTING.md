@@ -1,0 +1,16 @@
+# Contributing
+
+Thank you for helping. A change is welcome when it fits one of the four folders and keeps the rules in [AGENTS.md](AGENTS.md).
+
+1. Open an issue first for anything larger than a fix, so that the direction is agreed before the work.
+2. Work on a branch of your fork and open a pull request. One purpose for each.
+3. Run the checks of the folder you changed (`npm run verify` in `rootplant/`, `npm run check:repo` at the root).
+4. Sign off each commit (`git commit -s`): this states the Developer Certificate of Origin (https://developercertificate.org/), that
+   you wrote the change or have the right to submit it under the licence of the repository. There is no other agreement to sign.
+   CI checks it with `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD`.
+
+You do not need a signing key. A maintainer lands your change in commits they sign, with you as the author and your
+sign-off kept, and then closes the pull request. How the maintainers sign is in [rootplant/CONTRIBUTING.md](rootplant/CONTRIBUTING.md).
+
+You may not add a published dataset, a held-out set, or an answer key for either in a pull request. Datasets go through the
+maintainers, with a manifest and a Hugging Face upload.

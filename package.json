@@ -1,0 +1,11 @@
+{
+  "name": "rootlab",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rootlab: open tools for testing root-cause analysis on AI agent traces.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "check:repo": "node scripts/check-repo.mjs"
+  }
+}

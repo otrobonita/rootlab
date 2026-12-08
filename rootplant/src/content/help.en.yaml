@@ -1,0 +1,106 @@
+# Help texts for Rootplant sections (RP-UX-026, RP-UX-027, Appendix A).
+# Plain English, short sentences, <= 60 words per section.
+
+patch:
+  title: Scenario
+  body: >
+    A scenario is a saved set of controls. Pick a built-in one to start from, or
+    turn the controls to make your own. You can export and import scenarios as
+    YAML files.
+
+validation_lights:
+  title: Validation lights
+  body: >
+    L1 checks that the files are valid OpenTelemetry. L2 checks that Ordinance can
+    read them. A lit light means pass. If a light is off, open its help to see
+    what to fix.
+
+spans_per_trace:
+  title: Spans per trace
+  body: >
+    How many steps each trace has. Every trace gets a number of steps between
+    the two limits. The limits come from the template. Auto sets them for you; turn Auto off to set them yourself, within the template range.
+
+scope:
+  title: Inspector
+  body: >
+    A window onto your scenario. Timeline shows it over time: where the fault
+    starts, how it spreads, where the problem shows up, and where the decoys
+    are. Traces draws up to four traces of your generated dataset; click an
+    agent's name to see its steps. Only you see this window. It is not part of
+    the download.
+
+fault:
+  title: Fault
+  body: >
+    The hidden problem you plant. Type is what goes wrong. Origin is where it
+    starts. In the causal world, who is affected is measured: a trace counts
+    when its decision changes. Blast radius sets it only when Causal world is off.
+
+propagation:
+  title: Propagation
+  body: >
+    How the problem travels. Path length is the number of steps between the cause and
+    the visible problem; the causal world measures it. Delay is how long the
+    problem takes to jump from one process to another, such as from a data feed
+    into a decision. Longer chains are harder to trace back.
+
+noise:
+  title: Noise
+  body: >
+    Things that make the puzzle harder. Benign errors are normal, harmless
+    failures. Decoys look related to the problem, but are not the cause.
+
+size:
+  title: Dataset size
+  body: >
+    How big the dataset is: the number of agents, the maximum call depth, the
+    number of flow traces, and the time window they cover. Together they set the
+    scope of the whole dataset.
+
+mode:
+  title: Mode
+  body: >
+    Blind mode hides every clue about the cause, so the data works as a test.
+    Annotated mode writes the answer into the data, to show what causal
+    evidence looks like. Lift the cover to switch.
+
+template:
+  title: Template
+  body: >
+    The industry your scenario is based on. It sets the agents, tools and words
+    used. It is locked once you start, so the structure stays consistent.
+
+seed:
+  title: Seed
+  body: >
+    The number that makes your data repeatable. The same scenario with the same
+    seed gives exactly the same files. Roll the dice for a new variation.
+
+signals:
+  title: Signals
+  body: >
+    Which kinds of telemetry the dataset contains. Traces are always included.
+    Logs and metrics are optional, and they are linked to the traces they belong
+    to. Signals do not inject faults; the fault is set in its own section.
+
+models:
+  title: Telemetry Models
+  body: >
+    The AI models that appear in the data, and how often each one is used. The
+    names are made up.
+
+ordinance_profile:
+  title: Ordinance specifics
+  body: >
+    Adds a few Ordinance-specific fields that Ordinance uses for EU AI Act record-keeping
+    checks. Turn it off to get plain, vendor-neutral OpenTelemetry. Causal world,
+    in Advanced, is on by default: values come from their causes. Turn it off to
+    make the data as Rootplant made it before.
+
+plant_eject:
+  title: Dataset
+  body: >
+    Generate dataset creates the data. Download dataset saves a zip file
+    with the data, the ground truth file and your scenario. Counterfactual twin
+    adds a second copy of the data with the fault switched off, for comparison.

@@ -1,0 +1,8 @@
+Rootplant bundle format: the JSON Schemas of this folder
+Copyright 2026 Jesper Karlsson (aka Otrobonita)
+
+The schema files of this folder (*.schema.json) and the specification of the bundle format (bundle-format.md) are
+licensed under the Apache License, Version 2.0. The text of the licence is in the file LICENSE beside this notice.
+
+This covers the format: how a bundle, its answer key, its scenario, its index, a template and the taxonomy are written
+down. Rootplant, the program that makes bundles, is licensed under the same licence (see the LICENSE file of the repository).
