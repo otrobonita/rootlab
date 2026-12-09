@@ -3,8 +3,6 @@
 Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
 beside them, and measure an engine against it.
 
-Rootlab is upstream of Ordinance and does not depend on it.
-
 | Folder | What it is | Status |
 |---|---|---|
 | [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template and the taxonomy, and the format specification | Published |
@@ -14,7 +12,7 @@ Rootlab is upstream of Ordinance and does not depend on it.
 
 ## Datasets
 
-The bytes of a published set are on Hugging Face, under the user [`Otrobonita`](https://huggingface.co/Otrobonita), one dataset
+The bytes of a published set are on Hugging Face, under Jespers user [`Otrobonita`](https://huggingface.co/Otrobonita), one dataset
 per set, grouped in the collection [Rootlab Datasets](https://huggingface.co/collections/Otrobonita/rootlab-datasets). A set made by Rootplant is named `rootplant-<id>`. This repository keeps a
 manifest for each: the Rootplant version, the seed, the command and the hash of every file, so anyone can regenerate a set and
 compare it with the published one.
