@@ -1,6 +1,6 @@
 # Scoring an answer against a bundle
 
-Version 0.1 of the rules. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
+Version 0.2 of the rules. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
 
 A tool that looks for causes reads a bundle and answers. This document says how that answer is written down
 (`answer.schema.json`) and how it is scored against the bundle's answer key (`ground-truth.json`, `bundle-format.md`), so that
@@ -26,9 +26,9 @@ and nothing else from the answer key. The scorer cannot check this. A scorecard 
 | --- | --- |
 | No answer for a bundle | Counts it as `error` |
 | An answer that is not valid against the schema, or whose `target_outcome` differs from the answer key's | Counts it as `error` and lists why |
-| Two answers with the same `bundle_id` | Refuses to score |
+| Two files that carry the same `bundle_id`, valid or not | Refuses to score |
 | An answer for a bundle that is not in the folder | Ignores it and lists it |
-| Answers from more than one tool, by `tool.name` and `tool.version` | Refuses to score: one scorecard measures one tool |
+| Answers from more than one tool, by `tool.name` and `tool.version`, or from more than one adapter, by `adapter.name` and `adapter.version` (an answer without `adapter` counts as one more adapter) | Refuses to score: one scorecard measures one tool, run one way |
 
 ## 2. Two kinds of bundle
 
@@ -111,10 +111,12 @@ Every split says its `n`. A split with few bundles is shown, not hidden: its int
 
 The scorer writes one scorecard as JSON and the same figures as Markdown. It holds:
 
-- `scoring_version` (`"0.1"`) and `answer_version`;
+- `scoring_version` (`"0.2"`) and `answer_version`;
 - the tool: `tool.name`, `tool.version` and `tool.settings`, and the adapter that ran it (`adapter`) when there is one;
 - the scorer: its name and version;
 - what made the bundles: the Rootplant versions in their manifests, and `version` and `args` of `index.json` when there is one;
+- the hash of the set: the SHA-256, in hexadecimal, of one line `<bundle_id>:<SHA-256 of its manifest.json>` per bundle, each
+  ended by a line feed, sorted;
 - the name of the set when the person scoring gives one, such as `rootplant-dev-v1`, and its kind: `public`, `private` or
   `held-out`;
 - the list of unseen fault types, when one was given;
@@ -124,16 +126,21 @@ The scorer writes one scorecard as JSON and the same figures as Markdown. It hol
 A result is reproducible only with all of these: the bundles can be made again from the Rootplant version and the arguments, the
 tool and the adapter are named with their versions and settings, and the rules and the scorer are named with theirs.
 
-The same bundles and answers MUST give the same bytes: no time of day, keys in a fixed order, shares to four decimals.
+The same bundles and answers MUST give the same bytes: no time of day, and shares, interval bounds and MRR rounded half up to four decimals.
+The JSON is written in the canonical form of RFC 8785 (keys sorted, no white space) in UTF-8, ended by one line feed. The
+Markdown uses line feeds only. A split lists its values in sorted order: by number for path length and size, by text for the
+rest. Rows are sorted by file name, then `bundle_id`.
 
 ### A held-out set
 
-A scorecard of a held-out set MUST NOT name a planted fault. It holds the totals of section 5 and nothing else: no split, no
-row per bundle and no list that names a bundle. See `datasets/held-out/`.
+A scorecard of a held-out set MUST NOT name a planted fault or a bundle. It holds the versions of the rules and the answer
+format, the tool, the adapter, the scorer, the Rootplant versions, the hash of the set, its kind and the totals of section 5, and
+nothing else: no arguments of `index.json` (they can list the faults), no list of unseen fault types, no split, no row and no
+list of answers that do not fit. The name of a held-out set MUST NOT name a fault. See `datasets/held-out/`.
 
 ## 8. Against what
 
-A figure alone says little. A scorecard SHOULD be read beside a baseline scored by these rules on the same bundles. Version 0.1
+A figure alone says little. A scorecard SHOULD be read beside a baseline scored by these rules on the same bundles. Version 0.2
 does not define a baseline.
 
 ## 9. Versions

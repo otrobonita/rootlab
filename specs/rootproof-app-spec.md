@@ -22,11 +22,14 @@ a scorecard, and it scores nothing by rules of its own.
 | RF-007 | It MUST go from a split or a row to the bundle in Rootgarden (step 3), with each tool's answer laid over it. |
 | RF-008 | For a held-out set it MUST show the totals only. |
 | RF-009 | It MUST run in the browser, without a server, and send nothing anywhere. |
+| RF-010 | Every share in a chart or a table MUST show its count (`k/n`), the share, and its 95 % Wilson interval. |
+| RF-011 | Tools whose intervals on a figure overlap MUST NOT get a rank number or a mark of winning. They are grouped in tiers: tools whose intervals overlap, directly or through another tool, share a tier, listed by name and marked as overlapping. |
+| RF-012 | It MUST refuse to lay two scorecards over each other when their `scoring_version` or `bundles_sha256` differ, and say which differs. |
+| RF-013 | For a held-out scorecard the views of splits and cases MUST be off; only the totals are shown (RF-008). |
 
 ## Open questions
 
-1. **Naming other libraries.** `AGENTS.md` says that no other company's product is named as a comparison in this repository.
-   A table of libraries side by side is a comparison. Either the rule is changed for open-source libraries scored by these public
-   rules, or the app ships without results and each user loads their own scorecards. The same question holds for step 6.
+1. **Naming other libraries.** Decided: a tool is named as a product under evaluation, open-source or commercial (`AGENTS.md`,
+   "Tools are named as what is evaluated"). A result for a product is published only when the product's terms allow it.
 2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. They may be two views of one
    app.

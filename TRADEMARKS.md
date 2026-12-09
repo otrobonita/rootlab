@@ -1,7 +1,7 @@
 # Names
 
 The Apache License 2.0 gives no right to use the names, logos or marks of Jesper Karlsson (aka Otrobonita), except to say where the software comes
-from. This covers Rootlab, Rootplant, Rootproof, Otrobonita and Ordinance.
+from. This covers Rootlab, Rootplant, Rootgarden, Rootproof, Otrobonita and Ordinance.
 
 You may:
 

@@ -7,7 +7,7 @@ beside them, and measure an engine against it.
 |---|---|---|
 | [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy and a tool's answer, the format specification and the scoring rules | Published |
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
-| `rootproof/` *(planned)* | The scorer: scores a tool's answers by the rules in `schema/` and writes a scorecard; later the app that compares scorecards | Planned |
+| `rootproof/` *(planned)* | The scorer: scores a tool's answers by the rules in `schema/` and writes a scorecard; later the app that compares scorecards ([spec](specs/rootproof-spec.md)) | Planned |
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
@@ -42,6 +42,6 @@ The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTI
 
 ## Licence
 
-Code, schemas and the format specification: Apache License 2.0 ([LICENSE](LICENSE)). The names Rootlab, Rootplant and Rootproof
+Code, schemas and the format specification: Apache License 2.0 ([LICENSE](LICENSE)). The names Rootlab, Rootplant, Rootgarden and Rootproof
 are not licensed ([TRADEMARKS.md](TRADEMARKS.md)). Bundled packages keep their own licences ([NOTICE.md](NOTICE.md)).
 Published datasets are synthetic and licensed CC BY 4.0, as each dataset card says.
