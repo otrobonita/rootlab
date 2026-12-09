@@ -193,7 +193,7 @@ see. Compare in this order:
 | `affected_trace_ids` | Do the traces it singled out match these? |
 | `root_cause` is `null` | A negative control: nothing was planted, and any cause named is a false alarm. |
 
-The rules are in [schema/bundle-format.md](../schema/bundle-format.md), section 5. A score on one bundle says little; a set
+The rules are in [schema/bundle-format.md](../schema/bundle-format.md), section 5, and made exact in [schema/scoring.md](../schema/scoring.md), with the format of an answer (`answer.schema.json`). A score on one bundle says little; a set
 made with `suite` and its negative controls says more.
 
 ## Test suites

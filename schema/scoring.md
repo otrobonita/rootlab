@@ -1,0 +1,142 @@
+# Scoring an answer against a bundle
+
+Version 0.1 of the rules. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
+
+A tool that looks for causes reads a bundle and answers. This document says how that answer is written down
+(`answer.schema.json`) and how it is scored against the bundle's answer key (`ground-truth.json`, `bundle-format.md`), so that
+two people who score the same answers get the same numbers. It does not say how a tool should find a cause.
+
+The words MUST, SHOULD and MAY are used as in RFC 2119.
+
+## 1. What goes in
+
+- **A folder of bundles**, as in `bundle-format.md` section 7, with or without its `index.json`.
+- **A folder of answers**: one JSON file per bundle, each valid against `answer.schema.json`. The file name is free. An answer
+  belongs to the bundle whose `bundle_id` it carries.
+
+The scorer MUST check every bundle against its manifest (and against `index.json` when there is one) before it reads the answer
+key, and MUST refuse to score when a check fails.
+
+The answers MUST come from a fair test (`bundle-format.md` section 2): the tool read the telemetry and the outcome to explain,
+and nothing else from the answer key. The scorer cannot check this. A scorecard says that it assumes it.
+
+### Answers that do not fit
+
+| Case | What the scorer does |
+| --- | --- |
+| No answer for a bundle | Counts it as `error` |
+| An answer that is not valid against the schema, or whose `target_outcome` differs from the answer key's | Counts it as `error` and lists why |
+| Two answers with the same `bundle_id` | Refuses to score |
+| An answer for a bundle that is not in the folder | Ignores it and lists it |
+| Answers from more than one tool, by `tool.name` and `tool.version` | Refuses to score: one scorecard measures one tool |
+
+## 2. Two kinds of bundle
+
+- A bundle **with a cause**: `root_cause` is not `null` and `inert` is not `true`.
+- A **negative control**: every other bundle. Nothing was planted, or its effect was cut. Its arm is `negative` in
+  `index.json` (`inert` or `shuffled`), or `inert` when there is no index.
+
+## 3. Names that match
+
+A suspect names a component by the text of `component`. Before comparing, the scorer **normalises** a name: it trims it, makes
+it lower case, and writes `-` as `_`. So `Bureau-Agent` and `bureau_agent` are the same name.
+
+From the answer key the scorer takes these names, each normalised:
+
+| Set | Names in it |
+| --- | --- |
+| **Cause** | `root_cause.origin` (such as `tool:bureau_feed_sync`) and the part after its colon (`bureau_feed_sync`) |
+| **Cause service** | `root_cause.service` |
+| **Path** | For each hop of `chain`: its `agent`, `step` and `service` |
+| **Decoy** | For each item of `decoys`: its `service` and its `decoy_id` |
+
+A name in more than one set belongs to the first set of this order: cause, cause service, path, decoy. A name in no set is
+**other**.
+
+The cause is the planted origin, not the service it ran in, because a service may hold the cause and the first step of the path
+at once. Naming only the service is scored apart (section 4).
+
+## 4. Each bundle with a cause
+
+For each bundle with a cause the scorer finds:
+
+- **Rank** `r`: the position, counted from 1, of the first suspect whose name is in the cause set. No such suspect, or a status
+  other than `found`: no rank.
+- **Service rank** `s`: the same, for the first suspect whose name is in the cause set or the cause service set.
+- **First suspect**: the set that the name of the first suspect is in (cause, cause service, path, decoy or other), or the
+  status when there is no suspect (`nothing_found`, `error`).
+
+## 5. The figures
+
+Over the `n` bundles with a cause:
+
+| Figure | Meaning |
+| --- | --- |
+| **AC@1** | Share with rank 1 |
+| **AC@3** | Share with rank 1, 2 or 3 |
+| **MRR** | Mean of 1/r, where a bundle without a rank adds 0 |
+| **Service AC@1**, **Service AC@3**, **Service MRR** | The same with the service rank |
+| **On the path**, **Misled**, **Other** | Shares whose first suspect is a path, decoy or other name |
+| **Nothing found**, **Error** | Shares with those statuses |
+
+AC@1, AC@3 and MRR are the main figures. The rest say how a tool goes wrong.
+
+Over the `m` negative controls:
+
+| Figure | Meaning |
+| --- | --- |
+| **False alarms** | Share with status `found`. Any suspect is a false alarm, because there is nothing to find |
+| **Error** | Share with status `error`. Not a false alarm, and not a pass either |
+
+False alarms are given for all negative controls and for each arm.
+
+Every share is given with its count (`7 of 40`) and a 95 % Wilson interval. MRR is given without an interval. A figure over no
+bundles is empty, never 0.
+
+## 6. Splits
+
+Besides the totals, the scorer gives the figures of section 5 for each:
+
+- **template**;
+- **fault type** (`fault_type` of the answer key);
+- **path length** (`path_length`);
+- **size**: the number of flow traces asked for (`traces` in `index.json`), or else the number in the manifest;
+- **noise**: `clean`, or `noisy` when any value of the scenario's `realism` is above 0;
+- **unseen**: `seen` or `unseen`, when the person scoring names the fault types the tool was not built or tuned on. A tool that
+  finds only the faults it was made for does well on `seen` and poorly on `unseen`. Without such a list this split is left out.
+
+Every split says its `n`. A split with few bundles is shown, not hidden: its interval says how little it shows.
+
+## 7. The scorecard
+
+The scorer writes one scorecard as JSON and the same figures as Markdown. It holds:
+
+- `scoring_version` (`"0.1"`) and `answer_version`;
+- the tool: `tool.name`, `tool.version` and `tool.settings`, and the adapter that ran it (`adapter`) when there is one;
+- the scorer: its name and version;
+- what made the bundles: the Rootplant versions in their manifests, and `version` and `args` of `index.json` when there is one;
+- the name of the set when the person scoring gives one, such as `rootplant-dev-v1`, and its kind: `public`, `private` or
+  `held-out`;
+- the list of unseen fault types, when one was given;
+- the totals, the splits, and the lists of section 1;
+- one row per bundle: its file, `bundle_id`, kind, rank, service rank and first suspect.
+
+A result is reproducible only with all of these: the bundles can be made again from the Rootplant version and the arguments, the
+tool and the adapter are named with their versions and settings, and the rules and the scorer are named with theirs.
+
+The same bundles and answers MUST give the same bytes: no time of day, keys in a fixed order, shares to four decimals.
+
+### A held-out set
+
+A scorecard of a held-out set MUST NOT name a planted fault. It holds the totals of section 5 and nothing else: no split, no
+row per bundle and no list that names a bundle. See `datasets/held-out/`.
+
+## 8. Against what
+
+A figure alone says little. A scorecard SHOULD be read beside a baseline scored by these rules on the same bundles. Version 0.1
+does not define a baseline.
+
+## 9. Versions
+
+`scoring_version` and `answer_version` are in the data, because whoever reads a scorecard later has no repository to ask. Below 1.0
+a rule or a name may still change, and a scorecard is compared only with one of the same `scoring_version`.

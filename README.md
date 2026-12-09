@@ -5,7 +5,7 @@ beside them, and measure an engine against it.
 
 | Folder | What it is | Status |
 |---|---|---|
-| [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template and the taxonomy, and the format specification | Published |
+| [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy and a tool's answer, the format specification and the scoring rules | Published |
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
 | `rootproof/` *(planned)* | The scorer: runs an engine on bundles and writes a scorecard | Planned |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |

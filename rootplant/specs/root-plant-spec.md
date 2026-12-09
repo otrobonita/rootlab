@@ -396,7 +396,7 @@ Limits of this version: only `credit` with `poisoned_data`, one fault at a time,
 
 | ID | Requirement |
 |---|---|
-| RP-SCH-001 | The scenario and ground-truth JSON Schemas MUST use JSON Schema Draft 2020-12 and be published under `https://rootplant.ordinance.eu/schemas/rootplant/v1/` (`scenario.schema.json`, `ground-truth.schema.json`). The template schema (`template.schema.json`, RP-TPL-003) and the schema of a bundle folder's index (`bundle-index.schema.json`, [cli-spec.md](cli-spec.md) RP-CLI-034) are published beside them. |
+| RP-SCH-001 | The scenario and ground-truth JSON Schemas MUST use JSON Schema Draft 2020-12 and be published under `https://rootplant.ordinance.eu/schemas/rootplant/v1/` (`scenario.schema.json`, `ground-truth.schema.json`). The template schema (`template.schema.json`, RP-TPL-003) and the schema of a bundle folder's index (`bundle-index.schema.json`, [cli-spec.md](cli-spec.md) RP-CLI-034) are published beside them, and so is the schema of a tool's answer (`answer.schema.json`, scored by `../schema/scoring.md`). |
 | RP-SCH-002 | Each schema MUST validate the corresponding example in the golden bundle. |
 
 ---
