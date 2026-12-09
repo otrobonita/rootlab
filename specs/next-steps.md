@@ -59,5 +59,5 @@ learns the key learns the benchmark, not root-cause analysis.
 ## Rules for every step
 
 - Everything runs on the reader's computer, without a server of ours and without AI, like Rootplant.
-- Rootlab imports nothing from Ordinance and describes nothing of how it works inside (`AGENTS.md`).
+- Rootlab imports nothing from any tool it evaluates and describes nothing of how one works inside (`AGENTS.md`).
 - A held-out set never shows more than its totals (`datasets/held-out/`).

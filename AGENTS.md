@@ -5,7 +5,7 @@ code in [rootplant/AGENTS.md](rootplant/AGENTS.md); they apply inside `rootplant
 
 ## What this repository is
 
-Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), and the manifests of datasets (`datasets/`), with the scorer (`rootproof/`) and the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of Ordinance and imports nothing from it.
+Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), and the manifests of datasets (`datasets/`), with the scorer (`rootproof/`) and the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of every tool that looks for causes, ours included, and imports nothing from any of them (`specs/vision.md`).
 
 ## Rules
 
@@ -14,9 +14,9 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
   fails on anything else there.
 - **Datasets are manifests here.** The bytes of a published set go to Hugging Face. No `.zip` of a bundle is committed under
   `datasets/`.
-- **One direction.** Ordinance pins a tag of this repository. Nothing here imports Ordinance's code or describes how it works
-  inside: its modules, its rules, its weak points or its results. Ordinance may be named as a product, with its public address,
-  Ordinance may be named as a product, with its public address. No other company's product is named as a comparison.
+- **One direction.** A tool that looks for causes may pin a tag of this repository and use its formats, rules and bundles.
+  Nothing here imports a tool's code or describes how one works inside: its modules, its rules, its weak points or its results.
+  A tool may be named as a product, with its public address. No other company's product is named as a comparison.
 - **A format change is versioned.** A change to a file in `schema/` changes its version in the file, updates
   `rootplant/public/schemas/rootplant/v1/` and runs `node scripts/compile-schemas.mjs` in `rootplant/`.
 - **Never commit** a secret, a key, an environment file, a path of a computer, or the address of a person. The checks fail on each.
