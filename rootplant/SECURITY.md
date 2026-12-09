@@ -46,16 +46,17 @@ a key that this table does not list, or the table lists a key the code no longer
 
 In place on GitHub (`otrobonita/rootlab`):
 
-- **Branch ruleset on `main`:** deletions restricted, force pushes blocked, signed commits required, and changes require a pull request (`Merge` only).
+- **Branch ruleset on `main`:** deletions restricted, force pushes blocked, signed commits required, changes require a pull request (`Merge` only), and the CI job `check` must pass before a merge.
+- **Sign-off:** commits made on GitHub's website must be signed off, as every other commit is (DCO).
+- **Private vulnerability reporting:** enabled, so a report reaches the maintainers without being public.
 - **Secret Protection & push protection:** enabled to scan commits and block pushes that contain supported secrets.
 - **Dependabot:** dependency graph, Dependabot alerts, and security updates enabled alongside `npm audit` in CI.
+- **Signed release tags:** a release is a signed tag `vX.Y.Z` on a commit of `main`. The `rootplant` command is attached to the release with its `SHA256SUMS`, built from the tag by `npm run release:cli`.
 
 Not in place yet:
 
 - A time within which a report is answered.
 - A required second-person review before merge (currently `0` approvals).
-- A required CI status check on `main` (ready to attach once the first pull request runs).
-- A signed release tag (`vX.Y.Z`).
 - A deploy that waits for the check. The host deploys on its own; until it is set to wait for a green check, a deploy can come from a commit the check has not passed.
 - Send to a server that needs a login. It is designed in [specs/analysis-targets.md](specs/analysis-targets.md), and
   not built.
