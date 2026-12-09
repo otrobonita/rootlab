@@ -2,7 +2,8 @@
 
 Rootlab is an open way to evaluate root-cause analysis: make failures with a known cause, run any tool on them, score its answers
 against the cause by public rules, look at the evidence, and compare the results. This file says what is built next, in order.
-Each step has a specification that starts as a draft: what it is for, what it must do, and what is still open.
+Each step has a specification that starts as a draft: what it is for, what it must do, and what is still open. Why Rootlab
+exists and what it holds to is in [vision.md](vision.md).
 
 ## Who does what
 

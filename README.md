@@ -9,7 +9,7 @@ beside them, and measure an engine against it.
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
 | `rootproof/` *(planned)* | The scorer: scores a tool's answers by the rules in `schema/` and writes a scorecard; later the app that compares scorecards | Planned |
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
-| [`specs/`](specs/) | What Rootlab builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
+| [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
 
 ## Datasets
