@@ -109,6 +109,8 @@ Scoring rules that follow from the key:
 - A tool that names the component of a decoy has been misled.
 - In a negative control (`root_cause` is `null`) there is nothing to find. Any cause named there is a false alarm.
 
+How a tool writes its answer, which names match, and the figures of a set are in `scoring.md`.
+
 ## 6. `scenario.yaml`
 
 Defined by `scenario.schema.json`: the template, the seed, the number of traces, the window, the fault (its type, when it starts, where it begins), the decoys, the share of harmless errors, the signals, the annotation mode, `ordinance_profile`, and `realism`, the real-world noise (links and attributes left out, calls tried twice, slow or cut-off model answers).
