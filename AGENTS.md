@@ -5,7 +5,7 @@ code in [rootplant/AGENTS.md](rootplant/AGENTS.md); they apply inside `rootplant
 
 ## What this repository is
 
-Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), and the manifests of datasets (`datasets/`), with the scorer (`rootproof/`) planned. Rootlab is upstream of Ordinance and imports nothing from it.
+Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), and the manifests of datasets (`datasets/`), with the scorer (`rootproof/`) and the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of Ordinance and imports nothing from it.
 
 ## Rules
 
