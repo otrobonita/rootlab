@@ -1,72 +1,79 @@
-# Technical Plan: Rootproof (`rootproof/` & `adapters/`)
+# Technical plan: Rootproof (`rootproof/` and `adapters/`)
 
-> Implements [`../rootproof-spec.md`](../rootproof-spec.md) without changing [`../../schema/scoring.md`](../../schema/scoring.md) (v0.1) or [`../../schema/answer.schema.json`](../../schema/answer.schema.json) (v0.1). Follows the Playbook SDD & Verification Contract.
+Implements [`../rootproof-spec.md`](../rootproof-spec.md) by the rules of [`../../schema/scoring.md`](../../schema/scoring.md)
+(0.2) and the answer format [`../../schema/answer.schema.json`](../../schema/answer.schema.json) (0.1), without changing them.
 
-## 1. Existing System & Constraints
+## 1. What is there
 
-- **Inspected upstream contracts:**
-  - [`schema/bundle-format.md`](../../schema/bundle-format.md) (`v0.2` — `manifest.json`, `bundle_id` / `rootplant.bundle.id`, OTLP JSONL flows vs. shared-state sync runs linked by `SpanLink`).
-  - [`schema/ground-truth.schema.json`](../../schema/ground-truth.schema.json) (`root_cause`, `chain`, `symptoms`, `decoys`, `affected_trace_ids`, `inert`, `variable_answer_key`).
-  - [`schema/answer.schema.json`](../../schema/answer.schema.json) (`v0.1` — `answer_version`, `bundle_id`, `target_outcome`, `tool`, `adapter`, `status`, `suspects`).
-  - [`schema/scoring.md`](../../schema/scoring.md) (`v0.1` — name normalisation, priority sets, `AC@1`, `AC@3`, `MRR`, `Service AC@1/3/MRR`, `False alarms` by arm, 95 % Wilson intervals, 4-decimal shares, 6 splits, held-out redaction).
-  - [`rootplant/specs/cli-conventions.md`](../../rootplant/specs/cli-conventions.md) (`CLI-001..053`) and [`design-system/`](../../design-system/) (`tokens.css`, `field-unit.css`).
-- **Repository rules ([`AGENTS.md`](../../AGENTS.md)):**
-  - Apache-2.0 licence, copyright `Jesper Karlsson (aka Otrobonita)`, DCO sign-off, SSH-signed commits on `main`, zero third-party GitHub Actions, exact pinned npm versions (`ignore-scripts=true`), zero secrets/personal addresses/local paths, zero vendor internals or commercial competitor comparisons.
+- **Contracts read:**
+  - [`schema/bundle-format.md`](../../schema/bundle-format.md) (0.2): `manifest.json`, `bundle_id`, flows and runs of shared
+    state linked by span links, the `ordinance.*` attributes.
+  - [`schema/ground-truth.schema.json`](../../schema/ground-truth.schema.json): `root_cause`, `chain`, `symptoms`, `decoys`,
+    `affected_trace_ids`, `inert`.
+  - [`schema/answer.schema.json`](../../schema/answer.schema.json) (0.1) and [`schema/scoring.md`](../../schema/scoring.md)
+    (0.2).
+  - [`rootplant/specs/cli-conventions.md`](../../rootplant/specs/cli-conventions.md) (`CLI-001..053`) and
+    [`design-system/`](../../design-system/).
+- **Rules of the repository** ([`AGENTS.md`](../../AGENTS.md)): Apache-2.0; DCO sign-off; commits signed on `main`; no action
+  from another project in CI; exact versions with `ignore-scripts=true`; no secret, personal address or path of a computer;
+  tools named as products under evaluation, their insides never described.
 
-## 2. Proposed Architecture & File Table
+## 2. Files, by phase
 
-| Component / Path | Change | Responsibility | Risk / Owner |
-|---|---|---|---|
-| `schema/scorecard.schema.json` | Add | Draft 2020-12 JSON Schema for `scoring.md` §7 scorecards (including `held-out` redaction rule) | Schema break risk · Maintainer |
-| `rootproof/package.json` & `.npmrc` | Add | Isomorphic TS/Vite/Vitest/Playwright package (`version: "0.0.0"`, exact pinned deps, `ignore-scripts=true`) | Supply chain · Maintainer |
-| `rootproof/scripts/compile-schemas.mjs` | Add | Precompile Ajv standalone validators for `answer`, `scorecard`, `ground-truth`, `bundle-index` (no runtime `eval`) | CSP rule |
-| `rootproof/src/core/{archive,sha256}.ts` | Add | Safe `fflate` ZIP extraction (zip-slip/bomb caps) + manifest SHA-256 & byte-length verifier (`SC-003`) | Untrusted archive handling |
-| `rootproof/src/core/{otlp,tabular,blind}.ts` | Add | OTLP JSONL parser, exclusive `own_duration_ms`, `VariableTable`, `otel_dag`, and blind challenge builder (`PRF-BLD-*`) | Blindness leak risk |
-| `rootproof/src/core/{wilson,scorer,markdown,compare}.ts` | Add | Exact `scoring.md` v0.1 engine, 95 % Wilson intervals, overlap-aware statistical tiering (`RF-003`), `.md` output | Scoring correctness |
-| `rootproof/src/core/baseline.ts` | Add | Zero-parameter Spearman + BH-FDR reference baseline running strictly on `<blind-dir>` (`SC-007`) | Reference yardstick |
-| `rootproof/src/cli/*` & `bin/rootproof.mjs` | Add | CLI (`list`, `prepare`, `baseline`, `score`, `compare`, `validate`) + single-file `dist-cli/rootproof.mjs` | CLI contract (`CLI-001..053`) |
-| `rootproof/src/{worker,ui}/*` | Add | Dedicated Web Worker + 5-view Field Unit browser workbench (`01..05`) with Rootgarden deep links (`RF-001..013`) | Accessibility & CSP |
-| `rootproof/scripts/{check,postbuild,browser-tests}.mjs` | Add | 16+ static hygiene rules, CycloneDX 1.6 SBOM + licence texts, Playwright headless CSP end-to-end check | Release gate |
-| `adapters/{node,python}/*` | Add | Separate-process adapters (`dowhy-gcm`, `causallearn-pc`, `baro-scipy`, `--plugin`, `cli-adapter`, `http-adapter`) | Process isolation (`SC-005`) |
-| `.github/workflows/rootproof.yml` | Add | Zero-third-party-action CI workflow running `check:repo`, `audit-check`, `verify`, and `history-check` | CI security |
+| Phase | Path | Change | Does | Risk |
+|---|---|---|---|---|
+| A | `schema/scorecard.schema.json` and its copy in `rootplant/public/schemas/rootplant/v1/` | Add | The scorecard of `scoring.md` section 7, with the held-out rule | A format others will read |
+| A | `rootproof/package.json`, `.npmrc`, `.nvmrc` | Add | TypeScript, Vite, Vitest; exact versions; `ignore-scripts=true` | Supply chain |
+| A | `rootproof/scripts/compile-schemas.mjs` | Add | Compiled validators for answer, scorecard, ground truth and bundle index; no `eval` at run time | CSP |
+| A | `rootproof/src/core/{archive,sha256}.ts` | Add | Reads archives with the limits of PRF-SEC-004; checks manifests and `index.json` (`SC-003`) | Untrusted archives |
+| A | `rootproof/src/core/{wilson,scorer,canonical-json,markdown}.ts` | Add | `scoring.md` 0.2, intervals, RFC 8785 JSON, Markdown | Correct figures |
+| A | `rootproof/src/core/blind.ts` | Add | The blind folder with the OTLP projection (`PRF-BLD-*`) | Leaking the answer key |
+| A | `rootproof/src/core/compare.ts` | Add | Compatibility of scorecards and tiers of overlapping intervals (`RF-011`, `RF-012`) | False ranking |
+| A | `rootproof/src/cli/*`, `bin/rootproof.mjs`, `scripts/build-cli.mjs` | Add | `list`, `prepare`, `score`, `compare`, `validate`; one file `dist-cli/rootproof.mjs` | CLI contract |
+| A | `rootproof/scripts/{check,audit-check,version}.mjs` | Add | Static rules, known weaknesses, version from Git | Release gate |
+| A | `.github/workflows/rootplant.yml` | Change | Steps for `rootproof/` in the job `check` | The required check |
+| B | `schema/tabular.md`, `rootproof/src/core/{otlp,tabular}.ts` | Add | The tabular projection, versioned (§3.2 of the spec) | Part of what is measured |
+| B | `rootproof/src/core/baseline.ts` | Add | The baseline on the blind folder (`SC-007`) | The yardstick |
+| B | `adapters/{node,python}/*` | Add | Adapters in processes of their own | Isolation (`SC-005`) |
+| C | `rootproof/src/{worker,ui}/*`, `index.html`, `public/*` | Add | The app with views 01 to 05; scorer and baseline in two workers | Accessibility, CSP |
+| C | `rootproof/scripts/{postbuild,browser-tests}.mjs`, `security-headers.json`, `vercel.json` | Add | Licences and CycloneDX 1.6 bill of materials; a real browser under the headers | Release gate |
 
-### Pinned Dependencies (`rootproof/package.json`)
+### Packages of `rootproof/package.json`
 
-Align exact versions with `rootplant/package.json` so the monorepo carries one audited set of packages:
-- `dependencies`: `@fontsource/barlow-condensed` (`5.3.0`), `@fontsource/ibm-plex-mono` (`5.3.0`), `ajv` (`8.20.0`), `fflate` (`0.8.3`), `yaml` (`2.9.1`).
-- `devDependencies`: `@types/node` (`22.20.5`), `axe-core` (`4.14.0`), `jsdom` (`28.1.0`), `playwright` (`1.64.1`), `typescript` (`5.9.3`), `vite` (`8.3.5`), `vitest` (`5.0.5`).
+The versions Rootplant pins, so that the repository has one set to audit:
 
-## 3. Security & Failure Design (`GUARDRAILS.md` Mapping)
+- `dependencies`: `ajv` 8.20.0, `fflate` 0.8.3, `yaml` 2.9.1; from phase C `@fontsource/barlow-condensed` 5.3.0 and
+  `@fontsource/ibm-plex-mono` 5.3.0.
+- `devDependencies`: `@types/node` 22.20.5, `typescript` 5.9.3, `vite` 8.3.5, `vitest` 5.0.5; from phase C `axe-core` 4.14.0,
+  `jsdom` 28.1.0 and `playwright` 1.64.1.
 
-| Threat / Failure Mode | Deterministic Control | Verification Case |
+## 3. Security and failure
+
+| Threat or failure | Control | Checked by |
 |---|---|---|
-| Answer key leak to tool/adapter (`CLI-003`) | `rootproof score` has zero child-process/network code (`check.mjs` rule `scorer-offline`); adapters accept only `<blind-dir>` named by 12-hex `bundle_id` | `tests/blind-projection.test.ts` (`PRF-ACC-002`) |
-| Malicious `.zip` upload (zip-slip / zip-bomb) | `archive.ts` rejects `..`, leading `/`, drive prefixes, > 2,000 entries, > 25x ratio, > 50 MB browser / 100 MB CLI | `tests/archive-safety.test.ts` (`PRF-ACC-008`) |
-| XSS via untrusted `reason` / `tool.name` / `error` | `check.mjs` rule `no-html-strings` bans `innerHTML` et al.; strict CSP `default-src 'none'; script-src 'self'` | `tests/ui-a11y.test.ts` + `scripts/browser-tests.mjs` |
-| Corrupt or tampered bundle | `SC-003` checks every file's SHA-256 and byte count against `manifest.json` and `index.json` before reading `ground-truth.json` | `tests/scorer-golden.test.ts` (`PRF-ACC-003`) |
-| Adapter hang, crash, or missing Python library | Per-case subprocess timeout kills child process and writes valid `status: "error"` answer (`AD-003`); atomic temp-file rename (`CLI-042`) prevents partial files | `adapters/python/tests/test_adapters.py` (`PRF-ACC-009`) |
-| False precision / noisy leaderboard ranking | `compare.ts` and View `01` compute 95 % Wilson overlap graph and refuse ordinal `#1/#2` badges when intervals overlap (`RF-003`) | `tests/compare-intervals.test.ts` (`PRF-ACC-007`) |
-| Held-out fault disclosure | `--held-out` omits `splits`, `rows`, `issues`, and `unseen_faults` at schema & serializer level (`SC-006`, `RF-008`) | `tests/scorer-golden.test.ts` (`PRF-ACC-006`) |
+| The answer key reaches a tool (`CLI-003`) | `score` and `compare` have no process, network or adapter code (`check.mjs` rule `scorer-offline`); adapters get a blind folder only | `tests/blind-folder.test.ts` (PRF-ACC-002) |
+| A hostile archive (zip slip, zip bomb) | `archive.ts` refuses `..`, a leading `/`, a drive letter, links, more than 2,000 entries, and inflated bytes past the limit, counted while inflating | `tests/archive-safety.test.ts` (PRF-ACC-008) |
+| Script in `reason`, `tool.name` or `error` | `check.mjs` rule `no-html-strings`; CSP `default-src 'none'; script-src 'self'` | `tests/ui-a11y.test.ts`, `scripts/browser-tests.mjs` (PRF-ACC-011) |
+| A changed bundle | Every file checked against `manifest.json` and `index.json` before `ground-truth.json` is read | `tests/scorer-golden.test.ts` (PRF-ACC-003) |
+| An adapter hangs or crashes | A time limit per case stops the process and writes `error` (`AD-003`, `AD-008`); files are written whole or not at all (`CLI-042`) | `adapters/python/tests/test_adapters.py`, `tests/external-adapters.test.ts` (PRF-ACC-009) |
+| A held-out set leaves the computer | `prepare --held-out` marks the folder; adapters refuse addresses that are not loopback for it (`PRF-BLD-005`, `AD-010`) | `tests/external-adapters.test.ts` (PRF-ACC-010) |
+| A held-out scorecard names faults | `--held-out` leaves out splits, rows, issues, unseen faults and `index_args`, in the schema and in the writer | `tests/scorer-golden.test.ts` (PRF-ACC-006) |
+| Ranking by noise | `compare.ts` groups tools whose intervals overlap into one tier (`RF-011`) | `tests/compare-intervals.test.ts` (PRF-ACC-007) |
 
-## 4. Verification Contract (`VERIFICATION.md`)
+## 4. Checks
 
-| Level | Command (inside `rootproof/`) | Target Duration | Required When |
+| Level | Command (in `rootproof/`) | Aim | When |
 |---|---|---:|---|
-| **Fast** | `npm run verify:fast` (`tsc --noEmit && node scripts/check.mjs && vitest run`) | `< 15 s` | After every task in `3-tasks.md` |
-| **Full** | `npm run verify` (`npm run verify:fast && npm run build && npm run build:cli && npm run test:browser`) | `< 60 s` | Before every commit & at final gate |
-| **Security** | `node scripts/audit-check.mjs && node ../scripts/check-repo.mjs` | `< 15 s` | Before PR / release (fails if offline or unread JSON) |
-| **Adapters** | `pytest adapters/python/tests` *(when Python `.venv` is present; must report explicit skip status if Python is absent, never silent)* | `< 20 s` | When changing `tabular.ts` or `adapters/python/` |
+| Fast | `npm run verify:fast` (`tsc --noEmit`, `node scripts/check.mjs`, `vitest run`) | < 15 s | After each task |
+| Full | `npm run verify` (fast, then `npm run build:cli`; from phase C also `npm run build` and `npm run test:browser`) | < 60 s | Before each commit and at the end of a phase |
+| Security | `node scripts/audit-check.mjs` and, at the root, `npm run check:repo` | < 15 s | Before a pull request or a release |
+| Adapters | `pytest adapters/python/tests` with a `.venv`; without Python it reports that it skipped, never in silence | < 20 s | When `tabular.ts` or `adapters/python/` changes |
 
-## 5. Delivery Sequence
+## 5. Order
 
-Execute strictly in the 10-task bottom-up order of [`3-tasks.md`](3-tasks.md):
-1. `schema/scorecard.schema.json` + package scaffold + `check.mjs` guardrails
-2. Safe archive reader + manifest/index SHA-256 verifier (`SC-003`)
-3. Normative Wilson 95 % math + `scoring.md` v0.1 scorer + 7 Golden Meta-Eval tests
-4. OTLP parser + `own_duration_ms` tabular/DAG extractor + `blind` challenge builder
-5. Built-in Spearman + BH-FDR reference baseline (`SC-007`)
-6. Multi-scorecard comparator (`RF-001..003`) + deterministic Markdown reports
-7. `rootproof` CLI + single-file `dist-cli/rootproof.mjs`
-8. Isolated Node (`cli`, `http`) & Python (`dowhy-gcm`, `causallearn-pc`, `baro-scipy`, `--plugin`) adapters
-9. Field Unit Web Workbench (`01..05`) + Web Worker browser scorer + Rootgarden deep-links
-10. CI workflow, axe-core WCAG 2.1 A audit, Playwright CSP browser test & final evaluation gate ([`4-evaluation-plan.md`](4-evaluation-plan.md))
+The tasks of [`3-tasks.md`](3-tasks.md), one phase at a time, each phase on its own branch and merged before the next starts:
+
+- **Phase A** (tasks 1 to 6): schema and scaffold, archive and bundle checks, scorer and golden cases, blind folder, compare,
+  command and CI.
+- **Phase B** (tasks 7 to 9): tabular projection, baseline, adapters.
+- **Phase C** (tasks 10 and 11): app and workers, browser test and accessibility.

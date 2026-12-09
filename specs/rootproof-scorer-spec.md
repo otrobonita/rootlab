@@ -38,9 +38,9 @@ The format and the rules are normative. This file covers the program.
 
 ## Open questions
 
-1. **Which baseline.** A ranked correlation between each component's values and the outcome is simple and has no parameters.
-   Rootplant's test suites already compute a correlation panel and PC-stable on variables; one of them may serve.
+1. **Which baseline.** Decided: a ranked correlation with Benjamini-Hochberg over the tabular projection, with fixed
+   settings (`rootproof-spec.md` section 6.1). It comes in phase B, with the table it reads.
 2. **Name matching.** `scoring.md` matches the origin and, apart, the service. Should a span name also match, for tools that
    name spans?
 3. **Partial credit for the chain.** Version 0.1 does not score `chain`. A later version may.
-4. **One command or two.** Whether `rootproof` is its own command, released like `rootplant`, or a verb of it.
+4. **One command or two.** Decided: `rootproof` is its own command, released like `rootplant` (`rootproof-spec.md` section 7).
