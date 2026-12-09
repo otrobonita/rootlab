@@ -25,8 +25,7 @@ a scorecard, and it scores nothing by rules of its own.
 
 ## Open questions
 
-1. **Naming other libraries.** `AGENTS.md` says that no other company's product is named as a comparison in this repository.
-   A table of libraries side by side is a comparison. Either the rule is changed for open-source libraries scored by these public
-   rules, or the app ships without results and each user loads their own scorecards. The same question holds for step 6.
+1. **Naming other libraries.** Decided: a tool is named as a product under evaluation, open-source or commercial (`AGENTS.md`,
+   "Tools are named as what is evaluated"). A result for a product is published only when the product's terms allow it.
 2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. They may be two views of one
    app.

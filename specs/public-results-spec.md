@@ -21,6 +21,7 @@ run.
 ## Open questions
 
 1. **Where.** On the card of the dataset on Hugging Face, in this repository, in the Rootproof app, or all three.
-2. **Naming other tools.** See [rootproof-app-spec.md](rootproof-app-spec.md), open question 1.
+2. **Naming other tools.** Decided in `AGENTS.md`: tools are named as products under evaluation. Before a result for a
+   product is published, its terms are checked for a clause against publishing benchmarks.
 3. **When a set is retired.** A set whose answers are widely known stops measuring. Held-out sets exist for that; how often a new
    one is made is open.
