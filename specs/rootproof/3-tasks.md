@@ -55,9 +55,9 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
     (PRF-ACC-002).
   - Check: `npm run verify:fast`
 
-- [ ] **Task 5. Compare (`RF-001..006`, `RF-011`, `RF-012`)**
+- [x] **Task 5. Compare (`RF-001..006`, `RF-011`, `RF-012`)**
   - Scope: `src/core/compare.ts`, `tests/compare-intervals.test.ts`.
-  - [ ] Failing tests first: refuse a different `scoring_version` or `bundles_sha256`; overlapping intervals share a tier,
+  - [x] Failing tests first: refuse a different `scoring_version` or `bundles_sha256`; overlapping intervals share a tier,
     also through a third tool, with no rank number (PRF-ACC-007); deltas between versions of one tool.
   - Check: `npm run verify:fast`
 
