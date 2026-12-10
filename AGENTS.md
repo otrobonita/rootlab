@@ -24,6 +24,8 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
   `schema/scoring.md` alone. A result for a product is published only when the product's terms allow it.
 - **A format change is versioned.** A change to a file in `schema/` changes its version in the file, updates
   `rootplant/public/schemas/rootplant/v1/` and runs `node scripts/compile-schemas.mjs` in `rootplant/`.
+- **The system map follows the code.** A change that adds, moves or removes a part, a command, a format or a flow between
+  them updates `MAP` in `docs/system-map.html`, with its `asOf` and `commit`, in the same pull request.
 - **Never commit** a secret, a key, an environment file, a path of a computer, or the address of a person. The checks fail on each.
 - **Commits** are signed off (DCO), one change each, with a first line under 72 characters that starts with a verb. What lands
   on `main` is signed by a maintainer. A tool that helped may be named, for example with an `Assisted-by:` or `Co-Authored-By:`

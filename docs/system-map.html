@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootlab system map</title>
+<!--
+  ROOTLAB SYSTEM MAP: two A3 landscape sheets, drawn from the data in the script below.
+  The same form as Ordinance's map, in the quiet end of Rootlab's palette (design-system/tokens.css).
+
+  HOW TO UPDATE
+  1. Edit the object MAP in the script. Nothing else needs to change.
+     - A box:    add { id, title, sub, items: [...], status } to the "children" of a zone.
+     - A status: "built" (default), "wip" (on a branch, not on main), "planned", "external".
+     - An arrow: add { n, from, to, kind, label, detail } to MAP.flows. "from" and "to" are ids of boxes or zones.
+                 Add "@left", "@right", "@top" or "@bottom" to an id to choose the side, for example "rp@bottom".
+                 kind: "bundle", "key", "score", "people", "build" or "planned".
+     - A table on sheet 2: add { title, note, cols, rows } to MAP.registers.
+  2. Set MAP.asOf and MAP.commit.
+  3. Open the file in Chrome or Edge and print: A3, landscape, margins "None", background graphics on.
+     The arrows are placed by the script from where the boxes are, so they follow the boxes when the text grows.
+
+  Keep it public: this file is in an open-source repository. Nothing held out, no private address, no customer.
+-->
+<style>
+  @page { size: A3 landscape; margin: 8mm; }
+  :root {
+    --ink: #1b1f1d; --ink-2: #414744; --ink-3: #7a807d; --line: #bab2a2; --hair: #ddd7cb;
+    --paper: #fbfaf6; --wash: #f1eee7; --wash-2: #e6e1d6;
+    --bundle: #2e6b52; --key: #c63f13; --score: #9a6a00; --people: #414744; --build: #7a807d; --planned: #9ca29f; --wip: #c63f13;
+    --label: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+    --mono: 'IBM Plex Mono', Consolas, 'Cascadia Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; background: #d2cdc2; color: var(--ink); font: 9.6pt/1.3 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet { position: relative; width: 404mm; height: 281mm; margin: 8mm auto; padding: 6mm 7mm; background: var(--paper); overflow: hidden; display: grid; gap: 2.4mm; }
+  @media print { body { background: none; } .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; } }
+
+  header.top { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 0.8mm 6mm; border-bottom: 0.4mm solid var(--ink); padding-bottom: 1.4mm; }
+  header.top h1 { margin: 0; font: 600 22pt/1 var(--label); text-transform: uppercase; letter-spacing: 0.04em; }
+  header.top h1 small { font-weight: 500; color: var(--ink-3); letter-spacing: 0.08em; }
+  header.top .lede { font-size: 8.6pt; color: var(--ink-2); max-width: 230mm; }
+  header.top .key { grid-column: 1 / -1; }
+  header.top .meta { font: 6.6pt var(--mono); color: var(--ink-3); text-align: right; white-space: nowrap; }
+  .key { display: flex; gap: 4mm; align-items: center; font-size: 7.6pt; color: var(--ink-2); flex-wrap: wrap; }
+  .key span { display: inline-flex; align-items: center; gap: 1mm; }
+  .key i { display: inline-block; width: 6mm; height: 2.6mm; border: 0.3mm solid var(--line); border-radius: 0.6mm; background: var(--paper); }
+  .key i.wip { border: 0.35mm dashed var(--wip); } .key i.planned { border: 0.35mm dotted var(--ink-3); } .key i.external { background: var(--wash-2); }
+  .key b { display: inline-block; width: 7mm; height: 0; border-top: 0.5mm solid; }
+  .key b.bundle { border-color: var(--bundle); } .key b.key { border-color: var(--key); } .key b.score { border-color: var(--score); }
+  .key b.people { border-color: var(--people); } .key b.build { border-color: var(--build); border-top-style: dashed; } .key b.planned { border-color: var(--planned); border-top-style: dotted; }
+
+  /* sheet 1 */
+  #s1 { grid-template-rows: auto 1fr auto; }
+  #main { display: grid; grid-template-columns: 50mm 1fr 66mm 1fr 56mm; gap: 9mm; min-height: 0; }
+  #low { display: grid; grid-template-columns: 1fr; gap: 3mm; }
+  .zone { border: 0.3mm solid var(--line); border-radius: 1mm; background: var(--wash); padding: 1.3mm 1.5mm 1.5mm; display: flex; flex-direction: column; gap: 1.2mm; min-width: 0; }
+  .zone > h2, .zone > h3 { margin: 0; font: 600 13.0pt/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink); display: flex; justify-content: space-between; gap: 2mm; align-items: baseline; }
+  .zone > h3 { font-size: 11.3pt; color: var(--ink-2); }
+  .zone > h2 small, .zone > h3 small { font: 400 8.5pt/1.2 system-ui, 'Segoe UI', sans-serif; text-transform: none; letter-spacing: 0; color: var(--ink-3); text-align: right; }
+  .zone .zone { background: var(--paper); border-color: var(--hair); }
+  .zone .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2mm; }
+  .col { display: flex; flex-direction: column; gap: 3mm; min-width: 0; }
+  .node { border: 0.3mm solid var(--line); border-radius: 0.8mm; background: var(--paper); padding: 0.9mm 1.2mm 1mm; min-width: 0; }
+  .node h4 { margin: 0; font: 600 11.8pt/1.1 var(--label); letter-spacing: 0.02em; display: flex; justify-content: space-between; gap: 1mm; align-items: baseline; }
+  .node h4 em { font-style: normal; font-weight: 600; font-size: 8.3pt; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; color: var(--ink-3); }
+  .node .sub { margin: 0.2mm 0 0; color: var(--ink-2); }
+  .node ul { margin: 0.3mm 0 0; padding: 0 0 0 2.1mm; }
+  .node li::marker { color: var(--ink-3); }
+  .node[data-status="wip"] { border: 0.35mm dashed var(--wip); } .node[data-status="wip"] h4 em { color: var(--wip); }
+  .node[data-status="planned"] { border: 0.35mm dotted var(--ink-3); background: transparent; } .node[data-status="planned"] h4, .node[data-status="planned"] li { color: var(--ink-2); }
+  .node[data-status="external"] { background: var(--wash-2); }
+  code { font: 8.6pt/1.2 var(--mono); color: #2b3a33; }
+  .reg code { font-size: 9pt; } header code { font-size: 7.6pt; }
+  #rp, #rpf { align-self: start; }
+  #flows ol { margin: 0; padding: 0; list-style: none; columns: 4; column-gap: 4mm; font-size: 9.0pt; line-height: 1.22; }
+  #flows li { break-inside: avoid; display: grid; grid-template-columns: 4.4mm 1fr; gap: 0.8mm; margin-bottom: 0.55mm; }
+  #flows .n { width: 4mm; height: 4mm; border-radius: 50%; color: #fff; font-weight: 700; font-size: 7.8pt; display: inline-flex; align-items: center; justify-content: center; }
+  .k-bundle { background: var(--bundle); } .k-key { background: var(--key); } .k-score { background: var(--score); }
+  .k-people { background: var(--people); } .k-build { background: var(--build); } .k-planned { background: var(--planned); } .k-wip { background: var(--wip); }
+  #flows b { font-weight: 600; }
+
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  svg.wires path { fill: none; stroke-width: 1.3; opacity: 0.85; }
+  svg.wires .bundle { stroke: var(--bundle); } svg.wires .key { stroke: var(--key); } svg.wires .score { stroke: var(--score); }
+  svg.wires .people { stroke: var(--people); } svg.wires .build { stroke: var(--build); } svg.wires .planned { stroke: var(--planned); } svg.wires .wip { stroke: var(--wip); }
+  svg.wires g.bundle circle { fill: var(--bundle); } svg.wires g.key circle { fill: var(--key); } svg.wires g.score circle { fill: var(--score); }
+  svg.wires g.people circle { fill: var(--people); } svg.wires g.build circle { fill: var(--build); } svg.wires g.planned circle { fill: var(--planned); } svg.wires g.wip circle { fill: var(--wip); }
+  svg.wires path.build { stroke-dasharray: 5 3; } svg.wires path.planned, svg.wires path.wip { stroke-dasharray: 1.5 3; stroke-linecap: round; }
+  svg.wires circle { stroke: var(--paper); stroke-width: 1; } svg.wires g circle { r: 8.5px; }
+  svg.wires text { fill: #fff; stroke: none; font: 700 9.5px system-ui, 'Segoe UI', Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+
+  /* sheet 2 */
+  #s2 { grid-template-rows: auto 1fr; }
+  #registers { columns: 3; column-gap: 7mm; column-fill: balance; min-height: 0; font-size: 10.4pt; }
+  .reg { break-inside: avoid; margin: 0 0 4.5mm; }
+  .reg h2 { margin: 0 0 1mm; font: 600 13.5pt/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 0.3mm solid var(--ink); padding-bottom: 0.4mm; }
+  .reg p { margin: 0 0 0.8mm; color: var(--ink-2); }
+  .reg table { width: 100%; border-collapse: collapse; }
+  .reg th { text-align: left; font: 600 9.4pt var(--label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.3mm 1mm 0.3mm 0; border-bottom: 0.2mm solid var(--line); }
+  .reg td { vertical-align: top; padding: 0.5mm 1.5mm 0.5mm 0; border-bottom: 0.15mm solid var(--hair); overflow-wrap: anywhere; }
+  .reg td:first-child { font-weight: 600; white-space: nowrap; }
+  .reg.wrap td:first-child { white-space: normal; }
+</style>
+</head>
+<body>
+<section class="sheet" id="s1"></section>
+<section class="sheet" id="s2"></section>
+
+<script>
+/* ============================================================================================
+   THE DATA. Edit here. Text may hold <code>…</code>. Ids are free words; flows refer to them.
+   ============================================================================================ */
+const MAP = {
+  asOf: '2026-12-10',
+  commit: 'main at b5c669a',
+  title: 'Rootlab <small>system map</small>',
+  lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
+  lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
+
+  sheet1: [
+    { id: 'main', kind: 'row', children: [
+
+      { id: 'left', kind: 'col', children: [
+        { id: 'whoz', title: 'People', children: [
+          { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.ordinance.eu</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
+          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof</code> from a checkout', 'Scripts and CI pipelines, with <code>--json</code>'] },
+        ] },
+        { id: 'toolz', title: 'Under test', children: [
+          { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or product', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
+          { id: 'adapters', status: 'planned', tag: 'step 4', title: 'Adapters', sub: '<code>adapters/</code>, <code>specs/adapters-spec.md</code>', items: ['Run a library on each case in a process of its own', 'Open-source libraries and commercial products alike'] },
+        ] },
+      ] },
+
+      { id: 'rp', title: 'Rootplant', note: 'the generator · <code>rootplant/</code>', grid: true, children: [
+        { id: 'rp-ui', title: 'App', sub: '<code>src/ui/</code>', items: ['Hardware-panel controls; each change an RFC 6902 patch', 'CRT preview, inspector, trace garden', 'Help, guide and (i) notes from <code>content/*.yaml</code>'] },
+        { id: 'rp-worker', title: 'Web Worker', sub: '<code>src/worker/</code>', items: ['Generates and validates off the main thread', 'Generate Tests: a deterministic suite'] },
+        { id: 'rp-core', title: 'Pure core', sub: '<code>src/core/</code>', items: ['Scenario, templates, causal model', 'Generator with <code>xoshiro128**</code> streams', 'Validator, levels 1 and 2', 'Byte-reproducible <code>.zip</code>, SHA-256 of every file'] },
+        { id: 'rp-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/</code>', items: ['<code>list</code>, <code>scenario</code>, <code>generate</code>, <code>suite</code>, <code>validate</code>, <code>schema</code>', 'Built as one file, <code>rootplant.mjs</code>'] },
+        { id: 'rp-content', title: 'Content', sub: '<code>src/content/</code>', items: ['Templates: credit, logistics, healthcare', '29 agentic fault types, with decoys'] },
+        { id: 'rp-send', title: 'Send and host link', sub: '<code>analysis-targets.ts</code>, <code>host-link.ts</code>', items: ['Sends the traces only, never the key', 'In a frame of <code>ordinance.eu</code>: hands a bundle to the host'] },
+      ] },
+
+      { id: 'mid', kind: 'col', children: [
+        { id: 'contracts', title: 'Shared contracts', note: 'normative', children: [
+          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison', '<code>scoring.md</code> 0.2, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
+          { id: 'bundle', title: 'A bundle', sub: 'one <code>.zip</code>, one case', items: ['Traces, logs and metrics as OTLP JSON Lines', '<code>ground-truth.json</code>: the answer key', '<code>scenario.yaml</code>, <code>manifest.json</code> with every SHA-256', 'A set: many bundles and an <code>index.json</code>'] },
+          { id: 'design', title: 'design-system/', items: ['<code>tokens.css</code>, <code>field-unit.css</code>: the Field Unit look', 'Shared by Rootplant and Rootproof'] },
+        ] },
+        { id: 'datasets', title: 'Datasets', note: '<code>datasets/</code>', children: [
+          { id: 'pub', title: 'Published', sub: '<code>published/</code>: manifests only', items: ['Bytes on Hugging Face, <code>rootplant-dev-v1</code>, CC BY 4.0', 'Each with the exact command and seed'] },
+          { id: 'held', title: 'Held out', sub: '<code>held-out/</code>: a hash per set', items: ['Bundles and keys never in the repository', 'Scored with totals only'] },
+        ] },
+      ] },
+
+      { id: 'rpf', title: 'Rootproof', note: 'the judge · <code>rootproof/</code>', grid: true, children: [
+        { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap'] },
+        { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>score</code>, <code>compare</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
+        { id: 'blind', title: 'Blind folder', sub: 'from <code>prepare</code>', items: ['<code>cases/&lt;bundle_id&gt;/</code>: traces and <code>query.json</code>', '<code>blind-index.json</code>; no key, no file name that tells'] },
+        { id: 'card', title: 'Scorecard', sub: 'from <code>score</code>', items: ['JSON and Markdown, the same bytes anywhere', 'AC@1, AC@3, MRR, misled, false alarms, each with its interval'] },
+        { id: 'cmp', title: 'Comparison', sub: 'from <code>compare</code>', items: ['Same rules, same set, or refused', 'Tiers, no rank, no winner'] },
+        { id: 'rpf-app', status: 'planned', tag: 'step 5', title: 'Rootproof app', items: ['The same core in a browser worker', 'Scorecards side by side'] },
+      ] },
+
+      { id: 'right', kind: 'col', children: [
+        { id: 'outz', title: 'Outside', children: [
+          { id: 'gh', status: 'external', title: 'GitHub', sub: '<code>otrobonita/rootlab</code>, public', items: ['Actions: every pull request and tag', 'Release <code>v1.0.0</code>: <code>rootplant.mjs</code>, <code>SHA256SUMS</code>'] },
+          { id: 'vercel', status: 'external', title: 'Vercel', sub: '<code>rootplant.ordinance.eu</code>', items: ['The built app, strict security headers', '<code>/cli</code>: the latest release file'] },
+          { id: 'hf', status: 'external', title: 'Hugging Face', sub: 'collection Rootlab Datasets', items: ['Published sets'] },
+          { id: 'ord', status: 'external', title: 'Ordinance', sub: 'a host and a receiver', items: ['Frames Rootplant; takes bundles by Send', 'Rootlab imports nothing from it'] },
+        ] },
+        { id: 'nextz', title: 'Next', children: [
+          { id: 'garden', status: 'planned', tag: 'step 3', title: 'Rootgarden', items: ['Open a bundle: its traces, its key, an answer'] },
+          { id: 'results', status: 'planned', tag: 'steps 6, 7', title: 'Public results, real traces', items: ['Baseline scorecards and the runs to make them again', 'Real traces with a cause people reviewed'] },
+        ] },
+      ] },
+    ] },
+
+    { id: 'low', kind: 'row', children: [
+      { id: 'flows', kind: 'flows', title: 'What moves' },
+    ] },
+  ],
+
+  flows: [
+    { n: 1,  from: 'people',    to: 'rp-ui',     kind: 'people',  label: 'Design', detail: 'A person sets a scenario in the app: industry, fault, size, seed.' },
+    { n: 2,  from: 'cli',       to: 'rp-cli',    kind: 'people',  label: 'Commands', detail: '<code>rootplant generate</code> or <code>suite</code> with the same scenario flags.' },
+    { n: 3,  from: 'rp-ui',     to: 'rp-worker', kind: 'bundle',  label: 'Generate', detail: 'The worker builds and validates the bundle; the page stays responsive.' },
+    { n: 4,  from: 'rp-core@right', to: 'bundle@left', kind: 'bundle', label: 'Bundle', detail: 'One <code>.zip</code> per case; the same scenario and seed give the same bytes.' },
+    { n: 5,  from: 'rp-send@bottom', to: 'ord@left', kind: 'bundle', label: 'Traces only', detail: 'Send gives a trace gateway or Ordinance the traces as OTLP/JSON; the key stays in the page.' },
+    { n: 6,  from: 'bundle@right', to: 'rpf-core@left', kind: 'bundle', label: 'Checked first', detail: 'Every bundle is read under the limits and checked against its manifest before anything else.' },
+    { n: 7,  from: 'rpf-cli',   to: 'blind',     kind: 'bundle',  label: 'Prepare', detail: '<code>prepare</code> writes the blind folder: telemetry and a question per case, nothing more.' },
+    { n: 8,  from: 'blind@left', to: 'tool@right', kind: 'bundle', label: 'Cases', detail: 'The tool reads each case and names its suspects.' },
+    { n: 9,  from: 'tool@right', to: 'card@left', kind: 'score',  label: 'Answers', detail: 'One answer per case, ranked suspects, checked against <code>answer.schema.json</code>.' },
+    { n: 10, from: 'bundle@bottom', to: 'card@bottom', kind: 'key', label: 'Answer key', detail: '<code>ground-truth.json</code> is read only after every check has passed, and only by the scorer.' },
+    { n: 11, from: 'card',      to: 'cmp',       kind: 'score',   label: 'Compare', detail: 'Two or more scorecards of the same rules and set; tools whose intervals overlap share a tier.' },
+    { n: 12, from: 'held@right', to: 'rpf@bottom', kind: 'key',   label: 'Held out', detail: 'A held-out set gives totals only; <code>--unseen</code> is refused with it.' },
+    { n: 13, from: 'schema@left', to: 'rp@right', kind: 'build',  label: 'Schemas', detail: 'Rootplant validates scenarios and bundles against <code>schema/</code> and publishes a byte-identical copy.' },
+    { n: 14, from: 'schema@right', to: 'rpf@left', kind: 'build', label: 'Validators', detail: '<code>compile-schemas.mjs</code> turns the schemas into plain validator modules for Rootproof.' },
+    { n: 15, from: 'pub@right', to: 'hf@left',   kind: 'build',   label: 'Sets', detail: 'A published set goes to Hugging Face; its manifest, command and hashes stay here.' },
+    { n: 16, from: 'rp@top',    to: 'gh@top',    kind: 'build',   label: 'Release', detail: 'A tag <code>vX.Y.Z</code> builds the one-file command; the owner attaches it with its SHA-256.' },
+    { n: 17, at: 0.5, from: 'gh@bottom', to: 'vercel@top', kind: 'build',  label: 'Deploy', detail: 'Each change on <code>main</code> builds the app; each pull request gets a preview.' },
+    { n: 18, from: 'bundle@bottom', to: 'garden@left', kind: 'planned', label: 'Look', detail: 'Rootgarden will open a bundle and show where an answer went wrong.' },
+  ],
+
+  registers: [
+    { title: 'Commands', note: 'Every verb takes <code>--json</code>. Exit 0: done. Exit 1: the input was read and a check failed. Exit 2: a wrong flag or input before any work.', cols: ['Command', 'What it does'], rows: [
+      ['rootplant list', 'Templates, fault types, industries, formats'],
+      ['rootplant scenario', 'Writes a scenario from flags'],
+      ['rootplant generate', 'One bundle; <code>--twin</code> adds the counterfactual run'],
+      ['rootplant suite', 'Many bundles: templates × faults × seeds × sizes'],
+      ['rootplant validate', 'Levels 1 and 2 on zips or a folder'],
+      ['rootplant schema', 'Prints a published schema'],
+      ['rootproof list', 'Metrics, splits, baselines (none yet)'],
+      ['rootproof prepare', 'Bundles in, a blind folder out'],
+      ['rootproof score', 'Bundles and answers in, a scorecard out'],
+      ['rootproof compare', 'Scorecards in, tiers out'],
+      ['rootproof validate', 'Answers, scorecards and comparisons against their schemas'],
+    ] },
+    { title: 'Formats and their versions', note: 'A version lives in the data, never in a tag, so a file says what it is without Git.', cols: ['Format', 'Version', 'Schema'], rows: [
+      ['Scoring rules', '0.2', '<code>scoring.md</code>; below 1.0 a rule may still change'],
+      ['Answer', '0.1', '<code>answer.schema.json</code>'],
+      ['Scorecard', '0.1', '<code>scorecard.schema.json</code>'],
+      ['Comparison', '0.1', '<code>comparison.schema.json</code>'],
+      ['Blind folder', '0.1', 'in <code>query.json</code> and <code>blind-index.json</code>'],
+      ['Bundle', 'v1', '<code>bundle-format.md</code>, ground truth, bundle index'],
+      ['Scenario, template, taxonomy', 'v1', 'published under <code>/schemas/rootplant/v1/</code>'],
+    ] },
+    { title: 'What a hostile archive meets', note: 'Rootproof reads archives in memory and never unpacks them by the names they hold.', cols: ['Limit', 'Command', 'Browser'], rows: [
+      ['Archive size', '100 MB', '50 MB'],
+      ['Unpacked, counted as it inflates', '1 GiB', '256 MiB'],
+      ['Entries', '2,000', '2,000'],
+      ['Refused outright', 'links, <code>..</code>, absolute paths, encryption, ZIP64', 'the same'],
+    ] },
+    { title: 'Checks on every change', note: 'One CI job on <code>ubuntu-24.04</code>, on every pull request, push to <code>main</code> and tag. Free: the repository is public.', cols: ['Check', 'What it holds'], rows: [
+      ['check:repo', '5 rules over the whole repository, held-out folder included'],
+      ['Rootplant check', '17 rules: version from Git, no secrets, no remote addresses, exact versions, …'],
+      ['Rootproof check', '12 rules: scorer offline, schemas compiled, no secrets, …'],
+      ['Tests', 'Unit, golden and command tests; a browser test under the security headers'],
+      ['Audit', 'Known weaknesses in the packages; exceptions have an end date'],
+      ['History', 'Every commit signed and signed off'],
+    ] },
+    { title: 'Versions and releases', cols: ['What', 'How'], rows: [
+      ['A release', 'A signed tag <code>vX.Y.Z</code> on <code>main</code>, placed by the owner; a release of all of Rootlab'],
+      ['A version', 'From Git: the release tag, or the short commit id; nothing typed by hand'],
+      ['In a bundle', 'Rootplant\'s version in the manifest, the bundle id and the file name'],
+      ['In a scorecard', '<code>scorer.version</code>, and the generator versions of the set'],
+      ['v1.0.0', '2026-12-09, before Rootproof; Rootproof is in the next release'],
+    ] },
+    { title: 'Documents', cols: ['File', 'Says'], rows: [
+      ['specs/vision.md', 'Why Rootlab exists'],
+      ['specs/next-steps.md', 'The seven steps and where each stands'],
+      ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
+      ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
+      ['specs/rootproof/5-decisions.md', 'Rules phase A decided outside the spec'],
+      ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],
+    ] },
+    { title: 'Decisions of phase A', note: 'Rules decided outside the spec, each with why and where: <code>specs/rootproof/5-decisions.md</code>.', cols: ['', 'Decision'], rows: [
+      ['D-001', 'A comparison has a schema, and <code>compare</code> checks its own output'],
+      ['D-002', '<code>compare</code> refuses sets of different kinds'],
+      ['D-003', 'One release line for all of Rootlab, tags <code>vX.Y.Z</code>'],
+      ['D-004', 'Negative controls count as <code>none</code> in the splits'],
+      ['D-005', 'A held-out set\'s name names none of its fault types'],
+      ['D-006', '<code>--unseen</code> with a held-out set: exit 2'],
+      ['D-007', '<code>prepare</code> refuses an annotated bundle without <code>--allow-annotated</code>: exit 1'],
+      ['D-008', '<code>list baselines</code> is empty until step 2'],
+      ['D-009', '<code>prepare --force</code> removes what an earlier run left'],
+      ['D-010', 'The banner only on a wide terminal with colour'],
+    ] },
+    { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
+      ['2', 'A baseline scorecard to read every score against'],
+      ['3', 'Rootgarden, the viewer'],
+      ['4', 'Adapters for existing libraries'],
+      ['5', 'The Rootproof app in a browser'],
+      ['6', 'Public results that anyone can make again'],
+      ['7', 'Real traces with a reviewed cause'],
+      ['Release', '<code>rootproof.mjs</code> attached to a release, next to <code>rootplant.mjs</code>'],
+    ] },
+  ],
+};
+
+/* ============================================================================================
+   THE DRAWING. No need to edit below for a change of content.
+   ============================================================================================ */
+const h = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); if (html != null) e.innerHTML = html; return e; };
+
+function block(b, depth) {
+  if (b.kind === 'row' || b.kind === 'col') { const e = h('div', { id: b.id, class: b.kind === 'col' ? 'col' : null }); b.children.forEach((c) => e.append(block(c, depth))); return e; }
+  if (b.kind === 'flows') {
+    const e = h('section', { id: b.id, class: 'zone' }); e.append(h(depth ? 'h3' : 'h2', {}, b.title));
+    const ol = h('ol'); MAP.flows.forEach((f) => ol.append(h('li', {}, `<span class="n k-${f.kind}">${f.n}</span><span><b>${f.label}.</b> ${f.detail}</span>`))); e.append(ol); return e;
+  }
+  if (b.children) {
+    const e = h('section', { id: b.id, class: 'zone' });
+    e.append(h(depth ? 'h3' : 'h2', {}, `<span>${b.title}</span>${b.note ? `<small>${b.note}</small>` : ''}`));
+    const into = b.grid ? e.appendChild(h('div', { class: 'grid' })) : e;
+    b.children.forEach((c) => into.append(block(c, depth + 1))); return e;
+  }
+  const e = h('article', { id: b.id, class: 'node', 'data-status': b.status || 'built' });
+  e.append(h('h4', {}, `<span>${b.title}</span>${b.tag ? `<em>${b.tag}</em>` : ''}`));
+  if (b.sub) e.append(h('p', { class: 'sub' }, b.sub));
+  if (b.items) { const ul = h('ul'); b.items.forEach((i) => ul.append(h('li', {}, i))); e.append(ul); }
+  return e;
+}
+
+function head(sheetTitle, withKey) {
+  const e = h('header', { class: 'top' });
+  e.append(h('h1', {}, sheetTitle));
+  e.append(h('div', { class: 'lede' }, withKey ? MAP.lede : MAP.lede2));
+  e.append(h('div', { class: 'meta' }, `${MAP.asOf} · ${MAP.commit}`));
+  if (withKey) e.append(h('div', { class: 'key' },
+    '<span><i></i>built</span><span><i class="planned"></i>planned</span><span><i class="external"></i>outside service</span>' +
+    '<span><b class="bundle"></b>bundles and traces</span><span><b class="key"></b>answer key and held-out sets</span><span><b class="score"></b>answers and scores</span><span><b class="people"></b>people</span><span><b class="build"></b>build and publish</span><span><b class="planned"></b>planned</span>'));
+  return e;
+}
+
+const s1 = document.getElementById('s1'), s2 = document.getElementById('s2');
+s1.append(head(MAP.title, true)); MAP.sheet1.forEach((b) => s1.append(block(b, 0)));
+s2.append(head(`${MAP.title.replace('system map', 'registers')}`, false));
+const regs = s2.appendChild(h('div', { id: 'registers' }));
+MAP.registers.forEach((r) => {
+  const e = h('section', { class: `reg${r.wrap ? ' wrap' : ''}` }); e.append(h('h2', {}, r.title)); if (r.note) e.append(h('p', {}, r.note));
+  const t = h('table'); t.append(h('thead', {}, `<tr>${r.cols.map((c) => `<th>${c}</th>`).join('')}</tr>`));
+  t.append(h('tbody', {}, r.rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join('')}</tr>`).join(''))); e.append(t); regs.append(e);
+});
+
+/* The arrows: each end is placed on a side of its box, ends that share a side are spread along it, and the number sits near the start. */
+function wire() {
+  s1.querySelector('svg.wires')?.remove();
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'wires');
+  const base = s1.getBoundingClientRect(), W = base.width, H = base.height; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="context-stroke" stroke="none"/></marker></defs>';
+  const rect = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: r.left - base.left, t: r.top - base.top, r: r.right - base.left, b: r.bottom - base.top, cx: (r.left + r.right) / 2 - base.left, cy: (r.top + r.bottom) / 2 - base.top }; };
+  const ends = MAP.flows.map((f) => {
+    const [a, as] = f.from.split('@'), [b, bs] = f.to.split('@'), A = rect(a), B = rect(b);
+    const across = A.r <= B.l || B.r <= A.l;
+    const sa = as || (across ? (A.cx < B.cx ? 'right' : 'left') : (A.cy < B.cy ? 'bottom' : 'top'));
+    const sb = bs || (across ? (A.cx < B.cx ? 'left' : 'right') : (A.cy < B.cy ? 'top' : 'bottom'));
+    return { f, a, b, A, B, sa, sb };
+  });
+  const slots = {};
+  ends.forEach((e) => { (slots[`${e.a}@${e.sa}`] ||= []).push({ e, end: 'p', other: e.B }); (slots[`${e.b}@${e.sb}`] ||= []).push({ e, end: 'q', other: e.A }); });
+  for (const [key, list] of Object.entries(slots)) {
+    const side = key.split('@')[1], flat = side === 'top' || side === 'bottom';
+    list.sort((x, y) => (flat ? x.other.cx - y.other.cx : x.other.cy - y.other.cy));
+    list.forEach((s, i) => {
+      const R = s.end === 'p' ? s.e.A : s.e.B, t = (i + 1) / (list.length + 1);
+      let x, y;
+      if (flat) { const span = Math.min(R.r - R.l, 260), near = Math.max(R.l, Math.min(R.r - span, s.other.cx - span / 2)); x = list.length === 1 ? Math.max(R.l + 8, Math.min(R.r - 8, s.other.cx)) : near + span * t; y = side === 'top' ? R.t : R.b; }
+      else { x = side === 'left' ? R.l : R.r; y = R.t + (R.b - R.t) * t; }
+      s.e[s.end] = { x, y, side };
+    });
+  }
+  const out = (pt, d) => ({ left: [pt.x - d, pt.y], right: [pt.x + d, pt.y], top: [pt.x, pt.y - d], bottom: [pt.x, pt.y + d] })[pt.side];
+  ends.forEach(({ f, p, q }) => {
+    const flat = p.side === 'left' || p.side === 'right', gap = flat ? Math.abs(q.x - p.x) : Math.abs(q.y - p.y), k = 0.3 + 0.4 * ((f.n * 0.37) % 1), c1 = out(p, Math.max(8, gap * k)), c2 = out(q, Math.max(8, gap * (1 - k)));
+    const path = document.createElementNS(NS, 'path'); path.setAttribute('class', f.kind); path.setAttribute('marker-end', 'url(#arrow)');
+    path.setAttribute('d', `M${p.x} ${p.y} C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${q.x} ${q.y}`); svg.append(path);
+    const t = f.at ?? 0.25, m = 1 - t, bx = m * m * m * p.x + 3 * m * m * t * c1[0] + 3 * m * t * t * c2[0] + t * t * t * q.x, by = m * m * m * p.y + 3 * m * m * t * c1[1] + 3 * m * t * t * c2[1] + t * t * t * q.y;
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', f.kind);
+    g.innerHTML = `<circle cx="${bx}" cy="${by}" r="6"/><text x="${bx}" y="${by}">${f.n}</text>`; svg.append(g);
+  });
+  s1.append(svg);
+}
+wire();
+document.fonts?.ready.then(wire);
+addEventListener('resize', wire); addEventListener('beforeprint', wire);
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>
