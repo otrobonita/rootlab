@@ -31,13 +31,13 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
   - Done when: both checks report no problem, the published-schemas test passes, and the compiled validator accepts a valid
     scorecard and refuses a held-out one with `index_args`.
 
-- [ ] **Task 2. Archive reader and bundle checks (`SC-003`, `PRF-SEC-004`)**
+- [x] **Task 2. Archive reader and bundle checks (`SC-003`, `PRF-SEC-004`)**
   - Scope: `src/core/{types,sha256,archive}.ts`, `tests/archive-safety.test.ts`.
-  - [ ] Failing tests first: zip slip (`../evil`), a link, more than 2,000 entries, inflated bytes past the limit with headers
+  - [x] Failing tests first: zip slip (`../evil`), a link, more than 2,000 entries, inflated bytes past the limit with headers
     that lie, a changed `traces.otlp.json`, a file listed in `manifest.json` that is missing, an entry not listed, a changed
     `index.json` digest, an extra archive beside `index.json` (PRF-ACC-003, PRF-ACC-008).
-  - [ ] A largest Rootplant bundle (800 flows, noisy) reads without hitting a limit.
-  - [ ] SHA-256 for Node and the browser; `fflate` reader with the limits; manifest and index checks.
+  - [x] A largest Rootplant bundle (800 flows, noisy) reads without hitting a limit.
+  - [x] SHA-256 for Node and the browser; `fflate` reader with the limits; manifest and index checks.
   - Check: `npm run verify:fast`
 
 - [ ] **Task 3. Scorer, canonical JSON and golden cases (`SC-001..006`)**
