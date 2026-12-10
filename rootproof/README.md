@@ -31,6 +31,11 @@ Not yet:
 - **No baseline, no tabular projection and no adapters** yet (phase B), and **no app** (phase C). A tool that does not write
   answers itself needs a small program of your own that turns its output into answers.
 
+To share what phase A is with someone who will not read the code, there is a ten-page explainer:
+[`docs/rootproof-phase-a-explainer.pdf`](docs/rootproof-phase-a-explainer.pdf). It is a snapshot of phase A on 10 December
+2026; where it and this repository differ, the repository is right. Its fonts are Barlow Condensed, IBM Plex Sans and IBM Plex
+Mono, under the SIL Open Font License 1.1.
+
 Which document says what: [`rootproof-spec.md`](../specs/rootproof-spec.md) is the specification to build from. It expands
 the requirements of the scorer, the adapters and the app, each in a spec of its own
 ([`next-steps.md`](../specs/next-steps.md)), and its plan, tasks and tests are in [`specs/rootproof/`](../specs/rootproof/).
