@@ -61,10 +61,10 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
     also through a third tool, with no rank number (PRF-ACC-007); deltas between versions of one tool.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 6. The command, one file, and CI**
+- [x] **Task 6. The command, one file, and CI**
   - Scope: `src/cli/{args,banner,commands}.ts`, `bin/rootproof.mjs`, `scripts/build-cli.mjs`, `tests/{cli,cli-single-file}.test.ts`,
     steps for `rootproof/` in the job `check` of `.github/workflows/rootplant.yml`.
-  - [ ] Failing tests first: `list`, `prepare`, `score`, `compare`, `validate`; `--json` the same bytes (`CLI-023`); files whole
+  - [x] Failing tests first: `list`, `prepare`, `score`, `compare`, `validate`; `--json` the same bytes (`CLI-023`); files whole
     or not at all (`CLI-042`); `--force` (`CLI-041`); exit codes 0, 1 and 2; `--held-out` with `--unseen` refused; the banner
     left out under `NO_COLOR`, a pipe and `--json`; `dist-cli/rootproof.mjs` the same bytes when built twice.
   - Check: `npm run verify`

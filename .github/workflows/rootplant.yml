@@ -66,6 +66,25 @@ jobs:
         run: npm run build
       - name: Browser test under the security headers
         run: npm run test:browser
+      # Rootproof, the scorer, in its own folder. Its tests make bundles with Rootplant's command, installed above.
+      - name: "Rootproof: install the packages, without their install scripts"
+        working-directory: rootproof
+        run: npm ci --ignore-scripts
+      - name: "Rootproof: known weaknesses in the packages"
+        working-directory: rootproof
+        run: node scripts/audit-check.mjs
+      - name: "Rootproof: typecheck"
+        working-directory: rootproof
+        run: npm run typecheck
+      - name: "Rootproof: check the files"
+        working-directory: rootproof
+        run: npm run check
+      - name: "Rootproof: unit, golden and command tests"
+        working-directory: rootproof
+        run: npm test
+      - name: "Rootproof: the command as one file"
+        working-directory: rootproof
+        run: npm run build:cli
       - name: History of the pull request, with sign-offs
         if: github.event_name == 'pull_request'
         working-directory: .
