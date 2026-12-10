@@ -2,6 +2,9 @@
 
 Thank you for helping. A change is welcome when it fits one of the folders in the table of the [README](README.md) and keeps the rules in [AGENTS.md](AGENTS.md).
 
+A question, or an idea that is not yet a plan, goes to [Discussions](https://github.com/otrobonita/rootlab/discussions). A bug
+or a change you mean to make goes to an issue.
+
 1. Open an issue first for anything larger than a fix, so that the direction is agreed before the work.
 2. Work on a branch of your fork and open a pull request. One purpose for each.
 3. Run the checks of the folder you changed: `npm run verify` in `rootplant/` or in `rootproof/`, and `npm run check:repo`
