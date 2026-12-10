@@ -107,3 +107,63 @@ jobs:
             cat dist-cli/SHA256SUMS
             echo "```"
           } >> "$GITHUB_STEP_SUMMARY"
+  # The documents give their commands for PowerShell, so the commands and the tests also run on Windows. A lighter job than
+  # `check`: no browser test, no audit and no history, which do not depend on the system.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: rootplant
+    steps:
+      - name: Get the change
+        shell: bash
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          git init --quiet .
+          git -c "http.extraheader=$header" fetch --quiet "https://github.com/$REPOSITORY" "$REF" "+refs/tags/*:refs/tags/*"
+          git checkout --quiet FETCH_HEAD
+      - name: Use Node.js 22 from the runner's tool cache
+        shell: bash
+        run: |
+          dir=$(ls -d /c/hostedtoolcache/windows/node/22.*/x64 2>/dev/null | sort -V | tail -1)
+          if [ -n "$dir" ]; then cygpath -w "$dir" >> "$GITHUB_PATH"; fi
+      - name: Node.js is version 22.12 or later
+        run: |
+          node --version
+          node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node.js 22.12 or later is needed.'); process.exit(1); }"
+      - name: Install the packages, without their install scripts
+        run: npm ci --ignore-scripts
+      - name: Check the files
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: The commands of the README, in PowerShell
+        run: |
+          npm run rootplant -- list faults --template credit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run rootplant -- generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run rootplant -- validate (Get-ChildItem bundles -Filter *.zip)[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: "Rootproof: install the packages, without their install scripts"
+        working-directory: rootproof
+        run: npm ci --ignore-scripts
+      - name: "Rootproof: check the files"
+        working-directory: rootproof
+        run: npm run check
+      - name: "Rootproof: unit, golden and command tests"
+        working-directory: rootproof
+        run: npm test
+      - name: "Rootproof: the blind folder from the bundles, in PowerShell"
+        working-directory: rootproof
+        run: |
+          npm run rootproof -- prepare --bundles ../rootplant/bundles --out blind
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

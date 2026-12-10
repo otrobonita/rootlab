@@ -232,7 +232,7 @@ const MAP = {
       ['Entries', '2,000', '2,000'],
       ['Refused outright', 'links, <code>..</code>, absolute paths, encryption, ZIP64', 'the same'],
     ] },
-    { title: 'Checks on every change', note: 'One CI job on <code>ubuntu-24.04</code>, on every pull request, push to <code>main</code> and tag. Free: the repository is public.', cols: ['Check', 'What it holds'], rows: [
+    { title: 'Checks on every change', note: 'The job <code>check</code> on <code>ubuntu-24.04</code>, on every pull request, push to <code>main</code> and tag, and a lighter job <code>windows</code> on <code>windows-2025</code> that runs the file checks, the tests and the commands of the README in PowerShell. Free: the repository is public.', cols: ['Check', 'What it holds'], rows: [
       ['check:repo', '5 rules over the whole repository, held-out folder included'],
       ['Rootplant check', '17 rules: version from Git, no secrets, no remote addresses, exact versions, …'],
       ['Rootproof check', '12 rules: scorer offline, schemas compiled, no secrets, …'],
