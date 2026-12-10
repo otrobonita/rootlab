@@ -10,7 +10,8 @@ Before you change anything, read [AGENTS.md](AGENTS.md): the rules for a change,
 
 ## Quick start (PowerShell)
 
-From this folder (`rootplant/`):
+From this folder (`rootplant/`). The commands on this page are the same in a POSIX shell (bash, zsh), except where a POSIX
+form is given beside them:
 
 ```powershell
 npm ci --ignore-scripts
