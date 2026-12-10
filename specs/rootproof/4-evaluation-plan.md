@@ -71,8 +71,12 @@ some false alarms are expected at a false discovery rate of 0.10, and 0.15 is th
 
 ## 6. Decision, at the end of each phase
 
-- **Decision:** pending.
-- **Reviewer:** Jesper Karlsson (aka Otrobonita).
+| Phase | Decision | Date | Reviewer | Evidence |
+|---|---|---|---|---|
+| A | Approved | 2026-12-10 | Jesper Karlsson (aka Otrobonita) | Commit `cac847b`; [CI on `main`](https://github.com/otrobonita/rootlab/actions/runs/48610236454), which runs the gates of phase A |
+| B | Pending | | | |
+| C | Pending | | | |
+
 - **Evidence:** the commit, the log of `npm run verify`, and from phase B the SHA-256 of the baseline's scorecard on
   `rootplant-dev-v1`.
 - **Limits accepted:** each with an owner and a date to look again, or none.

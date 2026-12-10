@@ -103,9 +103,9 @@ jobs:
           {
             echo "### rootplant.mjs"
             echo
-            echo "```"
+            echo '```'
             cat dist-cli/SHA256SUMS
-            echo "```"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: "Rootproof: the release file of the command line, and its SHA-256"
         if: startsWith(github.ref, 'refs/tags/v')
@@ -115,9 +115,9 @@ jobs:
           {
             echo "### rootproof.mjs"
             echo
-            echo "```"
+            echo '```'
             cat dist-cli/rootproof.mjs.sha256
-            echo "```"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
   # The documents give their commands for PowerShell, so the commands and the tests also run on Windows. A lighter job than
   # `check`: no browser test, no audit and no history, which do not depend on the system.

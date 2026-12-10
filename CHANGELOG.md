@@ -2,7 +2,7 @@
 
 What changed between releases of Rootlab, written by hand for whoever uses it: a tool author who reads the formats, and a
 person who runs the commands. A release is a tag `vX.Y.Z` of the whole repository. The full text of a release is in
-[`release-notes/`](release-notes/).
+[GitHub Releases](https://github.com/otrobonita/rootlab/releases).
 
 Each release has two parts. **Formats and rules** comes first, because a change there can change what a tool must write or what
 a score means: the bundle format, the answer format, the scoring rules, the scorecard and the comparison, each with its own
@@ -12,6 +12,12 @@ version inside the data. **Tools** is everything else. A change that makes an ol
 A change that touches a file in `schema/`, a command or a release file adds a line under *Unreleased* in the same pull request.
 
 ## Unreleased
+
+Nothing yet.
+
+## v1.1.0 — 2026-12-10
+
+Introducing Rootproof, the scorer: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v1.1.0).
 
 ### Formats and rules
 
@@ -42,11 +48,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **New: a second CI job on Windows**, which runs the file checks, the tests and the documented commands in PowerShell.
 - **New: the system map** (`docs/system-map.html`), `CITATION.cff`, issue forms for a bug and a proposal, and Discussions for
   questions.
+- Fixed: CI shows the SHA-256 of each release file at a tag. Before, the step passed but left the hash out.
 - Fixed: the pre-push hook is set with `git config core.hooksPath rootplant/.githooks`. With the path given before, it never ran.
 
 ## v1.0.0 — 2026-12-07
 
-The first release: [release notes](release-notes/v1.0.0.md).
+The first release: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v1.0.0).
 
 ### Formats and rules
 
