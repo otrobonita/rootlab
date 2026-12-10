@@ -43,14 +43,15 @@ A tag names a release of a program, and only a program that is released gets one
 - **Open:** whether Rootplant's next releases are tagged `rootplant-vX.Y.Z`, so that every program is tagged by its own name.
   `v1.0.0` stays as it is: a published tag is never moved or renamed.
 
-## D-004 Negative controls in the splits (Kept; to be written into `scoring.md`)
+## D-004 Negative controls in the splits (Kept; now in `scoring.md`)
 
 A negative control has no fault type, no path length and is neither seen nor unseen: in `by_fault_type`, `by_path_length` and
 `by_unseen` it goes in the group `none`. An answer that names a suspect on a negative control counts `first_suspect` as `other`
 and is a false alarm.
 
 - **Why:** each split then adds up to the same total as the scorecard, which anyone can check.
-- **Open:** a sentence in `scoring.md`, so that the rule is in the rules and not only in the code.
+- **Now:** in [`scoring.md`](../../schema/scoring.md) sections 5 and 6, as a clarification of 0.2 that matches what the
+  scorer did from the start.
 - **Where:** `rootproof/src/core/scorer.ts`; `rootproof/tests/scorer-golden.test.ts`.
 
 ## D-005 A held-out set's name must not name a fault (Kept)
