@@ -24,6 +24,8 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
   `schema/scoring.md` alone. A result for a product is published only when the product's terms allow it.
 - **A format change is versioned.** A change to a file in `schema/` changes its version in the file, updates
   `rootplant/public/schemas/rootplant/v1/` and runs `node scripts/compile-schemas.mjs` in `rootplant/`.
+- **The changelog follows the change.** A change to a file in `schema/`, to a command or to a release file adds a line under
+  *Unreleased* in `CHANGELOG.md`, in the same pull request. A change to a format or a rule goes under *Formats and rules*.
 - **The system map follows the code.** A change that adds, moves or removes a part, a command, a format or a flow between
   them updates `MAP` in `docs/system-map.html`, with its `asOf` and `commit`, in the same pull request.
 - **Never commit** a secret, a key, an environment file, a path of a computer, or the address of a person. The checks fail on each.
@@ -35,5 +37,7 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
 
 ## Checks
 
-From the repository root: `npm run check:repo` and `node rootplant/scripts/history-check.mjs --require-signed`.
-Inside `rootplant/`: `npm ci --ignore-scripts`, then `npm run verify`.
+From the repository root: `npm run setup` installs both packages without their install scripts, and `npm run verify` runs
+`check:repo` and the `verify` of `rootplant/` and of `rootproof/`. `npm run verify:fast` leaves out the builds and the browser
+test. Then `node rootplant/scripts/history-check.mjs --require-signed`.
+Inside one folder: `npm ci --ignore-scripts`, then `npm run verify`.

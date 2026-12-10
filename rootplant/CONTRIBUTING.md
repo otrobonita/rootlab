@@ -43,10 +43,12 @@ git config gpg.ssh.program "C:/Windows/System32/OpenSSH/ssh-keygen.exe"
 ### Check before every push
 
 ```bash
-git config core.hooksPath .githooks
+git config core.hooksPath rootplant/.githooks
 ```
 
-The `pre-push` hook in `.githooks/` runs `npm run check` and the history check with signatures before every push.
+The path counts from the top of the repository, where git runs a hook. The `pre-push` hook in `.githooks/` runs the
+check of the whole repository, `npm run check` of this folder and the history check with signatures before every push.
+After a change in `rootproof/`, run its `npm run verify` yourself: the hook does not.
 
 ### Sharing the repository
 
@@ -63,7 +65,8 @@ folder: `.git/config` holds local settings, such as the path to your signing key
 6. Open a pull request and fill in the template.
 7. A maintainer lands it: they rebase its commits onto `main` with their own signature
    (`git rebase -S --committer-date-is-author-date main`), which keeps the author and the sign-off, run
-   `node scripts/history-check.mjs --require-signed main..HEAD`, push to `main` and close the pull request.
+   `node scripts/history-check.mjs --require-signed main..HEAD`, push to `main` and close the pull request with a comment that names the commits and says that the change has landed.
+   A closed pull request otherwise reads as a refusal.
    A maintainer's own pull request may instead be merged with the button **Merge pull request** (a merge commit), not
    squash or rebase: the history check accepts a merge commit that GitHub signed and that adds nothing to its two
    parents, when both parents are signed.

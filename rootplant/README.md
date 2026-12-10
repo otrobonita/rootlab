@@ -10,7 +10,8 @@ Before you change anything, read [AGENTS.md](AGENTS.md): the rules for a change,
 
 ## Quick start (PowerShell)
 
-From the repository root:
+From this folder (`rootplant/`). The commands on this page are the same in a POSIX shell (bash, zsh), except where a POSIX
+form is given beside them:
 
 ```powershell
 npm ci --ignore-scripts
@@ -23,6 +24,7 @@ stops and says so. Stop the other one first.
 | Task | PowerShell command |
 |---|---|
 | Everything a change must pass (typecheck, check, tests, build, browser test) | `npm run verify` |
+| The same without the build and the browser test | `npm run verify:fast` |
 | Run all tests | `npm test` |
 | Typecheck | `npm run typecheck` |
 | Production build (`dist/`, with licences and `sbom.cdx.json`) | `npm run build` |

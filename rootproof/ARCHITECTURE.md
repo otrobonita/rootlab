@@ -12,6 +12,7 @@ scripts/
   check.mjs            the file check (rules named in SECURITY.md)
   compile-schemas.mjs  the schemas of ../schema/ as plain validator modules, in src/cli/generated/
   build-cli.mjs        the command as one file, with its version and the licences of its packages
+  release-cli.mjs      that file and its hash at a release tag, for the owner to attach
   audit-check.mjs      known weaknesses of the packages
   version.mjs          the version, from Git
 src/

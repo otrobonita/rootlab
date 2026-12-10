@@ -250,7 +250,7 @@ system. That decision only holds while every sound stays discreet, so:
 
 ## 6. Verification workflow
 
-Run all commands from the repository root in PowerShell.
+Run all commands from this folder (`rootplant/`) in PowerShell.
 
 ### 6.1 Every change
 

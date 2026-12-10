@@ -1,1 +1,11 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/otrobonita/rootlab/discussions/categories/q-a
+    about: How to make a bundle, load it into your tool or read a scorecard. Questions go to Discussions, not to issues.
+  - name: Suggest an idea
+    url: https://github.com/otrobonita/rootlab/discussions/categories/ideas
+    about: A fault type, a template, a tool to evaluate or a figure to score. Talk it over before it becomes an issue.
+  - name: Report a security problem
+    url: https://github.com/otrobonita/rootlab/security/advisories/new
+    about: In private, as SECURITY.md says. Never in an issue.

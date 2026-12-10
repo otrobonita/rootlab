@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-10',
-  commit: 'main at b5c669a',
+  commit: 'main at 00157f3',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -232,13 +232,14 @@ const MAP = {
       ['Entries', '2,000', '2,000'],
       ['Refused outright', 'links, <code>..</code>, absolute paths, encryption, ZIP64', 'the same'],
     ] },
-    { title: 'Checks on every change', note: 'One CI job on <code>ubuntu-24.04</code>, on every pull request, push to <code>main</code> and tag. Free: the repository is public.', cols: ['Check', 'What it holds'], rows: [
+    { title: 'Checks on every change', note: 'The job <code>check</code> on <code>ubuntu-24.04</code>, on every pull request, push to <code>main</code> and tag, and a lighter job <code>windows</code> on <code>windows-2025</code> that runs the file checks, the tests and the commands of the README in PowerShell. Free: the repository is public.', cols: ['Check', 'What it holds'], rows: [
       ['check:repo', '5 rules over the whole repository, held-out folder included'],
       ['Rootplant check', '17 rules: version from Git, no secrets, no remote addresses, exact versions, …'],
       ['Rootproof check', '12 rules: scorer offline, schemas compiled, no secrets, …'],
       ['Tests', 'Unit, golden and command tests; a browser test under the security headers'],
       ['Audit', 'Known weaknesses in the packages; exceptions have an end date'],
       ['History', 'Every commit signed and signed off'],
+      ['From the root', '<code>npm run verify</code> runs check:repo and both folders\' checks, tests and builds; <code>verify:fast</code> leaves out the builds and the browser test'],
     ] },
     { title: 'Versions and releases', cols: ['What', 'How'], rows: [
       ['A release', 'A signed tag <code>vX.Y.Z</code> on <code>main</code>, placed by the owner; a release of all of Rootlab'],
@@ -249,11 +250,13 @@ const MAP = {
     ] },
     { title: 'Documents', cols: ['File', 'Says'], rows: [
       ['specs/vision.md', 'Why Rootlab exists'],
+      ['CHANGELOG.md', 'What changed between releases, formats and rules first'],
       ['specs/next-steps.md', 'The seven steps and where each stands'],
       ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
       ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
       ['specs/rootproof/5-decisions.md', 'Rules phase A decided outside the spec'],
       ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],
+      ['examples/python/first-scorecard.ipynb', 'From bundles to a scorecard in Python: an example, not an adapter and not a result'],
     ] },
     { title: 'Decisions of phase A', note: 'Rules decided outside the spec, each with why and where: <code>specs/rootproof/5-decisions.md</code>.', cols: ['', 'Decision'], rows: [
       ['D-001', 'A comparison has a schema, and <code>compare</code> checks its own output'],
@@ -274,7 +277,7 @@ const MAP = {
       ['5', 'The Rootproof app in a browser'],
       ['6', 'Public results that anyone can make again'],
       ['7', 'Real traces with a reviewed cause'],
-      ['Release', '<code>rootproof.mjs</code> attached to a release, next to <code>rootplant.mjs</code>'],
+      ['Release', '<code>rootproof.mjs</code> and <code>rootproof.mjs.sha256</code> attached to a release, next to <code>rootplant.mjs</code>: built by <code>npm run release:cli</code> and by CI at a tag, attached from the next release on'],
     ] },
   ],
 };

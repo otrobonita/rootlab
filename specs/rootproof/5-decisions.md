@@ -39,8 +39,10 @@ in the schema paths (`schemas/rootplant/v1/`).
   renamed. `v1.0.0` came before Rootproof, which is in the next release.
 - **Where:** `rootplant/scripts/version.mjs` and `rootproof/scripts/version.mjs` read only tags that match `v[0-9]*`, so another
   tag on a commit never becomes a version. `rootproof/tests/version.test.ts` checks it.
-- **Open:** the release workflow builds and attaches only `rootplant.mjs`. Attaching `rootproof.mjs` too is a step for the next
-  release.
+- **The release file:** `npm run release:cli` in `rootproof/` builds `rootproof.mjs` and `rootproof.mjs.sha256` at a release
+  tag, and CI builds the same file for every pushed tag and shows its hash (`rootproof-spec.md` §7). The owner attaches both
+  from the next release on. The hash is not a second line of `SHA256SUMS`: that file names `rootplant.mjs` alone, and the
+  check that Rootplant's README gives would fail on a file that was not downloaded.
 
 ## D-004 Negative controls in the splits (Kept; now in `scoring.md`)
 

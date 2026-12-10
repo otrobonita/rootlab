@@ -1,7 +1,25 @@
 # Rootlab
 
+[![Checks](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml/badge.svg?branch=main)](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+[![Dataset: rootplant-dev-v1](https://img.shields.io/badge/dataset-rootplant--dev--v1-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1)
+[![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.ordinance.eu-2f6f4f)](https://rootplant.ordinance.eu)
+
 Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
 beside them, and measure an engine against it.
+
+[![The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size](docs/rootplant-panel.jpg)](https://rootplant.ordinance.eu)
+
+```mermaid
+flowchart LR
+  plant["<b>Plant</b><br/>Rootplant makes a bundle:<br/>traces with a planted fault"]
+  key[("Answer key<br/>kept apart")]
+  blind["<b>Blind</b><br/>rootproof prepare:<br/>the traces and the<br/>outcome to explain"]
+  tool["Your tool<br/>names its suspects"]
+  score["<b>Score</b><br/>rootproof score:<br/>a scorecard by public rules"]
+  plant --> blind --> tool --> score
+  plant --> key --> score
+```
 
 | Folder | What it is | Status |
 |---|---|---|
@@ -11,6 +29,7 @@ beside them, and measure an engine against it.
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
+| [`examples/`](examples/python/) | A Python notebook that goes from bundles to a scorecard with pandas, with one function to replace by your own method ([first-scorecard.ipynb](examples/python/first-scorecard.ipynb)) | Example |
 | [`docs/`](docs/) | The system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
 
 ## Datasets
@@ -29,6 +48,8 @@ Sets used to judge an engine are **held out**: they are not published, because a
 
 ## Start
 
+You need Node.js 22.12 or later. The commands are the same in PowerShell and in a POSIX shell (bash, zsh).
+
 ```powershell
 cd rootplant
 npm ci --ignore-scripts
@@ -37,7 +58,8 @@ npm run rootplant -- generate --template credit --fault stale_cache --seed 31 --
 ```
 
 To score a tool: write the blind folder it reads, let it write one answer per bundle, then score the answers. Each step, with
-an example answer and scorecard, is in [rootproof/README.md](rootproof/README.md#from-bundles-to-a-scorecard-powershell).
+an example answer and scorecard, is in [rootproof/README.md](rootproof/README.md#from-bundles-to-a-scorecard-powershell). The same
+path in Python, with pandas, is the notebook in [examples/python/](examples/python/).
 
 ```powershell
 cd rootproof
@@ -51,7 +73,25 @@ Without a checkout, each release of Rootplant carries the `rootplant` command as
 [rootplant/README.md](rootplant/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
 before Rootproof, which is in the next one.
 
-The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+What changed between releases, formats and rules first: [CHANGELOG.md](CHANGELOG.md).
+
+Questions, ideas and results on the published sets: [Discussions](https://github.com/otrobonita/rootlab/discussions). Bugs:
+[issues](https://github.com/otrobonita/rootlab/issues). The rules for a change are in [AGENTS.md](AGENTS.md). Contributions:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How to cite
+
+GitHub's **Cite this repository** gives a reference from [CITATION.cff](CITATION.cff). A result is only repeatable with the
+version beside it, so name the release tag or the commit you used, and for a dataset its name and version:
+
+```bibtex
+@software{rootlab,
+  author = {Karlsson, Jesper},
+  title  = {Rootlab: open tools for testing root-cause analysis on AI agent traces},
+  url    = {https://github.com/otrobonita/rootlab},
+  note   = {Release v1.0.0}
+}
+```
 
 ## Licence
 

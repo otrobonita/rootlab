@@ -45,6 +45,7 @@ The rules decided while building that no other document states are in
 
 ## From bundles to a scorecard (PowerShell)
 
+The commands are the same in a POSIX shell (bash, zsh): the paths are written with `/`, which PowerShell takes too.
 From this folder, once:
 
 ```powershell
@@ -52,12 +53,12 @@ npm ci --ignore-scripts
 ```
 
 **1. Get bundles.** Make them with [Rootplant](../rootplant/README.md), or download a published set
-([`datasets/`](../datasets/)). Here, two bundles in `..\set1`.
+([`datasets/`](../datasets/)). Here, two bundles in `../set1`.
 
 **2. Write the blind folder** the tool under test reads:
 
 ```powershell
-npm run rootproof -- prepare --bundles ..\set1 --out blind
+npm run rootproof -- prepare --bundles ../set1 --out blind
 ```
 
 ```text
@@ -102,7 +103,7 @@ npm run rootproof -- validate answers
 **4. Score:**
 
 ```powershell
-npm run rootproof -- score --bundles ..\set1 --answers answers --set set1 --out card
+npm run rootproof -- score --bundles ../set1 --answers answers --set set1 --out card
 ```
 
 `card/scorecard.json` holds every figure; `card/scorecard.md` shows them. Here the tool named the cause first in one bundle, and
@@ -156,8 +157,22 @@ adapter never sends it anywhere. See [`datasets/held-out/`](../datasets/held-out
 version from Git and the licences of the packages in it.
 
 ```powershell
-node dist-cli\rootproof.mjs --help
+node dist-cli/rootproof.mjs --help
 ```
+
+From the release after `v1.0.0` on, each release carries that file as `rootproof.mjs`, with its hash in
+`rootproof.mjs.sha256`. Download both from the release, check the hash, then run it. In PowerShell:
+
+```powershell
+(Get-FileHash rootproof.mjs -Algorithm SHA256).Hash.ToLower() -eq (Get-Content rootproof.mjs.sha256).Split(" ")[0]
+```
+
+```powershell
+node rootproof.mjs --version
+```
+
+In a POSIX shell: `sha256sum -c rootproof.mjs.sha256`. A maintainer builds the two files at a release tag with
+`npm run release:cli`; CI builds them again for the same tag and shows the hash, so the two can be compared.
 
 ## Checks
 
