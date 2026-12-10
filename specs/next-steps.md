@@ -13,7 +13,7 @@ exists and what it holds to is in [vision.md](vision.md).
 | The rules | How a bundle, an answer and a scorecard are written, and how an answer is scored | `schema/` |
 | **Rootplant** | Makes the challenges: bundles of traces with a planted fault and its answer key | `rootplant/` |
 | **Rootgarden** | Shows what grew: a bundle's traces, and on request its planted fault, its answer key and a tool's answer | planned |
-| **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`, planned |
+| **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`: the command in progress, the app planned |
 | Datasets | Published sets as manifests, held-out sets as a description and a hash | `datasets/` |
 
 The rules are not owned by Rootproof. They live in `schema/`, so that anyone can score a tool without our code and check our
