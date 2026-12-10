@@ -1,7 +1,25 @@
 # Rootlab
 
+[![Checks](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml/badge.svg?branch=main)](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+[![Dataset: rootplant-dev-v1](https://img.shields.io/badge/dataset-rootplant--dev--v1-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1)
+[![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.ordinance.eu-2f6f4f)](https://rootplant.ordinance.eu)
+
 Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
 beside them, and measure an engine against it.
+
+[![The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size](docs/rootplant-panel.jpg)](https://rootplant.ordinance.eu)
+
+```mermaid
+flowchart LR
+  plant["<b>Plant</b><br/>Rootplant makes a bundle:<br/>traces with a planted fault"]
+  key[("Answer key<br/>kept apart")]
+  blind["<b>Blind</b><br/>rootproof prepare:<br/>the traces and the<br/>outcome to explain"]
+  tool["Your tool<br/>names its suspects"]
+  score["<b>Score</b><br/>rootproof score:<br/>a scorecard by public rules"]
+  plant --> blind --> tool --> score
+  plant --> key --> score
+```
 
 | Folder | What it is | Status |
 |---|---|---|
@@ -29,6 +47,8 @@ Sets used to judge an engine are **held out**: they are not published, because a
 [`datasets/held-out/`](datasets/held-out/) says what they are for and how to get a score.
 
 ## Start
+
+You need Node.js 22.12 or later. The commands are the same in PowerShell and in a POSIX shell (bash, zsh).
 
 ```powershell
 cd rootplant
