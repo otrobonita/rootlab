@@ -22,11 +22,11 @@ whose figures are worked out by hand ([`4-evaluation-plan.md`](../specs/rootproo
 - comparing scorecards of one set in tiers, never ranking tools whose intervals overlap;
 - held-out sets, whose scorecards hold the totals only.
 
+Rootlab is released as a whole, by tags `vX.Y.Z`. Rootproof is in every release from `v1.1.0` on, as one file
+([below](#without-a-checkout)), and reports that release's version.
+
 Not yet:
 
-- **Not in a release yet.** Rootlab is released as a whole, by tags `vX.Y.Z`. `v1.0.0` came before Rootproof, so run it from a
-  checkout, or build the one-file command yourself ([below](#without-a-checkout)). From the next release on, Rootproof reports
-  that release's version.
 - **The rules may change.** `scoring.md` is at 0.2: below 1.0 a rule or a name may still change. Every scorecard carries its
   `scoring_version`, and scorecards of different versions are never compared.
 - **No baseline, no tabular projection and no adapters** yet (phase B), and **no app** (phase C). A tool that does not write
@@ -160,7 +160,7 @@ version from Git and the licences of the packages in it.
 node dist-cli/rootproof.mjs --help
 ```
 
-From the release after `v1.0.0` on, each release carries that file as `rootproof.mjs`, with its hash in
+From `v1.1.0` on, each release carries that file as `rootproof.mjs`, with its hash in
 `rootproof.mjs.sha256`. Download both from the release, check the hash, then run it. In PowerShell:
 
 ```powershell

@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-10',
-  commit: 'main at 00157f3',
+  commit: 'v1.1.0',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -125,7 +125,7 @@ const MAP = {
       { id: 'left', kind: 'col', children: [
         { id: 'whoz', title: 'People', children: [
           { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.ordinance.eu</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
-          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof</code> from a checkout', 'Scripts and CI pipelines, with <code>--json</code>'] },
+          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof.mjs</code> the same way, from <code>v1.1.0</code> on', 'Scripts and CI pipelines, with <code>--json</code>'] },
         ] },
         { id: 'toolz', title: 'Under test', children: [
           { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or product', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
@@ -165,7 +165,7 @@ const MAP = {
 
       { id: 'right', kind: 'col', children: [
         { id: 'outz', title: 'Outside', children: [
-          { id: 'gh', status: 'external', title: 'GitHub', sub: '<code>otrobonita/rootlab</code>, public', items: ['Actions: every pull request and tag', 'Release <code>v1.0.0</code>: <code>rootplant.mjs</code>, <code>SHA256SUMS</code>'] },
+          { id: 'gh', status: 'external', title: 'GitHub', sub: '<code>otrobonita/rootlab</code>, public', items: ['Actions: every pull request and tag', 'Releases: <code>rootplant.mjs</code>, <code>rootproof.mjs</code>, and their hashes'] },
           { id: 'vercel', status: 'external', title: 'Vercel', sub: '<code>rootplant.ordinance.eu</code>', items: ['The built app, strict security headers', '<code>/cli</code>: the latest release file'] },
           { id: 'hf', status: 'external', title: 'Hugging Face', sub: 'collection Rootlab Datasets', items: ['Published sets'] },
           { id: 'ord', status: 'external', title: 'Ordinance', sub: 'a host and a receiver', items: ['Frames Rootplant; takes bundles by Send', 'Rootlab imports nothing from it'] },
@@ -246,7 +246,8 @@ const MAP = {
       ['A version', 'From Git: the release tag, or the short commit id; nothing typed by hand'],
       ['In a bundle', 'Rootplant\'s version in the manifest, the bundle id and the file name'],
       ['In a scorecard', '<code>scorer.version</code>, and the generator versions of the set'],
-      ['v1.0.0', '2026-12-09, before Rootproof; Rootproof is in the next release'],
+      ['v1.0.0', '2026-12-07: Rootplant, before Rootproof'],
+      ['v1.1.0', '2026-12-10: Introducing Rootproof'],
     ] },
     { title: 'Documents', cols: ['File', 'Says'], rows: [
       ['specs/vision.md', 'Why Rootlab exists'],
@@ -277,7 +278,6 @@ const MAP = {
       ['5', 'The Rootproof app in a browser'],
       ['6', 'Public results that anyone can make again'],
       ['7', 'Real traces with a reviewed cause'],
-      ['Release', '<code>rootproof.mjs</code> and <code>rootproof.mjs.sha256</code> attached to a release, next to <code>rootplant.mjs</code>: built by <code>npm run release:cli</code> and by CI at a tag, attached from the next release on'],
     ] },
   ],
 };

@@ -25,7 +25,7 @@ flowchart LR
 |---|---|---|
 | [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy, a tool's answer, a scorecard and a comparison, the format specification and the scoring rules (0.2: below 1.0 a rule may still change) | Published |
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
-| [`rootproof/`](rootproof/) | The scorer: the `rootproof` command checks bundles, writes the blind folder a tool reads, scores its answers by the rules in `schema/` into a scorecard, and compares scorecards without ranking noise; later the app ([spec](specs/rootproof-spec.md)) | The command works, from a checkout; no release yet. Baseline and adapters next, then the app ([status](rootproof/README.md#status)) |
+| [`rootproof/`](rootproof/) | The scorer: the `rootproof` command checks bundles, writes the blind folder a tool reads, scores its answers by the rules in `schema/` into a scorecard, and compares scorecards without ranking noise; later the app ([spec](specs/rootproof-spec.md)) | The command works, in releases from `v1.1.0` on. Baseline and adapters next, then the app ([status](rootproof/README.md#status)) |
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
@@ -69,9 +69,10 @@ npm run rootproof -- prepare --bundles ../rootplant/bundles --out blind
 npm run rootproof -- score --bundles ../rootplant/bundles --answers answers --out card
 ```
 
-Without a checkout, each release of Rootplant carries the `rootplant` command as one file that needs only Node.js: see
-[rootplant/README.md](rootplant/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
-before Rootproof, which is in the next one.
+Without a checkout, each [release](https://github.com/otrobonita/rootlab/releases) carries both commands, each as one file that
+needs only Node.js: see [rootplant/README.md](rootplant/README.md#without-a-checkout) and
+[rootproof/README.md](rootproof/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
+before Rootproof.
 
 What changed between releases, formats and rules first: [CHANGELOG.md](CHANGELOG.md).
 
@@ -89,7 +90,7 @@ version beside it, so name the release tag or the commit you used, and for a dat
   author = {Karlsson, Jesper},
   title  = {Rootlab: open tools for testing root-cause analysis on AI agent traces},
   url    = {https://github.com/otrobonita/rootlab},
-  note   = {Release v1.0.0}
+  note   = {Release v1.1.0}
 }
 ```
 
