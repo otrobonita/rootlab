@@ -48,9 +48,9 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
   - Check: `npm run verify:fast`
   - Done when: G1 to G8 pass with the exact four-decimal figures.
 
-- [ ] **Task 4. Blind folder with the OTLP projection (`PRF-BLD-001..006`)**
+- [x] **Task 4. Blind folder with the OTLP projection (`PRF-BLD-001..006`)**
   - Scope: `src/core/blind.ts`, `tests/blind-folder.test.ts`.
-  - [ ] Failing tests first: no fault type, scenario name, decoy or answer-key key anywhere under the folder; cases sorted by
+  - [x] Failing tests first: no fault type, scenario name, decoy or answer-key key anywhere under the folder; cases sorted by
     `bundle_id`; annotated bundles refused without `--allow-annotated`; `held_out` written; OTLP copied byte for byte
     (PRF-ACC-002).
   - Check: `npm run verify:fast`
