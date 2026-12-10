@@ -42,6 +42,7 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **New: a second CI job on Windows**, which runs the file checks, the tests and the documented commands in PowerShell.
 - **New: the system map** (`docs/system-map.html`), `CITATION.cff`, issue forms for a bug and a proposal, and Discussions for
   questions.
+- Fixed: CI shows the SHA-256 of each release file at a tag. Before, the step passed but left the hash out.
 - Fixed: the pre-push hook is set with `git config core.hooksPath rootplant/.githooks`. With the path given before, it never ran.
 
 ## v1.0.0 — 2026-12-07
