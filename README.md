@@ -53,6 +53,20 @@ before Rootproof, which is in the next one.
 
 The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## How to cite
+
+GitHub's **Cite this repository** gives a reference from [CITATION.cff](CITATION.cff). A result is only repeatable with the
+version beside it, so name the release tag or the commit you used, and for a dataset its name and version:
+
+```bibtex
+@software{rootlab,
+  author = {Karlsson, Jesper},
+  title  = {Rootlab: open tools for testing root-cause analysis on AI agent traces},
+  url    = {https://github.com/otrobonita/rootlab},
+  note   = {Release v1.0.0}
+}
+```
+
 ## Licence
 
 Code, schemas and the format specification: Apache License 2.0 ([LICENSE](LICENSE)). The names Rootlab, Rootplant, Rootgarden and Rootproof

@@ -1,0 +1,21 @@
+# How to cite Rootlab. GitHub reads this file for "Cite this repository".
+# No version is typed here: name the release tag (vX.Y.Z) or the commit you used, and for a dataset its name and version.
+cff-version: 1.2.0
+message: "If you use Rootlab, its bundles or its scoring rules, please cite it, and name the release tag or the commit you used."
+type: software
+title: "Rootlab: open tools for testing root-cause analysis on AI agent traces"
+abstract: "Rootlab makes traces of AI agent systems with a fault planted in them, keeps the answer key beside them, and scores a tool's answers against it by public rules. It holds the bundle format, the generator Rootplant and the scorer Rootproof."
+authors:
+  - family-names: Karlsson
+    given-names: Jesper
+    alias: Otrobonita
+repository-code: "https://github.com/otrobonita/rootlab"
+url: "https://rootplant.ordinance.eu"
+license: Apache-2.0
+keywords:
+  - root-cause analysis
+  - causal inference
+  - OpenTelemetry
+  - AI agents
+  - benchmark
+  - synthetic data
