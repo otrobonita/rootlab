@@ -40,11 +40,11 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
   - [x] SHA-256 for Node and the browser; `fflate` reader with the limits; manifest and index checks.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 3. Scorer, canonical JSON and golden cases (`SC-001..006`)**
+- [x] **Task 3. Scorer, canonical JSON and golden cases (`SC-001..006`)**
   - Scope: `src/core/{wilson,scorer,canonical-json,markdown}.ts`, `tests/{wilson,name-matching,canonical-json,scorer-golden}.test.ts`.
-  - [ ] Failing tests first: the golden cases G1 to G8 of [`4-evaluation-plan.md`](4-evaluation-plan.md), Wilson intervals,
+  - [x] Failing tests first: the golden cases G1 to G8 of [`4-evaluation-plan.md`](4-evaluation-plan.md), Wilson intervals,
     rounding, RFC 8785 output, and the same bytes under other time zones and line endings (PRF-ACC-001, PRF-ACC-004..006).
-  - [ ] Every scorecard written is validated against `scorecard.schema.json` before it is written.
+  - [x] Every scorecard written is validated against `scorecard.schema.json` before it is written.
   - Check: `npm run verify:fast`
   - Done when: G1 to G8 pass with the exact four-decimal figures.
 
