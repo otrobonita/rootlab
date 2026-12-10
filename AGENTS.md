@@ -35,5 +35,7 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
 
 ## Checks
 
-From the repository root: `npm run check:repo` and `node rootplant/scripts/history-check.mjs --require-signed`.
-Inside `rootplant/`: `npm ci --ignore-scripts`, then `npm run verify`.
+From the repository root: `npm run setup` installs both packages without their install scripts, and `npm run verify` runs
+`check:repo` and the `verify` of `rootplant/` and of `rootproof/`. `npm run verify:fast` leaves out the builds and the browser
+test. Then `node rootplant/scripts/history-check.mjs --require-signed`.
+Inside one folder: `npm ci --ignore-scripts`, then `npm run verify`.

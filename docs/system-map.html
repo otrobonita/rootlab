@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-10',
-  commit: 'main at b5c669a',
+  commit: 'main at 00157f3',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -239,6 +239,7 @@ const MAP = {
       ['Tests', 'Unit, golden and command tests; a browser test under the security headers'],
       ['Audit', 'Known weaknesses in the packages; exceptions have an end date'],
       ['History', 'Every commit signed and signed off'],
+      ['From the root', '<code>npm run verify</code> runs check:repo and both folders\' checks, tests and builds; <code>verify:fast</code> leaves out the builds and the browser test'],
     ] },
     { title: 'Versions and releases', cols: ['What', 'How'], rows: [
       ['A release', 'A signed tag <code>vX.Y.Z</code> on <code>main</code>, placed by the owner; a release of all of Rootlab'],

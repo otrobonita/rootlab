@@ -6,6 +6,9 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "check:repo": "node scripts/check-repo.mjs"
+    "setup": "npm ci --ignore-scripts --prefix rootplant && npm ci --ignore-scripts --prefix rootproof",
+    "check:repo": "node scripts/check-repo.mjs",
+    "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof",
+    "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof"
   }
 }

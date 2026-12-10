@@ -23,6 +23,7 @@ stops and says so. Stop the other one first.
 | Task | PowerShell command |
 |---|---|
 | Everything a change must pass (typecheck, check, tests, build, browser test) | `npm run verify` |
+| The same without the build and the browser test | `npm run verify:fast` |
 | Run all tests | `npm test` |
 | Typecheck | `npm run typecheck` |
 | Production build (`dist/`, with licences and `sbom.cdx.json`) | `npm run build` |

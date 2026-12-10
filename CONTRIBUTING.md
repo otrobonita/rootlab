@@ -6,7 +6,8 @@ Thank you for helping. A change is welcome when it fits one of the folders in th
 2. Work on a branch of your fork and open a pull request. One purpose for each.
 3. Run the checks of the folder you changed: `npm run verify` in `rootplant/` or in `rootproof/`, and `npm run check:repo`
    at the root. Each folder is installed by itself, with `npm ci --ignore-scripts` in it. Rootproof's tests make bundles
-   with Rootplant's command, so install `rootplant/` too before you run them.
+   with Rootplant's command, so install `rootplant/` too before you run them. From the root, `npm run setup` installs both
+   and `npm run verify` runs everything; `npm run verify:fast` leaves out the builds and the browser test.
 4. Sign off each commit (`git commit -s`): this states the Developer Certificate of Origin (https://developercertificate.org/), that
    you wrote the change or have the right to submit it under the licence of the repository. There is no other agreement to sign.
    CI checks it with `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD`.
