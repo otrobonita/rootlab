@@ -18,53 +18,53 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
 
 ## Phase A: the scorer (step 2)
 
-- [ ] **Task 1. Scorecard schema, package and static checks**
+- [x] **Task 1. Scorecard schema, package and static checks**
   - Scope: `schema/scorecard.schema.json` (spec §4.1) with its copy in `rootplant/public/schemas/rootplant/v1/` and a line in
     `rootplant/tests/published-schemas.test.ts`; `rootproof/` with `package.json` (exact versions), `.npmrc`, `.nvmrc`,
     `tsconfig.json`, `LICENSE`, `NOTICE.md`, `README.md`, `SECURITY.md`, `AGENTS.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`,
     `scripts/version.mjs`, `scripts/compile-schemas.mjs`, `scripts/check.mjs`, `scripts/audit-check.mjs`.
   - Not: Rootplant's source, or `schema/answer.schema.json`.
-  - [ ] `compile-schemas.mjs` writes the validators to `src/cli/generated/`.
-  - [ ] `check.mjs` rules: `scorer-offline`, `no-html-strings`, `no-remote-urls`, `storage-documented`, `exact-versions`,
+  - [x] `compile-schemas.mjs` writes the validators to `src/cli/generated/`.
+  - [x] `check.mjs` rules: `scorer-offline`, `no-html-strings`, `no-remote-urls`, `storage-documented`, `exact-versions`,
     `schemas-compiled`, `version-from-git`.
   - Check: `cd rootproof; npm ci --ignore-scripts; npm run typecheck; npm run check; cd ..; npm run check:repo; cd rootplant; npm test`
   - Done when: both checks report no problem, the published-schemas test passes, and the compiled validator accepts a valid
     scorecard and refuses a held-out one with `index_args`.
 
-- [ ] **Task 2. Archive reader and bundle checks (`SC-003`, `PRF-SEC-004`)**
+- [x] **Task 2. Archive reader and bundle checks (`SC-003`, `PRF-SEC-004`)**
   - Scope: `src/core/{types,sha256,archive}.ts`, `tests/archive-safety.test.ts`.
-  - [ ] Failing tests first: zip slip (`../evil`), a link, more than 2,000 entries, inflated bytes past the limit with headers
+  - [x] Failing tests first: zip slip (`../evil`), a link, more than 2,000 entries, inflated bytes past the limit with headers
     that lie, a changed `traces.otlp.json`, a file listed in `manifest.json` that is missing, an entry not listed, a changed
     `index.json` digest, an extra archive beside `index.json` (PRF-ACC-003, PRF-ACC-008).
-  - [ ] A largest Rootplant bundle (800 flows, noisy) reads without hitting a limit.
-  - [ ] SHA-256 for Node and the browser; `fflate` reader with the limits; manifest and index checks.
+  - [x] A largest Rootplant bundle (800 flows, noisy) reads without hitting a limit.
+  - [x] SHA-256 for Node and the browser; `fflate` reader with the limits; manifest and index checks.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 3. Scorer, canonical JSON and golden cases (`SC-001..006`)**
+- [x] **Task 3. Scorer, canonical JSON and golden cases (`SC-001..006`)**
   - Scope: `src/core/{wilson,scorer,canonical-json,markdown}.ts`, `tests/{wilson,name-matching,canonical-json,scorer-golden}.test.ts`.
-  - [ ] Failing tests first: the golden cases G1 to G8 of [`4-evaluation-plan.md`](4-evaluation-plan.md), Wilson intervals,
+  - [x] Failing tests first: the golden cases G1 to G8 of [`4-evaluation-plan.md`](4-evaluation-plan.md), Wilson intervals,
     rounding, RFC 8785 output, and the same bytes under other time zones and line endings (PRF-ACC-001, PRF-ACC-004..006).
-  - [ ] Every scorecard written is validated against `scorecard.schema.json` before it is written.
+  - [x] Every scorecard written is validated against `scorecard.schema.json` before it is written.
   - Check: `npm run verify:fast`
   - Done when: G1 to G8 pass with the exact four-decimal figures.
 
-- [ ] **Task 4. Blind folder with the OTLP projection (`PRF-BLD-001..006`)**
+- [x] **Task 4. Blind folder with the OTLP projection (`PRF-BLD-001..006`)**
   - Scope: `src/core/blind.ts`, `tests/blind-folder.test.ts`.
-  - [ ] Failing tests first: no fault type, scenario name, decoy or answer-key key anywhere under the folder; cases sorted by
+  - [x] Failing tests first: no fault type, scenario name, decoy or answer-key key anywhere under the folder; cases sorted by
     `bundle_id`; annotated bundles refused without `--allow-annotated`; `held_out` written; OTLP copied byte for byte
     (PRF-ACC-002).
   - Check: `npm run verify:fast`
 
-- [ ] **Task 5. Compare (`RF-001..006`, `RF-011`, `RF-012`)**
+- [x] **Task 5. Compare (`RF-001..006`, `RF-011`, `RF-012`)**
   - Scope: `src/core/compare.ts`, `tests/compare-intervals.test.ts`.
-  - [ ] Failing tests first: refuse a different `scoring_version` or `bundles_sha256`; overlapping intervals share a tier,
+  - [x] Failing tests first: refuse a different `scoring_version` or `bundles_sha256`; overlapping intervals share a tier,
     also through a third tool, with no rank number (PRF-ACC-007); deltas between versions of one tool.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 6. The command, one file, and CI**
+- [x] **Task 6. The command, one file, and CI**
   - Scope: `src/cli/{args,banner,commands}.ts`, `bin/rootproof.mjs`, `scripts/build-cli.mjs`, `tests/{cli,cli-single-file}.test.ts`,
     steps for `rootproof/` in the job `check` of `.github/workflows/rootplant.yml`.
-  - [ ] Failing tests first: `list`, `prepare`, `score`, `compare`, `validate`; `--json` the same bytes (`CLI-023`); files whole
+  - [x] Failing tests first: `list`, `prepare`, `score`, `compare`, `validate`; `--json` the same bytes (`CLI-023`); files whole
     or not at all (`CLI-042`); `--force` (`CLI-041`); exit codes 0, 1 and 2; `--held-out` with `--unseen` refused; the banner
     left out under `NO_COLOR`, a pipe and `--json`; `dist-cli/rootproof.mjs` the same bytes when built twice.
   - Check: `npm run verify`
