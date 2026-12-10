@@ -38,6 +38,6 @@ spec is [`../specs/rootproof-spec.md`](../specs/rootproof-spec.md); the order of
 
 ## Versions
 
-- The version of Rootproof comes from Git: a commit that carries a tag `rootproof-vX.Y.Z` is that version, any other commit
+- The version of Rootproof comes from Git: a commit that carries a release tag `vX.Y.Z` of Rootlab is that version, any other commit
   is its short id (`scripts/version.mjs`). `package.json` stays at `0.0.0`.
 - The versions of the formats stay in the data: `scorecard_version`, `scoring_version`, `answer_version`, `blind_version`.

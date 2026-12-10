@@ -28,20 +28,19 @@ Besides a different `scoring_version` or `bundles_sha256`, `compare` refuses sco
   something of the held-out set.
 - **Where:** `compare.ts`; `rootproof/tests/compare-intervals.test.ts`.
 
-## D-003 How releases are tagged (Open)
+## D-003 How releases are tagged (Kept)
 
-A tag names a release of a program, and only a program that is released gets one: `rootplant`, `rootproof`, later `rootgarden`.
-`compare` is a verb of `rootproof` and gets no tag of its own. The formats are versioned inside the data
-(`scoring_version`, `scorecard_version`, `answer_version`, `blind_version`) and in the schema paths
-(`schemas/rootplant/v1/`), never by a tag.
+Rootlab is released as a whole. A release is a signed tag `vX.Y.Z` on a commit of `main`, the GitHub default, and Rootplant and
+Rootproof report the same version. There are no tags per program (`rootproof-v*`, `rootplant-v*`), and no tag for `compare` or for
+the rules: the formats are versioned inside the data (`scoring_version`, `scorecard_version`, `answer_version`, `blind_version`) and
+in the schema paths (`schemas/rootplant/v1/`).
 
-- **Now:** Rootproof is tagged `rootproof-vX.Y.Z`, the name of its folder, package and command
-  (`rootproof/scripts/version.mjs`). Rootplant is tagged `vX.Y.Z`; `v1.0.0` is a Rootplant release.
-- **A fault to fix whatever is decided:** Rootplant's `scripts/version.mjs` reads any tag on the commit
-  (`git describe --tags --exact-match`, without `--match`). A commit that carries only `rootproof-v0.1.0` would make Rootplant
-  report its version as `rootproof-v0.1.0`. It must read only its own tags.
-- **Open:** whether Rootplant's next releases are tagged `rootplant-vX.Y.Z`, so that every program is tagged by its own name.
-  `v1.0.0` stays as it is: a published tag is never moved or renamed.
+- **Why:** one repository, one release line. `v1.0.0` already names a release of Rootlab, and a published tag is never moved or
+  renamed. `v1.0.0` came before Rootproof, which is in the next release.
+- **Where:** `rootplant/scripts/version.mjs` and `rootproof/scripts/version.mjs` read only tags that match `v[0-9]*`, so another
+  tag on a commit never becomes a version. `rootproof/tests/version.test.ts` checks it.
+- **Open:** the release workflow builds and attaches only `rootplant.mjs`. Attaching `rootproof.mjs` too is a step for the next
+  release.
 
 ## D-004 Negative controls in the splits (Kept; now in `scoring.md`)
 
@@ -85,14 +84,14 @@ Without `--allow-annotated`, `prepare` refuses an annotated bundle with `invalid
 - **Why:** the command keeps the same shape when the baseline comes; an empty list says more than an unknown word.
 - **Where:** `commands.ts`.
 
-## D-009 `prepare --force` removes what an earlier run left in `cases/` (Kept; test missing)
+## D-009 `prepare --force` removes what an earlier run left in `cases/` (Kept)
 
 With `--force`, files under `<out>/cases/` that this run does not write are removed. Nothing outside `<out>/cases/` and
 `<out>/blind-index.json` is touched. Without `--force`, `prepare` refuses a folder that is not empty (`exists`, exit 2).
 
 - **Why:** otherwise a case of an earlier set stays in the blind folder and the tool answers it as part of this one.
-- **Where:** `commands.ts`.
-- **Open:** no test covers the removal yet; one belongs in `rootproof/tests/cli.test.ts`.
+- **Where:** `commands.ts`. Tested in `rootproof/tests/cli.test.ts` (PRF-ACC-002): a set of ten cases, then `--force` with one,
+  leaves only that one's files under `cases/`.
 
 ## D-010 The banner (Kept)
 
