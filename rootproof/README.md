@@ -159,6 +159,20 @@ version from Git and the licences of the packages in it.
 node dist-cli\rootproof.mjs --help
 ```
 
+From the release after `v1.0.0` on, each release carries that file as `rootproof.mjs`, with its hash in
+`rootproof.mjs.sha256`. Download both from the release, check the hash, then run it. In PowerShell:
+
+```powershell
+(Get-FileHash rootproof.mjs -Algorithm SHA256).Hash.ToLower() -eq (Get-Content rootproof.mjs.sha256).Split(" ")[0]
+```
+
+```powershell
+node rootproof.mjs --version
+```
+
+In a POSIX shell: `sha256sum -c rootproof.mjs.sha256`. A maintainer builds the two files at a release tag with
+`npm run release:cli`; CI builds them again for the same tag and shows the hash, so the two can be compared.
+
 ## Checks
 
 | Task | PowerShell command |

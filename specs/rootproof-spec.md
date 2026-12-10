@@ -505,6 +505,12 @@ check or scoring failed (`invalid_archive`, `invalid_bundle`, `invalid_answer`, 
 Like Rootplant (`RP-CLI-009`), `npm run build:cli` in `rootproof/` writes `dist-cli/rootproof.mjs`: one file for Node.js 22 or
 later, with its Git version and the licences of the packages in it.
 
+Like Rootplant's (`RP-CLI-039`), the file reaches someone without a checkout attached to the GitHub release of a signed tag
+`vX.Y.Z`. `npm run release:cli` in `rootproof/` MUST build `dist-cli/rootproof.mjs` and `dist-cli/rootproof.mjs.sha256`, in the
+format of `sha256sum`, and MUST refuse unless the checkout is at such a tag with nothing changed. The hash has a file of its own
+because the release holds Rootplant's `SHA256SUMS`, which names `rootplant.mjs` alone. The script publishes nothing: the owner
+attaches the files. CI MUST build the same file for every pushed release tag and show its SHA-256.
+
 ---
 
 ## 8. The app (phase C)

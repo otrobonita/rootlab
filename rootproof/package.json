@@ -20,6 +20,7 @@
     "verify:fast": "npm run typecheck && npm run check && npm test",
     "verify": "npm run verify:fast && npm run build:cli",
     "build:cli": "node scripts/build-cli.mjs",
+    "release:cli": "node scripts/release-cli.mjs",
     "rootproof": "node bin/rootproof.mjs"
   },
   "dependencies": {
