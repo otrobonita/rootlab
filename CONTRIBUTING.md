@@ -16,7 +16,11 @@ or a change you mean to make goes to an issue.
    CI checks it with `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD`.
 
 You do not need a signing key. A maintainer lands your change in commits they sign, with you as the author and your
-sign-off kept, and then closes the pull request. How the maintainers sign is in [rootplant/CONTRIBUTING.md](rootplant/CONTRIBUTING.md).
+sign-off kept, and then closes the pull request with a comment that names those commits. GitHub then shows the pull request
+as closed, not as merged. That is not a refusal: the change is on `main`, you are the author of its commits, and they count
+as yours on GitHub. It is done this way because every commit on `main` carries a maintainer's signature, and GitHub's merge
+buttons would sign in GitHub's name or not at all. How the maintainers sign is in
+[rootplant/CONTRIBUTING.md](rootplant/CONTRIBUTING.md).
 
 You may not add a published dataset, a held-out set, or an answer key for either in a pull request. Datasets go through the
 maintainers, with a manifest and a Hugging Face upload.

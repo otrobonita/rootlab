@@ -1,3 +1,6 @@
+<!-- A maintainer lands a contributor's pull request in commits they sign, with you as the author, and then closes it.
+     Closed with a comment that names the commits means landed, not refused (CONTRIBUTING.md). -->
+
 ## What changes
 
 <!-- One or two sentences. One pull request has one purpose. -->
