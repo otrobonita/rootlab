@@ -26,5 +26,6 @@
 - [ ] `npm run audit` reports no moderate or worse vulnerability
 - [ ] Each commit is signed off (`git commit -s`), and `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD` passes
 - [ ] The spec, `NOTICE.md` and `SECURITY.md` say what the code now does
+- [ ] `CHANGELOG.md` has a line under *Unreleased*, if a format, a rule, a command or a release file changed
 - [ ] The change holds no secret, no personal data and no path of a computer
 - [ ] I am responsible for this change, whatever tools helped make it.

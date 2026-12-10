@@ -73,6 +73,8 @@ Without a checkout, each release of Rootplant carries the `rootplant` command as
 [rootplant/README.md](rootplant/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
 before Rootproof, which is in the next one.
 
+What changed between releases, formats and rules first: [CHANGELOG.md](CHANGELOG.md).
+
 Questions, ideas and results on the published sets: [Discussions](https://github.com/otrobonita/rootlab/discussions). Bugs:
 [issues](https://github.com/otrobonita/rootlab/issues). The rules for a change are in [AGENTS.md](AGENTS.md). Contributions:
 [CONTRIBUTING.md](CONTRIBUTING.md).

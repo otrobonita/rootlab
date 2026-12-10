@@ -1,0 +1,59 @@
+# Changelog
+
+What changed between releases of Rootlab, written by hand for whoever uses it: a tool author who reads the formats, and a
+person who runs the commands. A release is a tag `vX.Y.Z` of the whole repository. The full text of a release is in
+[`release-notes/`](release-notes/).
+
+Each release has two parts. **Formats and rules** comes first, because a change there can change what a tool must write or what
+a score means: the bundle format, the answer format, the scoring rules, the scorecard and the comparison, each with its own
+version inside the data. **Tools** is everything else. A change that makes an older file or an older score unusable is marked
+**Breaking**.
+
+A change that touches a file in `schema/`, a command or a release file adds a line under *Unreleased* in the same pull request.
+
+## Unreleased
+
+### Formats and rules
+
+- **New: the answer format, `answer_version` 0.1** (`schema/answer.schema.json`). How a tool writes down what it suspects for one
+  bundle: suspects most likely first, or `nothing_found`, or `error`.
+- **New: the scoring rules, `scoring_version` 0.2** (`schema/scoring.md`). Which names match the cause, AC@1, AC@3 and MRR for
+  components and for services, false alarms on negative controls, the splits, and what a scorecard must name. Below 1.0 a rule
+  or a name may still change, and a scorecard is compared only with one of the same `scoring_version`.
+  - 0.1 was the first draft and was never in a release.
+  - 0.2 added: a `bundle_id` answered twice counts the files that do not fit too; one scorecard is one tool and one adapter; the
+    hash of the set; the canonical JSON form (RFC 8785, sorted splits and rows); and what a scorecard of a
+    held-out set may hold, which leaves out the arguments of `index.json`.
+  - 0.2 now also states how a negative control counts in the splits. The scorer did this from the start, so no score changes.
+- **New: the scorecard, `scorecard_version` 0.1** (`schema/scorecard.schema.json`).
+- **New: the comparison, `comparison_version` 0.1** (`schema/comparison.schema.json`). A tier in it has labels and no rank.
+- **New: the blind folder, `blind_version` 0.1**: what `rootproof prepare` writes for a tool to read (`query.json`,
+  `blind-index.json`).
+- The bundle format, the scenario, the answer key, the index, the template and the taxonomy are unchanged from `v1.0.0`.
+
+### Tools
+
+- **New: Rootproof, the scorer** (`rootproof/`). The `rootproof` command checks bundles, writes the blind folder, scores answers
+  into a scorecard, compares scorecards in tiers, and validates each of its files. It runs from a checkout, and from this release
+  on as one file, `rootproof.mjs`, with its hash in `rootproof.mjs.sha256`, beside `rootplant.mjs`.
+- **Releases are of all of Rootlab.** One tag `vX.Y.Z` names the version of Rootplant and of Rootproof.
+- **New: a Python notebook** from bundles to a scorecard with pandas (`examples/python/`).
+- **New: `npm run setup`, `verify` and `verify:fast` at the root**, for both packages at once.
+- **New: a second CI job on Windows**, which runs the file checks, the tests and the documented commands in PowerShell.
+- **New: the system map** (`docs/system-map.html`), `CITATION.cff`, issue forms for a bug and a proposal, and Discussions for
+  questions.
+- Fixed: the pre-push hook is set with `git config core.hooksPath rootplant/.githooks`. With the path given before, it never ran.
+
+## v1.0.0 — 2026-12-07
+
+The first release: [release notes](release-notes/v1.0.0.md).
+
+### Formats and rules
+
+- The bundle format, version 1 (`schema/bundle-format.md`), with the JSON Schemas of a scenario, an answer key
+  (`ground-truth.json`), a bundle index, a template and the taxonomy.
+
+### Tools
+
+- Rootplant, the generator: the browser app and the `rootplant` command, also as one file, `rootplant.mjs`, with `SHA256SUMS`.
+- The published development set `rootplant-dev-v1`, as a manifest here and its bytes on Hugging Face.
