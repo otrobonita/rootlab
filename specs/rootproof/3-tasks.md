@@ -18,14 +18,14 @@ tasks done and the next command go in `CONTINUE.md`, which is never committed.
 
 ## Phase A: the scorer (step 2)
 
-- [ ] **Task 1. Scorecard schema, package and static checks**
+- [x] **Task 1. Scorecard schema, package and static checks**
   - Scope: `schema/scorecard.schema.json` (spec §4.1) with its copy in `rootplant/public/schemas/rootplant/v1/` and a line in
     `rootplant/tests/published-schemas.test.ts`; `rootproof/` with `package.json` (exact versions), `.npmrc`, `.nvmrc`,
     `tsconfig.json`, `LICENSE`, `NOTICE.md`, `README.md`, `SECURITY.md`, `AGENTS.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`,
     `scripts/version.mjs`, `scripts/compile-schemas.mjs`, `scripts/check.mjs`, `scripts/audit-check.mjs`.
   - Not: Rootplant's source, or `schema/answer.schema.json`.
-  - [ ] `compile-schemas.mjs` writes the validators to `src/cli/generated/`.
-  - [ ] `check.mjs` rules: `scorer-offline`, `no-html-strings`, `no-remote-urls`, `storage-documented`, `exact-versions`,
+  - [x] `compile-schemas.mjs` writes the validators to `src/cli/generated/`.
+  - [x] `check.mjs` rules: `scorer-offline`, `no-html-strings`, `no-remote-urls`, `storage-documented`, `exact-versions`,
     `schemas-compiled`, `version-from-git`.
   - Check: `cd rootproof; npm ci --ignore-scripts; npm run typecheck; npm run check; cd ..; npm run check:repo; cd rootplant; npm test`
   - Done when: both checks report no problem, the published-schemas test passes, and the compiled validator accepts a valid

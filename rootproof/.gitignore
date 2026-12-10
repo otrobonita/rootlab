@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-cli/
+coverage/
+
+# Environment and secrets: never commit
+.env
+.env*
+!.env.example
+
+# Logs and local scratch
+*.log
+*.part
+tmp/
+CONTINUE.md
