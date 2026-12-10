@@ -19,7 +19,8 @@ spec is [`../specs/rootproof-spec.md`](../specs/rootproof-spec.md); the order of
 
 ## Work
 
-- Run `npm run verify` before every commit: typecheck, the file check, the tests and the one-file command.
+- Run `npm run verify` before every commit: typecheck, the file check, the tests and the one-file command. The tests
+  make bundles with Rootplant's command, so `../rootplant/` must be installed too (`npm ci --ignore-scripts` there).
 - A test first, then the code. Never weaken a rule of `scripts/check.mjs`, loosen a gate of
   [`../specs/rootproof/4-evaluation-plan.md`](../specs/rootproof/4-evaluation-plan.md), or skip a failing test.
 - The scorer runs no tool, starts no process and opens no connection (`SC-005`, rule `scorer-offline`). An adapter is a

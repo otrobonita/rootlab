@@ -43,10 +43,12 @@ git config gpg.ssh.program "C:/Windows/System32/OpenSSH/ssh-keygen.exe"
 ### Check before every push
 
 ```bash
-git config core.hooksPath .githooks
+git config core.hooksPath rootplant/.githooks
 ```
 
-The `pre-push` hook in `.githooks/` runs `npm run check` and the history check with signatures before every push.
+The path counts from the top of the repository, where git runs a hook. The `pre-push` hook in `.githooks/` runs the
+check of the whole repository, `npm run check` of this folder and the history check with signatures before every push.
+After a change in `rootproof/`, run its `npm run verify` yourself: the hook does not.
 
 ### Sharing the repository
 

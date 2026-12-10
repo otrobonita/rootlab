@@ -1,10 +1,12 @@
 # Contributing
 
-Thank you for helping. A change is welcome when it fits one of the four folders and keeps the rules in [AGENTS.md](AGENTS.md).
+Thank you for helping. A change is welcome when it fits one of the folders in the table of the [README](README.md) and keeps the rules in [AGENTS.md](AGENTS.md).
 
 1. Open an issue first for anything larger than a fix, so that the direction is agreed before the work.
 2. Work on a branch of your fork and open a pull request. One purpose for each.
-3. Run the checks of the folder you changed (`npm run verify` in `rootplant/`, `npm run check:repo` at the root).
+3. Run the checks of the folder you changed: `npm run verify` in `rootplant/` or in `rootproof/`, and `npm run check:repo`
+   at the root. Each folder is installed by itself, with `npm ci --ignore-scripts` in it. Rootproof's tests make bundles
+   with Rootplant's command, so install `rootplant/` too before you run them.
 4. Sign off each commit (`git commit -s`): this states the Developer Certificate of Origin (https://developercertificate.org/), that
    you wrote the change or have the right to submit it under the licence of the repository. There is no other agreement to sign.
    CI checks it with `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD`.

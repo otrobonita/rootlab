@@ -10,7 +10,7 @@ Before you change anything, read [AGENTS.md](AGENTS.md): the rules for a change,
 
 ## Quick start (PowerShell)
 
-From the repository root:
+From this folder (`rootplant/`):
 
 ```powershell
 npm ci --ignore-scripts
