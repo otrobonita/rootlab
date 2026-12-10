@@ -50,12 +50,13 @@ normative spec is [specs/root-plant-spec.md](specs/root-plant-spec.md).
 
 ## Versions
 
-- The version of Rootplant comes from Git and from nowhere else: a commit that carries a tag is that tag, and any other commit
+- The version of Rootplant comes from Git and from nowhere else: a commit that carries a release tag `vX.Y.Z` is that version, and any other commit
   is its short id (`scripts/version.mjs`). The build gives it to the code (`src/core/version.ts`), to the offline cache's
   name and to the bill of materials.
 - No version number is typed by hand. `package.json` stays at `0.0.0`. `npm run check` (rule `version-from-git`) fails on a
   typed one.
-- A release is a signed tag `vX.Y.Z` on a commit of `main`, placed by the owner. No tag is made for the past.
+- A release is a signed tag `vX.Y.Z` on a commit of `main`, placed by the owner. It is a release of all of Rootlab: Rootplant and
+  Rootproof carry the same version. No tag is made for the past.
 - The version of a data format stays in the data, because whoever reads the file later has no Git to ask: `schema_version`, `manifest_version`, the version of the semantic conventions.
 
 ## Pull requests

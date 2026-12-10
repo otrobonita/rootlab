@@ -1,5 +1,6 @@
-// The version of Rootproof comes from Git and from nowhere else (AGENTS.md). A commit that carries a tag `rootproof-vX.Y.Z` is
-// that version; any other commit is its short id. Rootplant's tags (`vX.Y.Z`) name Rootplant's releases, not this package's.
+// The version of Rootproof comes from Git and from nowhere else (AGENTS.md). A commit that carries a release tag `vX.Y.Z` is
+// that version, without the v; any other commit is its short id. Every release tag names a release of all of Rootlab, Rootplant
+// and Rootproof alike, and other tags are not read.
 // Nothing in the repository holds a version number that a person typed.
 //
 // The command reads it once (bin/rootproof.mjs) and the build writes it into the one-file command (scripts/build-cli.mjs).
@@ -23,7 +24,7 @@ const git = (args) => {
 export function gitVersion(env = process.env) {
   const given = env.ROOTPROOF_VERSION?.trim();
   if (given && SAFE.test(given)) return given;
-  const tag = git(['describe', '--tags', '--exact-match', '--match', 'rootproof-v*', 'HEAD']).replace(/^rootproof-v/, '');
+  const tag = git(['describe', '--tags', '--exact-match', '--match', 'v[0-9]*', 'HEAD']).replace(/^v/, '');
   const commit = git(['rev-parse', '--short=7', 'HEAD']);
   const version = tag || commit;
   if (!version || !SAFE.test(version)) return 'unversioned';

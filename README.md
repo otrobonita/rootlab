@@ -47,8 +47,8 @@ npm run rootproof -- score --bundles ../rootplant/bundles --answers answers --ou
 ```
 
 Without a checkout, each release of Rootplant carries the `rootplant` command as one file that needs only Node.js: see
-[rootplant/README.md](rootplant/README.md#without-a-checkout). The tags `vX.Y.Z` are Rootplant's releases; Rootproof has none
-yet.
+[rootplant/README.md](rootplant/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
+before Rootproof, which is in the next one.
 
 The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
