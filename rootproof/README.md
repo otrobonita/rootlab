@@ -11,16 +11,120 @@ It never runs the tool it scores: a tool reads a **blind folder**, which holds t
 nothing of the answer key, and writes its answers; Rootproof reads those answers afterwards. The specification is
 [`specs/rootproof-spec.md`](../specs/rootproof-spec.md).
 
-## Quick start (PowerShell)
+## Status
 
-From this folder:
+Phase A of [the spec](../specs/rootproof-spec.md) is done: the `rootproof` command. What works, and is tested on golden cases
+whose figures are worked out by hand ([`4-evaluation-plan.md`](../specs/rootproof/4-evaluation-plan.md)):
+
+- checking bundles against their manifests and `index.json`, with fixed limits against harmful archives;
+- the blind folder a tool reads, holding the OpenTelemetry files and the outcome to explain;
+- scoring by [`scoring.md`](../schema/scoring.md) 0.2 into a scorecard, with a 95 % Wilson interval on every share;
+- comparing scorecards of one set in tiers, never ranking tools whose intervals overlap;
+- held-out sets, whose scorecards hold the totals only.
+
+Not yet:
+
+- **No release.** Run it from a checkout, or build the one-file command yourself ([below](#without-a-checkout)). Releases will be
+  tagged `rootproof-vX.Y.Z`; the tag `v1.0.0` in this repository is a release of Rootplant.
+- **The rules may change.** `scoring.md` is at 0.2: below 1.0 a rule or a name may still change. Every scorecard carries its
+  `scoring_version`, and scorecards of different versions are never compared.
+- **No baseline, no tabular projection and no adapters** yet (phase B), and **no app** (phase C). A tool that does not write
+  answers itself needs a small program of your own that turns its output into answers.
+
+Which document says what: [`rootproof-spec.md`](../specs/rootproof-spec.md) is the specification to build from. It expands
+the requirements of the scorer, the adapters and the app, each in a spec of its own
+([`next-steps.md`](../specs/next-steps.md)), and its plan, tasks and tests are in [`specs/rootproof/`](../specs/rootproof/).
+The rules decided while building that no other document states are in
+[`5-decisions.md`](../specs/rootproof/5-decisions.md).
+
+## From bundles to a scorecard (PowerShell)
+
+From this folder, once:
 
 ```powershell
 npm ci --ignore-scripts
-npm run rootproof -- prepare --bundles ..\set1 --out blind
-npm run rootproof -- score --bundles ..\set1 --answers answers --set my-set --out card
-npm run rootproof -- compare --scorecards card\scorecard.json,other\scorecard.json --out cmp
 ```
+
+**1. Get bundles.** Make them with [Rootplant](../rootplant/README.md), or download a published set
+([`datasets/`](../datasets/)). Here, two bundles in `..\set1`.
+
+**2. Write the blind folder** the tool under test reads:
+
+```powershell
+npm run rootproof -- prepare --bundles ..\set1 --out blind
+```
+
+```text
+blind/
+  blind-index.json
+  cases/47e04b13d4d0/query.json
+  cases/47e04b13d4d0/traces.otlp.json
+  cases/47e04b13d4d0/logs.otlp.json
+  cases/504d46df22f6/...
+```
+
+Each `query.json` names the bundle and the outcome to explain, and nothing of the answer key:
+
+```json
+{"blind_version":"0.1","bundle_id":"47e04b13d4d0","projection":"otlp","target_outcome":"policy_agent.credit.decision=deny"}
+```
+
+**3. Let the tool answer.** For every case it writes one answer ([`answer.schema.json`](../schema/answer.schema.json)): the
+components it suspects, most likely first, by names it read in the telemetry. The file name is free.
+
+```json
+{
+  "answer_version": "0.1",
+  "bundle_id": "47e04b13d4d0",
+  "target_outcome": "policy_agent.credit.decision=deny",
+  "tool": { "name": "example-rca", "version": "0.3.0" },
+  "status": "found",
+  "suspects": [
+    { "component": "tool:sanctions_list_sync", "reason": "credit.sanctions_list_age_h jumps from about 2 to 27 hours" },
+    { "component": "kyc-agent" }
+  ]
+}
+```
+
+A tool that looked and found nothing answers `"status": "nothing_found"` with no suspects; that is a valid answer, and the right
+one on a negative control. Check the answers before scoring:
+
+```powershell
+npm run rootproof -- validate answers
+```
+
+**4. Score:**
+
+```powershell
+npm run rootproof -- score --bundles ..\set1 --answers answers --set set1 --out card
+```
+
+`card/scorecard.json` holds every figure; `card/scorecard.md` shows them. Here the tool named the cause first in one bundle, and
+in the other named a decoy first and the cause second:
+
+```text
+| Figure  | Share (count) [95 % Wilson]       |
+|---------|-----------------------------------|
+| AC@1    | 0.5000 (1 of 2) [0.0945, 0.9055]  |
+| AC@3    | 1.0000 (2 of 2) [0.3424, 1.0000]  |
+| MRR     | 0.7500                            |
+| Misled  | 0.5000 (1 of 2) [0.0945, 0.9055]  |
+```
+
+The interval is the point: with two bundles, a share of one half could be anything from about a tenth to nine tenths. A set of a
+few hundred bundles gives intervals narrow enough to tell tools apart. [`scoring.md`](../schema/scoring.md) defines every
+figure.
+
+**5. Compare** two or more scorecards of the same set:
+
+```powershell
+npm run rootproof -- compare --scorecards card,other-card --out compared
+```
+
+Tools whose intervals overlap, directly or through another tool, share a **tier**, and a tier has no order: the data cannot tell
+them apart. `compared/comparison.json` follows [`comparison.schema.json`](../schema/comparison.schema.json).
+
+## The verbs
 
 | Verb | Does |
 |---|---|
@@ -28,7 +132,7 @@ npm run rootproof -- compare --scorecards card\scorecard.json,other\scorecard.js
 | `prepare` | Checks bundles and writes a blind folder for a tool to read |
 | `score` | Scores a folder of answers against a folder of bundles |
 | `compare` | Lays two or more scorecards of one set side by side, without ranking figures whose intervals overlap |
-| `validate` | Checks an answer, a folder of answers or a scorecard against its schema |
+| `validate` | Checks an answer, a folder of answers, a scorecard or a comparison against its schema |
 
 `rootproof <verb> --help` lists every flag. Every verb takes `--json`.
 

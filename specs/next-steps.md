@@ -13,7 +13,7 @@ exists and what it holds to is in [vision.md](vision.md).
 | The rules | How a bundle, an answer and a scorecard are written, and how an answer is scored | `schema/` |
 | **Rootplant** | Makes the challenges: bundles of traces with a planted fault and its answer key | `rootplant/` |
 | **Rootgarden** | Shows what grew: a bundle's traces, and on request its planted fault, its answer key and a tool's answer | planned |
-| **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`: the command in progress, the app planned |
+| **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`: the command works (phase A), the app planned |
 | Datasets | Published sets as manifests, held-out sets as a description and a hash | `datasets/` |
 
 The rules are not owned by Rootproof. They live in `schema/`, so that anyone can score a tool without our code and check our
@@ -24,7 +24,7 @@ scorer against them.
 | # | Work | Delivers | Specification | Status |
 | --- | --- | --- | --- | --- |
 | 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Draft |
-| 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |
+| 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Phase A done: the command; baseline next |
 | 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md) | Draft |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |
 | 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |
