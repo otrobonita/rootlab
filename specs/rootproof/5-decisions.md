@@ -7,16 +7,17 @@ then points to it.
 
 Status: **Kept** is in force and tested. **Open** waits for a decision of the owner.
 
-## D-001 The comparison file has no schema yet (Open)
+## D-001 The comparison file has a schema of its own (Kept)
 
 `rootproof compare` writes `comparison.json` with `comparison_version`, `scoring_version`, `bundles_sha256`,
 `dataset {name, kind}`, the Rootplant versions of the scorecards, and for each figure the direction that is better, each
 scorecard's share with its Wilson interval, and the tiers.
 
-- **Why:** the spec asks for a schema of the scorecard and says nothing of the comparison.
-- **Open:** a `schema/comparison.schema.json`, checked by `compare` as `score` checks the scorecard, before anyone reads the file
-  by machine.
-- **Where:** `rootproof/src/core/compare.ts`.
+- **Why:** the spec asks for a schema of the scorecard and says nothing of the comparison. A file that others read by machine
+  needs a contract, and the schema also holds the rule that a tier has no rank: a tier with a rank is not valid.
+- **Where:** [`../../schema/comparison.schema.json`](../../schema/comparison.schema.json) (0.1), published beside the other
+  schemas. `compare` checks what it writes against it, as `score` checks the scorecard, and `validate` checks a comparison
+  file. `rootproof/src/core/compare.ts`; `rootproof/tests/compare-intervals.test.ts`.
 
 ## D-002 Compare refuses scorecards of different kinds of set (Kept)
 

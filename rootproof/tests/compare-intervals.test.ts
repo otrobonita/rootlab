@@ -111,6 +111,17 @@ describe('compare', () => {
     expect(markdown).toContain('+0.1000');
   });
 
+  it('writes a comparison that is valid against comparison.schema.json, and the schema holds no rank', () => {
+    const a = withAc1({ name: 'tool-a', version: '1.0' }, 6);
+    const b = withAc1({ name: 'tool-a', version: '2.0' }, 7);
+    const { comparison } = compare([{ file: 'a.json', value: a }, { file: 'b.json', value: b }], validators);
+    expect(validators.comparison(comparison), JSON.stringify(validators.comparison.errors)).toBe(true);
+    expect(comparison.versions).toHaveLength(1);
+    const ranked = structuredClone(comparison) as unknown as { figures: { ac_at_1: { tiers: Array<Record<string, unknown>> } } };
+    ranked.figures.ac_at_1.tiers[0]!.rank = 1;
+    expect(validators.comparison(ranked)).toBe(false);
+  });
+
   it('labels two scorecards of one tool version apart', () => {
     const a = scorecard({ name: 'tool-a', version: '1.0' });
     const { comparison } = compare([{ file: 'a.json', value: a }, { file: 'b.json', value: a }], validators);

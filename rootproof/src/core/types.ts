@@ -12,6 +12,7 @@ export type Validator = ((data: unknown) => boolean) & {
 export interface Validators {
   answer: Validator;
   scorecard: Validator;
+  comparison: Validator;
   groundTruth: Validator;
   bundleIndex: Validator;
 }

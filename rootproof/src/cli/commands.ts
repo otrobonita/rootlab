@@ -14,6 +14,7 @@ import { score, ScoreError, type NamedBytes, type SetKind } from '../core/scorer
 import type { Validator, Validators } from '../core/types.ts';
 import { shareText } from '../core/markdown.ts';
 import validateAnswer from './generated/answer-schema.validate.js';
+import validateComparison from './generated/comparison-schema.validate.js';
 import validateIndex from './generated/bundle-index-schema.validate.js';
 import validateGroundTruth from './generated/ground-truth-schema.validate.js';
 import validateScorecard from './generated/scorecard-schema.validate.js';
@@ -23,6 +24,7 @@ import { CliError, COMMON_FLAGS, commaList, helpText, oneOf, parseFlags, require
 export const VALIDATORS: Validators = {
   answer: validateAnswer,
   scorecard: validateScorecard,
+  comparison: validateComparison,
   groundTruth: validateGroundTruth,
   bundleIndex: validateIndex,
 };
@@ -317,18 +319,18 @@ const VERBS: Record<string, Verb> = {
     },
   },
   validate: {
-    about: 'Validates an answer, a folder of answers or a scorecard against its schema.',
-    usage: 'rootproof validate <path> [--kind <answer|scorecard|auto>] [--json]',
+    about: 'Validates an answer, a folder of answers, a scorecard or a comparison against its schema.',
+    usage: 'rootproof validate <path> [--kind <answer|scorecard|comparison|auto>] [--json]',
     example: 'rootproof validate answers1',
     flags: {
-      kind: { kind: 'string', value: '<answer|scorecard|auto>', help: 'What the files are; auto tells by scorecard_version.' },
+      kind: { kind: 'string', value: '<answer|scorecard|comparison|auto>', help: 'What the files are; auto tells by scorecard_version or comparison_version.' },
       ...COMMON_FLAGS,
     },
     run: (argv, io) => {
       const { positionals, flags } = parseFlags(argv, VERBS.validate!.flags);
       if (positionals.length !== 1) throw new CliError('usage', 'Give one path: a file or a folder of answers.');
       const path = positionals[0]!;
-      const kind = oneOf('kind', (flags.kind as string | undefined) ?? 'auto', ['answer', 'scorecard', 'auto'] as const);
+      const kind = oneOf('kind', (flags.kind as string | undefined) ?? 'auto', ['answer', 'scorecard', 'comparison', 'auto'] as const);
       const names = io.listFolder(path);
       const files =
         names === null ? [path] : names.filter((n) => /\.json$/i.test(n)).sort().map((n) => joinPath(path, n));
@@ -342,13 +344,15 @@ const VERBS: Record<string, Verb> = {
           if (err instanceof CliError) throw err;
           return { file, kind: kind === 'auto' ? 'answer' : kind, valid: false, pointer: '', rule: 'json', message: 'not JSON' };
         }
-        const isCard = kind === 'scorecard' || (kind === 'auto' && typeof value === 'object' && value !== null && 'scorecard_version' in value);
-        const validator: Validator = isCard ? VALIDATORS.scorecard : VALIDATORS.answer;
-        if (validator(value)) return { file, kind: isCard ? 'scorecard' : 'answer', valid: true };
+        const has = (key: string) => typeof value === 'object' && value !== null && key in value;
+        const found: 'answer' | 'scorecard' | 'comparison' =
+          kind !== 'auto' ? kind : has('scorecard_version') ? 'scorecard' : has('comparison_version') ? 'comparison' : 'answer';
+        const validator: Validator = VALIDATORS[found];
+        if (validator(value)) return { file, kind: found, valid: true };
         const first = validator.errors?.[0];
         return {
           file,
-          kind: isCard ? 'scorecard' : 'answer',
+          kind: found,
           valid: false,
           pointer: first?.instancePath || '/',
           rule: first?.keyword ?? 'schema',
