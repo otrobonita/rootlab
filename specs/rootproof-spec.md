@@ -552,10 +552,12 @@ Only settings of the page are kept, no personal data (`scripts/check.mjs` rule `
 ```text
 schema/
   scorecard.schema.json             # new, 0.1 (§4.1), phase A
+  comparison.schema.json            # new, 0.1, phase A (5-decisions.md D-001)
   tabular.md                        # new, 0.1 (§3.2), phase B
 
 rootplant/public/schemas/rootplant/v1/
   scorecard.schema.json             # published copy, phase A
+  comparison.schema.json            # published copy, phase A
 
 rootproof/
   .gitattributes  .gitignore  .npmrc  .nvmrc

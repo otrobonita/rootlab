@@ -11,12 +11,14 @@ import { sha256Hex } from '../src/core/sha256.ts';
 import type { Validators } from '../src/core/types.ts';
 import validateAnswer from '../src/cli/generated/answer-schema.validate.js';
 import validateScorecard from '../src/cli/generated/scorecard-schema.validate.js';
+import validateComparison from '../src/cli/generated/comparison-schema.validate.js';
 import validateGroundTruth from '../src/cli/generated/ground-truth-schema.validate.js';
 import validateIndex from '../src/cli/generated/bundle-index-schema.validate.js';
 
 export const validators: Validators = {
   answer: validateAnswer,
   scorecard: validateScorecard,
+  comparison: validateComparison,
   groundTruth: validateGroundTruth,
   bundleIndex: validateIndex,
 };

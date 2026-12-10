@@ -5,9 +5,9 @@ beside them, and measure an engine against it.
 
 | Folder | What it is | Status |
 |---|---|---|
-| [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy, a tool's answer and a scorecard, the format specification and the scoring rules | Published |
+| [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy, a tool's answer, a scorecard and a comparison, the format specification and the scoring rules (0.2: below 1.0 a rule may still change) | Published |
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
-| [`rootproof/`](rootproof/) | The scorer: the `rootproof` command checks bundles, writes the blind folder a tool reads, scores its answers by the rules in `schema/` into a scorecard, and compares scorecards without ranking noise; later the app ([spec](specs/rootproof-spec.md)) | In progress: the command (phase A) |
+| [`rootproof/`](rootproof/) | The scorer: the `rootproof` command checks bundles, writes the blind folder a tool reads, scores its answers by the rules in `schema/` into a scorecard, and compares scorecards without ranking noise; later the app ([spec](specs/rootproof-spec.md)) The command works, from a checkout; no release yet. Baseline and adapters next, then the app ([status](rootproof/README.md#status)) |
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
@@ -35,17 +35,20 @@ npm run rootplant -- list faults --template credit
 npm run rootplant -- generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
 ```
 
-To score answers against a folder of bundles, and to see what a scorecard holds:
+To score a tool: write the blind folder it reads, let it write one answer per bundle, then score the answers. Each step, with
+an example answer and scorecard, is in [rootproof/README.md](rootproof/README.md#from-bundles-to-a-scorecard-powershell).
 
 ```powershell
 cd rootproof
 npm ci --ignore-scripts
-npm run rootproof -- list metrics
+npm run rootproof -- prepare --bundles ../rootplant/bundles --out blind
+# the tool reads blind/cases/ and writes its answers to answers/
 npm run rootproof -- score --bundles ../rootplant/bundles --answers answers --out card
 ```
 
-Without a checkout, each release carries the `rootplant` command as one file that needs only Node.js: see
-[rootplant/README.md](rootplant/README.md#without-a-checkout).
+Without a checkout, each release of Rootplant carries the `rootplant` command as one file that needs only Node.js: see
+[rootplant/README.md](rootplant/README.md#without-a-checkout). The tags `vX.Y.Z` are Rootplant's releases; Rootproof has none
+yet.
 
 The rules for a change are in [AGENTS.md](AGENTS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 

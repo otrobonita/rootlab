@@ -14,6 +14,8 @@ spec is [`../specs/rootproof-spec.md`](../specs/rootproof-spec.md); the order of
 1. [`../schema/scoring.md`](../schema/scoring.md): every figure is defined there and nowhere else (`SC-001`).
 2. [ARCHITECTURE.md](ARCHITECTURE.md), for where the code lives.
 3. [SECURITY.md](SECURITY.md), for what must keep holding.
+4. [`../specs/rootproof/5-decisions.md`](../specs/rootproof/5-decisions.md), for the rules decided while building that no
+   other document states.
 
 ## Work
 

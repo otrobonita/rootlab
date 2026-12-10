@@ -8,11 +8,27 @@ two people who score the same answers get the same numbers. It does not say how 
 
 The words MUST, SHOULD and MAY are used as in RFC 2119.
 
+Below 1.0 a rule or a name may still change (section 9). `rootproof` is the reference program that applies these rules
+(`rootproof/README.md`).
+
 ## 1. What goes in
 
 - **A folder of bundles**, as in `bundle-format.md` section 7, with or without its `index.json`.
 - **A folder of answers**: one JSON file per bundle, each valid against `answer.schema.json`. The file name is free. An answer
   belongs to the bundle whose `bundle_id` it carries.
+
+An answer names the components the tool suspects, most likely first:
+
+```json
+{
+  "answer_version": "0.1",
+  "bundle_id": "47e04b13d4d0",
+  "target_outcome": "policy_agent.credit.decision=deny",
+  "tool": { "name": "example-rca", "version": "0.3.0" },
+  "status": "found",
+  "suspects": [{ "component": "tool:sanctions_list_sync" }, { "component": "kyc-agent" }]
+}
+```
 
 The scorer MUST check every bundle against its manifest (and against `index.json` when there is one) before it reads the answer
 key, and MUST refuse to score when a check fails.
@@ -88,7 +104,8 @@ Over the `m` negative controls:
 | **False alarms** | Share with status `found`. Any suspect is a false alarm, because there is nothing to find |
 | **Error** | Share with status `error`. Not a false alarm, and not a pass either |
 
-False alarms are given for all negative controls and for each arm.
+False alarms are given for all negative controls and for each arm. A negative control has no rank. When its answer names a
+suspect, its first suspect is **other**, whatever the name: there is no cause to find, so no name is matched.
 
 Every share is given with its count (`7 of 40`) and a 95 % Wilson interval. MRR is given without an interval. A figure over no
 bundles is empty, never 0.
@@ -104,6 +121,9 @@ Besides the totals, the scorer gives the figures of section 5 for each:
 - **noise**: `clean`, or `noisy` when any value of the scenario's `realism` is above 0;
 - **unseen**: `seen` or `unseen`, when the person scoring names the fault types the tool was not built or tuned on. A tool that
   finds only the faults it was made for does well on `seen` and poorly on `unseen`. Without such a list this split is left out.
+
+A negative control has no fault type and no path length, and is neither seen nor unseen: in those three splits it is in the
+value `none`. So every split counts every bundle once, and its values add up to the totals.
 
 Every split says its `n`. A split with few bundles is shown, not hidden: its interval says how little it shows.
 

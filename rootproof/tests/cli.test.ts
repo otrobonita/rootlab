@@ -182,9 +182,12 @@ describe('rootproof', () => {
     expect(JSON.parse(bad.stdout).error.message).toContain('bundles_sha256');
   });
 
-  it('validates answers and scorecards', () => {
+  it('validates answers, scorecards and comparisons', () => {
     expect(run(['validate', answers]).status).toBe(0);
     expect(run(['validate', join(root, 'card-a', 'scorecard.json')]).status).toBe(0);
+    const cmp = run(['validate', join(root, 'cmp', 'comparison.json'), '--json']);
+    expect(cmp.status, cmp.stderr).toBe(0);
+    expect(JSON.parse(cmp.stdout).files[0]).toMatchObject({ kind: 'comparison', valid: true });
     const bad = join(root, 'bad-answers');
     mkdirSync(bad, { recursive: true });
     writeFileSync(join(bad, 'x.answer.json'), JSON.stringify({ answer_version: '0.1', bundle_id: 'abc' }));

@@ -227,6 +227,12 @@ export function compare(inputs: Array<{ file: string; value: unknown }>, validat
     figures,
     versions,
   };
+  if (!validators.comparison(comparison)) {
+    const first = validators.comparison.errors?.[0];
+    throw new Error(
+      `The comparison is not valid against comparison.schema.json${first ? ` at ${first.instancePath || '/'}: ${first.message ?? first.keyword}` : ''}. This is a fault of Rootproof.`,
+    );
+  }
   return { comparison, json: `${canonicalJson(comparison)}\n`, markdown: comparisonMarkdown(comparison) };
 }
 

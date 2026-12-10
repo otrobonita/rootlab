@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/comparison.schema.json",
+  "title": "Rootlab comparison",
+  "description": "Two or more scorecards of one set, scored by the same rules, laid side by side. Scorecards whose 95 % Wilson intervals overlap, directly or through another, share a tier, and a tier has no rank number. Written by rootproof compare.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["comparison_version", "scoring_version", "bundles_sha256", "dataset", "generator_versions", "scorecards", "mrr", "figures", "versions"],
+  "properties": {
+    "comparison_version": { "const": "0.1" },
+    "scoring_version": {
+      "const": "0.2",
+      "description": "The version of scoring.md every scorecard compared was scored by. Scorecards of different versions are never compared."
+    },
+    "bundles_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The hash of the set, scoring.md section 7, which every scorecard compared carries."
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "kind": { "enum": ["public", "private", "held-out"] }
+      }
+    },
+    "generator_versions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "The Rootplant versions that made the bundles, as the scorecards name them, sorted."
+    },
+    "scorecards": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "tool", "adapter", "scorer"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "description": "How the comparison names this scorecard." },
+          "tool": { "$ref": "#/$defs/Named" },
+          "adapter": { "anyOf": [{ "$ref": "#/$defs/Named" }, { "type": "null" }] },
+          "scorer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "version": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "mrr": {
+      "type": "object",
+      "additionalProperties": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+      "description": "Each scorecard's MRR by label. MRR has no interval, so it is shown and never put in tiers."
+    },
+    "figures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ac_at_1", "ac_at_3", "service_ac_at_1", "service_ac_at_3", "on_the_path", "misled", "nothing_found", "error", "false_alarms"],
+      "properties": {
+        "ac_at_1": { "$ref": "#/$defs/Figure" },
+        "ac_at_3": { "$ref": "#/$defs/Figure" },
+        "service_ac_at_1": { "$ref": "#/$defs/Figure" },
+        "service_ac_at_3": { "$ref": "#/$defs/Figure" },
+        "on_the_path": { "$ref": "#/$defs/Figure" },
+        "misled": { "$ref": "#/$defs/Figure" },
+        "nothing_found": { "$ref": "#/$defs/Figure" },
+        "error": { "$ref": "#/$defs/Figure" },
+        "false_alarms": { "$ref": "#/$defs/Figure" }
+      }
+    },
+    "versions": {
+      "type": "array",
+      "description": "For every tool, through one adapter, with more than one version here: each version against the one before it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "steps"],
+        "properties": {
+          "tool": { "type": "string", "minLength": 1 },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to", "deltas"],
+              "properties": {
+                "from": { "type": "string", "minLength": 1 },
+                "to": { "type": "string", "minLength": 1 },
+                "deltas": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["ac_at_1", "ac_at_3", "service_ac_at_1", "service_ac_at_3", "on_the_path", "misled", "nothing_found", "error", "false_alarms"],
+                  "description": "The change in share, later minus earlier, rounded to four decimals; null where either has no figure.",
+                  "properties": {
+                    "ac_at_1": { "$ref": "#/$defs/Delta" },
+                    "ac_at_3": { "$ref": "#/$defs/Delta" },
+                    "service_ac_at_1": { "$ref": "#/$defs/Delta" },
+                    "service_ac_at_3": { "$ref": "#/$defs/Delta" },
+                    "on_the_path": { "$ref": "#/$defs/Delta" },
+                    "misled": { "$ref": "#/$defs/Delta" },
+                    "nothing_found": { "$ref": "#/$defs/Delta" },
+                    "error": { "$ref": "#/$defs/Delta" },
+                    "false_alarms": { "$ref": "#/$defs/Delta" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Named": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "settings": { "type": "object" }
+      }
+    },
+    "Share": {
+      "description": "As in scorecard.schema.json: a count of a total with its share and 95 % Wilson interval, or null over no bundles.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "total", "share", "wilson_95"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 1 },
+            "share": { "type": "number", "minimum": 0, "maximum": 1 },
+            "wilson_95": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "Figure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["better", "shares", "tiers"],
+      "properties": {
+        "better": { "enum": ["higher", "lower"], "description": "Which end of the figure is better." },
+        "shares": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Share" },
+          "description": "Each scorecard's share by label."
+        },
+        "tiers": {
+          "type": "array",
+          "description": "From the better end. A scorecard with no figure is in no tier.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["labels", "overlapping"],
+            "properties": {
+              "labels": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Sorted by text: within a tier there is no order."
+              },
+              "overlapping": {
+                "type": "boolean",
+                "description": "True when the tier holds more than one scorecard: their intervals overlap, so none is above another."
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delta": { "type": ["number", "null"], "minimum": -1, "maximum": 1 }
+  }
+}
