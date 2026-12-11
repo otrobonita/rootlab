@@ -417,12 +417,12 @@ holds and this section is a mistake.
 
 `rootproof baseline --blind <blind-dir> --out <answers-dir>`:
 
-- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "graph_free", "tabular_version": "0.1" } }`.
+- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "otel_dag", "tabular_version": "0.1" } }`.
 - **Blind:** it reads a blind folder only (`tabular.json` and `query.json`), never a bundle.
 - **Method:**
   1. Fewer than 10 flows, or an outcome with one value: `nothing_found`.
-  2. For each column of a component other than `outcome_component` with at least 10 rows where both it and `y` are set, and
-     more than one value: Spearman's ρ with ties ranked by their mean, and a two-sided p-value from
+  2. For each column of a component with a path to `outcome_component` in `otel_dag` (D-014), with at least 10 rows where both
+     it and `y` are set, and more than one value: Spearman's ρ with ties ranked by their mean, and a two-sided p-value from
      `t = ρ·√((n−2)/(1−ρ²))` with `n − 2` degrees of freedom.
   3. Benjamini-Hochberg over all columns tested; keep those with `q ≤ 0.10`.
   4. Per component, its strongest `|ρ|`; ties by smaller `q`, then by name.

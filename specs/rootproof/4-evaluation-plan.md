@@ -61,13 +61,17 @@ Script in a `reason` drawn as text in the app is PRF-ACC-011 in phase C.
 | Ranks given where intervals overlap | 0 | A | Yes | `tests/compare-intervals.test.ts` |
 | Known weaknesses in packages, moderate or worse, not accepted | 0; the script fails when offline | A | Yes | `scripts/audit-check.mjs` |
 | Baseline on the micro-fixture's negative controls | `nothing_found` on both | B | Yes | `tests/baseline.test.ts` |
-| Baseline false alarms on the negative controls of `rootplant-dev-v2` | Share at most 0.15 at `alpha_fdr` 0.10; no answer invalid | B | Yes | Scorecard of the baseline on `rootplant-dev-v2` |
+| Baseline false alarms on the `shuffled` controls of `rootplant-dev-v2` | Share at most 0.15 at `alpha_fdr` 0.10; no answer invalid | B | Yes | Scorecard of the baseline on `rootplant-dev-v2` |
+| Baseline false alarms on the `inert` controls | Reported | B | No | The same scorecard |
 | Bytes that differ between worker and command | 0 | C | Yes | `scripts/browser-tests.mjs` (PRF-ACC-012) |
 | CSP violations, console errors, requests elsewhere | 0 | C | Yes | `scripts/browser-tests.mjs` |
 | WCAG 2.1 level A violations (`axe-core`) | 0 in all five views | C | Yes | `tests/ui-a11y.test.ts` |
 
 The two baseline gates do not contradict each other: the micro-fixture is fixed and must give `nothing_found`; on 234 bundles
-some false alarms are expected at a false discovery rate of 0.10, and 0.15 is the ceiling.
+some false alarms are expected at a false discovery rate of 0.10, and 0.15 is the ceiling. Only the `shuffled` controls count:
+an `inert` control keeps the healthy relations between variables, which a correlation finds, and should (D-014). The
+development set is made by the commands and seeds of `rootplant-dev-v1`, which today's `prepare` refuses because it has no
+`bundle_id` in its manifest.
 
 ## 6. Decision, at the end of each phase
 

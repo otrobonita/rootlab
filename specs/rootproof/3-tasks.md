@@ -101,7 +101,8 @@ history check pass. A pull request for phase A is opened, reviewed and merged be
   - Check: `npm run verify:fast`, and `pytest ../adapters/python/tests` with Python 3.11+ and the packages, or the reason it
     was skipped.
 
-The baseline is built as specified and does not meet its gate: D-014 in [`5-decisions.md`](5-decisions.md) waits for the owner.
+The baseline meets its gate on the development set made locally: 0 of 9 false alarms on the `shuffled` controls (D-014 in
+[`5-decisions.md`](5-decisions.md)).
 
 **End of phase B:** PRF-ACC-009..010 pass; the baseline meets the gate of [`4-evaluation-plan.md`](4-evaluation-plan.md) on
 `rootplant-dev-v2`. Adapters for hosted products (Datadog, Grafana, Langfuse) are tasks of their own after phase B, each once

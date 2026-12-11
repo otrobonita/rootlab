@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { CLI_LIMITS } from '../src/core/archive.ts';
-import { baselineAnswer, benjaminiHochberg, doubledRanks, rankComponents, spearman, spearmanP } from '../src/core/baseline.ts';
+import { baselineAnswer, benjaminiHochberg, doubledRanks, rankComponents, spearman, spearmanP, upstreamOf } from '../src/core/baseline.ts';
 import { prepareBlind } from '../src/core/blind.ts';
 import type { Column, Tabular } from '../src/core/tabular.ts';
 import { makeBundle, microFixture, validators } from './fixtures.ts';
 
 // Spec §6.1 (SC-007). The figures are worked by hand.
 const col = (name: string, component: string, values: Column['values']): Column => ({ name, component, kind: 'numeric', values });
-function table(y: Tabular['y'], columns: Column[]): Tabular {
+/** Every component of the columns feeds the outcome's, unless `edges` are given. */
+function table(y: Tabular['y'], columns: Column[], edges?: Tabular['otel_dag']['edges']): Tabular {
+  const feeds = [...new Set(columns.map((c) => c.component))].filter((c) => c !== 'judge').map((cause) => ({ cause, effect: 'judge', count: y.length }));
   return {
-    tabular_version: '0.1', bundle_id: '0123456789ab', target_outcome: 'judge.v=no', outcome_component: 'judge', flows: y.length, y, columns, otel_dag: { edges: [] },
+    tabular_version: '0.1', bundle_id: '0123456789ab', target_outcome: 'judge.v=no', outcome_component: 'judge', flows: y.length, y, columns, otel_dag: { edges: edges ?? feeds },
   };
 }
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
@@ -63,7 +65,7 @@ describe('the method', () => {
     expect(answer.tool).toEqual({
       name: 'rootproof-baseline-rank-corr',
       version: 'v9',
-      settings: { method: 'spearman_abs_max', min_flow_traces: 10, alpha_fdr: 0.1, prior_mode: 'graph_free', tabular_version: '0.1' },
+      settings: { method: 'spearman_abs_max', min_flow_traces: 10, alpha_fdr: 0.1, prior_mode: 'otel_dag', tabular_version: '0.1' },
     });
     expect(validators.answer(answer)).toBe(true);
   });
@@ -80,6 +82,20 @@ describe('the method', () => {
   it("leaves out the outcome's component and a column with fewer than 10 rows set", () => {
     const thin = col('a.x', 'a', times(60, (i) => (i < 9 ? i % 2 : null)));
     expect(rankComponents(table(y, [{ ...exact, component: 'judge' }, thin]))).toEqual([]);
+  });
+
+  it('D-014: tests only components with a path to the outcome, so a step after it cannot repeat it', () => {
+    const edges = [
+      { cause: 'tool:a', effect: 'agent:b', count: 60 },
+      { cause: 'agent:b', effect: 'judge', count: 60 },
+      { cause: 'judge', effect: 'agent:after', count: 60 },
+      { cause: 'tool:aside', effect: 'agent:after', count: 60 },
+    ];
+    const t = table(y, [exact, col('agent:after.v', 'agent:after', [...y]), col('tool:aside.x', 'tool:aside', [...y])], edges);
+    expect([...upstreamOf(t)].sort()).toEqual(['agent:b', 'tool:a']);
+    expect(rankComponents(t).map((r) => r.component)).toEqual(['tool:a']);
+    expect(baselineAnswer(table(y, [exact], []), 'v').status).toBe('nothing_found');
+    expect(upstreamOf({ ...t, outcome_component: null }).size).toBe(0);
   });
 
   it('takes the strongest column of a component, then orders by strength, then by name', () => {

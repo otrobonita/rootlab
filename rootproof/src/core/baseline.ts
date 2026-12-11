@@ -1,7 +1,7 @@
 /**
- * The reference baseline (spec §6.1, SC-007): the yardstick every other score is read against. For each variable of the
- * tabular projection it takes Spearman's rank correlation with the outcome, and names the components whose strongest variable
- * stands out after Benjamini-Hochberg. It knows no graph and no cause, and is given the blind folder only.
+ * The reference baseline (spec §6.1, SC-007): the yardstick every other score is read against. For each variable of a component
+ * upstream of the outcome in `otel_dag`, it takes Spearman's rank correlation with the outcome, and names the components whose
+ * strongest variable stands out after Benjamini-Hochberg. It knows no cause, and is given the blind folder only.
  */
 
 import { TABULAR_VERSION, type Tabular } from './tabular.ts';
@@ -119,12 +119,32 @@ interface Tested {
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/**
+ * The components with a path to the outcome's component in `otel_dag`, which ran before it. A component without one cannot
+ * have caused the outcome, and one that runs after it may only repeat it (D-014).
+ */
+export function upstreamOf(table: Tabular): Set<string> {
+  const upstream = new Set<string>();
+  if (table.outcome_component === null) return upstream;
+  const reached = [table.outcome_component];
+  while (reached.length > 0) {
+    const effect = reached.pop()!;
+    for (const edge of table.otel_dag.edges) {
+      if (edge.effect !== effect || upstream.has(edge.cause) || edge.cause === table.outcome_component) continue;
+      upstream.add(edge.cause);
+      reached.push(edge.cause);
+    }
+  }
+  return upstream;
+}
+
 /** The components that stand out, the strongest first. */
 export function rankComponents(table: Tabular): Tested[] {
   if (table.flows < MIN_FLOWS || table.outcome_component === null) return [];
+  const upstream = upstreamOf(table);
   const tests: Array<Omit<Tested, 'q'> & { p: number }> = [];
   for (const column of table.columns) {
-    if (column.component === table.outcome_component) continue;
+    if (!upstream.has(column.component)) continue;
     const x: number[] = [];
     const y: number[] = [];
     column.values.forEach((value, i) => {
@@ -167,7 +187,7 @@ export function baselineAnswer(table: Tabular, version: string): Answer {
     tool: {
       name: BASELINE_NAME,
       version,
-      settings: { method: 'spearman_abs_max', min_flow_traces: MIN_FLOWS, alpha_fdr: ALPHA_FDR, prior_mode: 'graph_free', tabular_version: TABULAR_VERSION },
+      settings: { method: 'spearman_abs_max', min_flow_traces: MIN_FLOWS, alpha_fdr: ALPHA_FDR, prior_mode: 'otel_dag', tabular_version: TABULAR_VERSION },
     },
     status: suspects.length > 0 ? 'found' : 'nothing_found',
     suspects,

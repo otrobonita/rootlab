@@ -31,8 +31,9 @@ Not yet:
 
 - **The rules may change.** `scoring.md` is at 0.2: below 1.0 a rule or a name may still change. Every scorecard carries its
   `scoring_version`, and scorecards of different versions are never compared.
-- **The baseline does not meet its gate.** It names something in every bundle, negative controls included, because a step after
-  the outcome repeats it ([D-014](../specs/rootproof/5-decisions.md)). Do not read other scores against it yet.
+- **The baseline finds healthy relations too.** On a negative control whose fault was cut (`inert`), the relations between
+  variables are still there, and the baseline names them. Its gate counts the controls whose values were shuffled
+  ([D-014](../specs/rootproof/5-decisions.md)).
 - **No adapters** yet (phase B), and **no app** (phase C). A tool that does not write
   answers itself needs a small program of your own that turns its output into answers.
 

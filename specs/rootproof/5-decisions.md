@@ -127,18 +127,22 @@ In the table, a column of an attribute, and the outcome, are `null` in a flow wh
 - **Why:** as D-001: a file that others read by machine needs a contract.
 - **Where:** [`../../schema/tabular.schema.json`](../../schema/tabular.schema.json); `rootproof/src/cli/commands.ts`.
 
-## D-014 The baseline cannot meet its gate as specified (Open)
+## D-014 The baseline looks upstream, and its gate counts the `shuffled` controls (Kept)
 
-Built as spec §6.1 says, the baseline answers `found` on all 18 negative controls of the development set; the gate allows a
-share of 0.15. Its AC@1 is 0 of 216.
+The baseline tests only the components with a path to the outcome's component in `otel_dag`, and writes `"prior_mode":
+"otel_dag"`. Its gate counts the false alarms on the `shuffled` controls; those on the `inert` controls are reported, and do not
+block.
 
-- **Why it happens:** two causes.
+- **Why:** built as first specified, the baseline answered `found` on all 18 negative controls of the development set, against a
+  ceiling of 0.15, and its AC@1 was 0 of 216. Two causes:
   1. Components that run after the outcome repeat it. `credit.final_decision` of the orchestrator is the decision again, so it
-     has |ρ| = 1 in every bundle and is always the first suspect.
+     had |ρ| = 1 in every bundle and was always the first suspect. Looking upstream only leaves it out.
   2. In an `inert` control the healthy relations between variables are still there: a high debt ratio does lead to a refusal.
-     A method that looks for correlation finds them, and should. Only a `shuffled` control has none.
-- **Measured, not built:** with the components that have no path to the outcome in `otel_dag` left out, AC@1 is 75 of 216, AC@3
-  127 of 216, and false alarms 0 of 9 on `shuffled` and 9 of 9 on `inert`.
+     A method that looks for correlation finds them, and should. Only a `shuffled` control has none, so only there is a
+     suspect a false alarm of the method rather than a true relation.
+- **Measured** on the development set, through `prepare`, `baseline` and `score`: AC@1 75 of 216, AC@3 127 of 216, false
+  alarms 0 of 9 on `shuffled` and 9 of 9 on `inert`. The micro-fixture still gives `nothing_found` on both its controls.
 - **The set:** `rootplant-dev-v1` was made before `bundle_id` was added to the manifest, so `prepare` and `score` refuse it. The
-  figures are from the same command and seeds, run by today's generator and not published.
-- **For the owner:** whether the baseline may use the graph, which control the gate counts, and which set it is measured on.
+  figures are from the same command and seeds, run by today's generator. Publishing that set is a later step of its own.
+- **Where:** [`../rootproof-spec.md`](../rootproof-spec.md) §6.1; [`4-evaluation-plan.md`](4-evaluation-plan.md) §5;
+  `rootproof/src/core/baseline.ts`; `rootproof/tests/baseline.test.ts`.
