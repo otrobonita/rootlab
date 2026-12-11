@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/tabular.schema.json",
+  "title": "Rootlab tabular projection",
+  "description": "The traces of one bundle as a table: one row per flow, the outcome, the variables of each component, and the graph seen in the telemetry. Made by the rules in tabular.md, from the telemetry and the name of the outcome only. Written by rootproof prepare.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tabular_version", "bundle_id", "target_outcome", "outcome_component", "flows", "y", "columns", "otel_dag"],
+  "properties": {
+    "tabular_version": { "const": "0.1" },
+    "bundle_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+    "target_outcome": { "type": "string", "minLength": 1 },
+    "outcome_component": {
+      "type": ["string", "null"],
+      "description": "The component the outcome is read from, as it is named in the columns. null when no span carries the attribute of the outcome."
+    },
+    "flows": { "type": "integer", "minimum": 0, "description": "The number of rows: the length of y and of values in every column." },
+    "y": {
+      "type": "array",
+      "items": { "enum": [0, 1, null] },
+      "description": "The outcome of each flow: 1 when it has the value of target_outcome, 0 when it has another, null when it was not seen."
+    },
+    "columns": {
+      "type": "array",
+      "description": "Sorted by name. The outcome's own columns are left out.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "component", "kind", "values"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "component": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["numeric", "binary"] },
+          "values": { "type": "array", "items": { "type": ["number", "null"] } }
+        }
+      }
+    },
+    "otel_dag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edges"],
+      "properties": {
+        "edges": {
+          "type": "array",
+          "description": "An acyclic graph of components, sorted by cause, then effect.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cause", "effect", "count"],
+            "properties": {
+              "cause": { "type": "string", "minLength": 1 },
+              "effect": { "type": "string", "minLength": 1 },
+              "count": { "type": "integer", "minimum": 1, "description": "The number of flows that show the edge." }
+            }
+          }
+        }
+      }
+    }
+  }
+}

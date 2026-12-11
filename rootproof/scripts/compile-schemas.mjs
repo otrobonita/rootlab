@@ -17,6 +17,7 @@ export const SCHEMAS = [
   { schema: '../schema/answer.schema.json', out: 'src/cli/generated/answer-schema.validate.js' },
   { schema: '../schema/scorecard.schema.json', out: 'src/cli/generated/scorecard-schema.validate.js' },
   { schema: '../schema/comparison.schema.json', out: 'src/cli/generated/comparison-schema.validate.js' },
+  { schema: '../schema/tabular.schema.json', out: 'src/cli/generated/tabular-schema.validate.js' },
   { schema: '../schema/ground-truth.schema.json', out: 'src/cli/generated/ground-truth-schema.validate.js' },
   { schema: '../schema/bundle-index.schema.json', out: 'src/cli/generated/bundle-index-schema.validate.js' },
 ];

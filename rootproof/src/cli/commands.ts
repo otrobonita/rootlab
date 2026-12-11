@@ -18,6 +18,7 @@ import validateComparison from './generated/comparison-schema.validate.js';
 import validateIndex from './generated/bundle-index-schema.validate.js';
 import validateGroundTruth from './generated/ground-truth-schema.validate.js';
 import validateScorecard from './generated/scorecard-schema.validate.js';
+import validateTabular from './generated/tabular-schema.validate.js';
 import { banner } from './banner.ts';
 import { CliError, COMMON_FLAGS, commaList, helpText, oneOf, parseFlags, required, type ExitCode, type FlagTable } from './args.ts';
 
@@ -27,6 +28,7 @@ export const VALIDATORS: Validators = {
   comparison: validateComparison,
   groundTruth: validateGroundTruth,
   bundleIndex: validateIndex,
+  tabular: validateTabular,
 };
 
 export interface CliIo {
@@ -159,12 +161,12 @@ const VERBS: Record<string, Verb> = {
     },
   },
   prepare: {
-    about: 'Checks bundles and writes the blind folder a tool under test reads: the telemetry and the outcome, nothing else.',
-    usage: 'rootproof prepare --bundles <folder or .zip> --out <dir> [--held-out] [--allow-annotated] [--force] [--json]',
+    about: 'Checks bundles and writes the blind folder a tool under test reads: the telemetry, as files and as a table, and the outcome.',
+    usage: 'rootproof prepare --bundles <folder or .zip> --out <dir> [--projection <p>] [--held-out] [--allow-annotated] [--force] [--json]',
     example: 'rootproof prepare --bundles set1 --out blind1',
     flags: {
       bundles: { kind: 'string', value: '<folder or .zip>', help: 'The bundles, with their index.json when there is one.' },
-      projection: { kind: 'string', value: '<otlp>', help: 'What the folder holds: otlp (tabular and both come in phase B).' },
+      projection: { kind: 'string', value: '<otlp|tabular|both>', help: 'What each case holds: the telemetry files, the table of tabular.md, or both; both unless given.' },
       'held-out': { kind: 'boolean', help: 'Mark the folder as of a held-out set.' },
       'allow-annotated': { kind: 'boolean', help: 'Prepare annotated bundles too, whose telemetry may name the cause.' },
       ...OUT,
@@ -176,7 +178,7 @@ const VERBS: Record<string, Verb> = {
       if (positionals.length > 0) throw new CliError('usage', `"prepare" takes flags only; got "${positionals[0]}".`);
       const bundlesPath = required(flags, 'bundles', 'prepare');
       const out = required(flags, 'out', 'prepare');
-      const projection = oneOf('projection', (flags.projection as string | undefined) ?? 'otlp', ['otlp', 'tabular', 'both'] as const);
+      const projection = oneOf('projection', (flags.projection as string | undefined) ?? 'both', ['otlp', 'tabular', 'both'] as const);
       const force = flags.force === true;
       const earlier = io.listFolder(out);
       if (earlier !== null && earlier.length > 0 && !force) throw new CliError('exists', `${out} is not empty. Give --force to write over it.`);

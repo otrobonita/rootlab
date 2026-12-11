@@ -56,8 +56,6 @@ export function componentOf(attributes: ReadonlyMap<string, AttributeValue>, ser
     const v = attributes.get(key);
     return typeof v === 'string' && v !== '' ? v : null;
   };
-  const agentId = named('ordinance.agent.id');
-  if (agentId) return agentId;
   const tool = named('gen_ai.tool.name');
   if (tool) return `tool:${tool}`;
   const agent = named('gen_ai.agent.name');

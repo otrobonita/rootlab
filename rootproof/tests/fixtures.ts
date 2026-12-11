@@ -14,6 +14,7 @@ import validateScorecard from '../src/cli/generated/scorecard-schema.validate.js
 import validateComparison from '../src/cli/generated/comparison-schema.validate.js';
 import validateGroundTruth from '../src/cli/generated/ground-truth-schema.validate.js';
 import validateIndex from '../src/cli/generated/bundle-index-schema.validate.js';
+import validateTabular from '../src/cli/generated/tabular-schema.validate.js';
 
 export const validators: Validators = {
   answer: validateAnswer,
@@ -21,6 +22,7 @@ export const validators: Validators = {
   comparison: validateComparison,
   groundTruth: validateGroundTruth,
   bundleIndex: validateIndex,
+  tabular: validateTabular,
 };
 
 const encoder = new TextEncoder();
@@ -60,8 +62,100 @@ const OUTCOME: Record<BundleSpec['template'], string> = {
   healthcare: 'triage_agent.clinical.priority=low',
 };
 
+/** One OTLP span as a line of a trace holds it; times in milliseconds after a fixed start. */
+export interface SpanSpec {
+  trace: string;
+  span: string;
+  parent?: string;
+  service: string;
+  start: number;
+  end: number;
+  attributes?: Record<string, string | number | boolean>;
+  links?: Array<[trace: string, span: string]>;
+  error?: boolean;
+}
+
+/** Spans as the lines of a `traces.otlp.json`, one line per trace. */
+export function otlpLines(spans: SpanSpec[], bundleId = '000000000000'): string {
+  const nano = (ms: number) => String(1_793_500_000_000_000_000n + BigInt(Math.round(ms * 1e6)));
+  const value = (v: string | number | boolean) =>
+    typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { boolValue: v } : Number.isInteger(v) ? { intValue: String(v) } : { doubleValue: v };
+  const attrs = (o: Record<string, string | number | boolean>) => Object.entries(o).map(([key, v]) => ({ key, value: value(v) }));
+  const lines = [...new Set(spans.map((s) => s.trace))].map((trace) =>
+    JSON.stringify({
+      resourceSpans: spans
+        .filter((s) => s.trace === trace)
+        .map((s) => ({
+          resource: { attributes: attrs({ 'service.name': s.service, 'rootplant.bundle.id': bundleId }) },
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: s.trace,
+                  spanId: s.span,
+                  ...(s.parent ? { parentSpanId: s.parent } : {}),
+                  startTimeUnixNano: nano(s.start),
+                  endTimeUnixNano: nano(s.end),
+                  attributes: attrs(s.attributes ?? {}),
+                  ...(s.links ? { links: s.links.map(([traceId, spanId]) => ({ traceId, spanId })) } : {}),
+                  status: { code: s.error ? 2 : 1 },
+                },
+              ],
+            },
+          ],
+        })),
+    }),
+  );
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The flows of a bundle: a desk that calls a lookup, which reads one run of shared state, and then the agent of the outcome.
+ * With a cause, the reading of the lookup is high in the flows that end in the outcome, all in the second half. In a negative
+ * control, reading and outcome go through every pair of values equally often, so nothing moves with the outcome.
+ */
+function flowsOf(spec: BundleSpec, key: string, bundleId: string): string {
+  const [agent, rest] = [OUTCOME[spec.template].split('.')[0]!, OUTCOME[spec.template].split('.').slice(1).join('.')];
+  const [attribute, bad] = rest.split('=') as [string, string];
+  const run = hex(`run ${key}`, 32);
+  const runSpan = hex(`runspan ${key}`, 16);
+  const spans: SpanSpec[] = [
+    { trace: run, span: runSpan, service: 'feeds', start: 0, end: 50, attributes: { 'gen_ai.tool.name': 'feed_sync', [`${spec.template}.rows`]: 900 } },
+  ];
+  for (let i = 0; i < spec.traces; i += 1) {
+    const trace = hex(`flow ${key} ${i}`, 32);
+    const id = (n: number) => hex(`flow ${key} ${i} ${n}`, 16);
+    const at = 1000 + i * 1000;
+    const harmed = spec.fault ? i >= spec.traces / 2 && i % 3 !== 0 : i % 4 === 0;
+    const reading = spec.fault ? (i % 5) + (harmed ? 20 : 0) : Math.floor(i / 4) % 5;
+    spans.push(
+      { trace, span: id(0), service: 'desk', start: at, end: at + 100, attributes: { 'gen_ai.agent.name': 'desk_agent' } },
+      {
+        trace,
+        span: id(1),
+        parent: id(0),
+        service: 'lookup-service',
+        start: at + 10,
+        end: at + 40,
+        attributes: { 'gen_ai.tool.name': 'lookup', [`${spec.template}.reading`]: reading },
+        links: [[run, runSpan]],
+      },
+      {
+        trace,
+        span: id(2),
+        parent: id(0),
+        service: `${spec.template}-agent-1`,
+        start: at + 50,
+        end: at + 90,
+        attributes: { 'gen_ai.agent.name': agent, [attribute]: harmed ? bad : 'other' },
+      },
+    );
+  }
+  return otlpLines(spans, bundleId);
+}
+
 /** One bundle, its archive and its answer key. */
-export function makeBundle(spec: BundleSpec, overrides: { files?: Record<string, Uint8Array | null> } = {}): Bundle {
+export function makeBundle(spec: BundleSpec, overrides: { files?: Record<string, Uint8Array | null> } = {}, traces?: string): Bundle {
   const negative = spec.negative ?? false;
   const key = `${spec.template}-${spec.fault ?? `negative-${negative}`}-${spec.traces}-${spec.seed}`;
   const bundleId = hex(`bundle ${key}`, 12);
@@ -144,7 +238,7 @@ export function makeBundle(spec: BundleSpec, overrides: { files?: Record<string,
     '',
   ].join('\n');
   const files: Record<string, Uint8Array> = {
-    'traces.otlp.json': text(`${JSON.stringify(resource('resourceSpans'))}\n${JSON.stringify(resource('resourceSpans'))}\n`),
+    'traces.otlp.json': text(traces ?? flowsOf(spec, key, bundleId)),
     'ground-truth.json': text(`${JSON.stringify(groundTruth, null, 2)}\n`),
     'scenario.yaml': text(scenario),
   };

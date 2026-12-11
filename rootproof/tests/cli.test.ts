@@ -147,7 +147,7 @@ describe('rootproof', () => {
     const out = join(root, 'blind');
     const r = run(['prepare', '--bundles', set, '--out', out, '--json']);
     expect(r.status, r.stderr).toBe(0);
-    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, cases: 10, projection: 'otlp' });
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, cases: 10, projection: 'both' });
     const files = tree(out);
     expect(files).toContain('blind-index.json');
     for (const f of files) for (const fault of withCause.map((b) => b.spec.fault!)) expect(f).not.toContain(fault);
@@ -155,7 +155,7 @@ describe('rootproof', () => {
     const one = writeSet(join(root, 'one'), [withCause[0]!]);
     expect(run(['prepare', '--bundles', one, '--out', out, '--force']).status).toBe(0);
     expect(tree(out).filter((f) => f.startsWith('cases/')).map((f) => f.split('/')[1])).toEqual(
-      Array(2).fill(withCause[0]!.bundleId),
+      Array(3).fill(withCause[0]!.bundleId),
     );
   });
 
