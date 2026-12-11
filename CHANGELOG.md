@@ -24,6 +24,8 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
 - **`rootproof prepare` writes `tabular.json` too.** `--projection` takes `otlp`, `tabular` or `both`, and is `both` unless given;
   it was `otlp`. The telemetry files are the same bytes as before.
+- **New: `rootproof baseline`** answers every case of a blind folder by Spearman's rank correlation, and `rootproof list
+  baselines` names it.
 
 ## v2.0.0 — 2026-12-13
 

@@ -93,13 +93,13 @@
 
   /* sheet 2 */
   #s2 { grid-template-rows: auto 1fr; }
-  #registers { columns: 3; column-gap: 7mm; column-fill: balance; min-height: 0; font-size: 10.4pt; }
+  #registers { columns: 3; column-gap: 7mm; column-fill: balance; min-height: 0; font-size: 9.9pt; }
   .reg { break-inside: avoid; margin: 0 0 4.5mm; }
   .reg h2 { margin: 0 0 1mm; font: 600 13.5pt/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 0.3mm solid var(--ink); padding-bottom: 0.4mm; }
   .reg p { margin: 0 0 0.8mm; color: var(--ink-2); }
   .reg table { width: 100%; border-collapse: collapse; }
   .reg th { text-align: left; font: 600 9.4pt var(--label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.3mm 1mm 0.3mm 0; border-bottom: 0.2mm solid var(--line); }
-  .reg td { vertical-align: top; padding: 0.5mm 1.5mm 0.5mm 0; border-bottom: 0.15mm solid var(--hair); overflow-wrap: anywhere; }
+  .reg td { vertical-align: top; padding: 0.35mm 1.5mm 0.35mm 0; border-bottom: 0.15mm solid var(--hair); overflow-wrap: anywhere; }
   .reg td:first-child { font-weight: 600; white-space: nowrap; }
   .reg.wrap td:first-child { white-space: normal; }
 </style>
@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-13',
-  commit: 'v2.0.0',
+  commit: 'after v2.0.0',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -144,7 +144,7 @@ const MAP = {
 
       { id: 'mid', kind: 'col', children: [
         { id: 'contracts', title: 'Shared contracts', note: 'normative', children: [
-          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison', '<code>scoring.md</code> 0.2, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
+          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison, table', '<code>scoring.md</code> 0.2, <code>tabular.md</code> 0.1, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
           { id: 'bundle', title: 'A bundle', sub: 'one <code>.zip</code>, one case', items: ['Traces, logs and metrics as OTLP JSON Lines', '<code>ground-truth.json</code>: the answer key', '<code>scenario.yaml</code>, <code>manifest.json</code> with every SHA-256', 'A set: many bundles and an <code>index.json</code>'] },
           { id: 'design', title: 'design-system/', items: ['<code>tokens.css</code>, <code>field-unit.css</code>: the Field Unit look', 'Shared by Rootplant and Rootproof'] },
         ] },
@@ -155,9 +155,9 @@ const MAP = {
       ] },
 
       { id: 'rpf', title: 'Rootproof', note: 'the judge · <code>rootproof/</code>', grid: true, children: [
-        { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap'] },
-        { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>score</code>, <code>compare</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
-        { id: 'blind', title: 'Blind folder', sub: 'from <code>prepare</code>', items: ['<code>cases/&lt;bundle_id&gt;/</code>: traces and <code>query.json</code>', '<code>blind-index.json</code>; no key, no file name that tells'] },
+        { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, table, baseline, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap'] },
+        { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>baseline</code>, <code>score</code>, <code>compare</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
+        { id: 'blind', title: 'Blind folder', sub: 'from <code>prepare</code>', items: ['<code>cases/&lt;bundle_id&gt;/</code>: traces, the same as a table, and <code>query.json</code>', '<code>blind-index.json</code>; no key, no file name that tells'] },
         { id: 'card', title: 'Scorecard', sub: 'from <code>score</code>', items: ['JSON and Markdown, the same bytes anywhere', 'AC@1, AC@3, MRR, misled, false alarms, each with its interval'] },
         { id: 'cmp', title: 'Comparison', sub: 'from <code>compare</code>', items: ['Same rules, same set, or refused', 'Tiers, no rank, no winner'] },
         { id: 'rpf-app', status: 'planned', tag: 'step 5', title: 'Rootproof app', items: ['The same core in a browser worker', 'Scorecards side by side'] },
@@ -211,8 +211,9 @@ const MAP = {
       ['rootplant suite', 'Many bundles: templates × faults × seeds × sizes'],
       ['rootplant validate', 'Levels 1 and 2 on zips or a folder'],
       ['rootplant schema', 'Prints a published schema'],
-      ['rootproof list', 'Metrics, splits, baselines (none yet)'],
+      ['rootproof list', 'Metrics, splits, baselines'],
       ['rootproof prepare', 'Bundles in, a blind folder out'],
+      ['rootproof baseline', 'A blind folder in, the answers of the reference baseline out'],
       ['rootproof score', 'Bundles and answers in, a scorecard out'],
       ['rootproof compare', 'Scorecards in, tiers out'],
       ['rootproof validate', 'Answers, scorecards and comparisons against their schemas'],
@@ -222,6 +223,7 @@ const MAP = {
       ['Answer', '0.1', '<code>answer.schema.json</code>'],
       ['Scorecard', '0.1', '<code>scorecard.schema.json</code>'],
       ['Comparison', '0.1', '<code>comparison.schema.json</code>'],
+      ['Table', '0.1', '<code>tabular.schema.json</code>, rules in <code>tabular.md</code>'],
       ['Blind folder', '0.1', 'in <code>query.json</code> and <code>blind-index.json</code>'],
       ['Bundle', '0.3', '<code>bundle-format.md</code> (<code>manifest_version</code>), ground truth, bundle index; plain OpenTelemetry, no vendor profile'],
       ['Scenario, template, taxonomy', 'v1', 'published under <code>/schemas/rootplant/v1/</code>'],
@@ -256,11 +258,11 @@ const MAP = {
       ['specs/next-steps.md', 'The seven steps and where each stands'],
       ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
       ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
-      ['specs/rootproof/5-decisions.md', 'Rules phase A decided outside the spec'],
+      ['specs/rootproof/5-decisions.md', 'Rules decided outside the spec while building'],
       ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],
       ['examples/python/first-scorecard.ipynb', 'From bundles to a scorecard in Python: an example, not an adapter and not a result'],
     ] },
-    { title: 'Decisions of phase A', note: 'Rules decided outside the spec, each with why and where: <code>specs/rootproof/5-decisions.md</code>.', cols: ['', 'Decision'], rows: [
+    { title: 'Decisions', note: 'Rules decided outside the spec, each with why and where: <code>specs/rootproof/5-decisions.md</code>.', cols: ['', 'Decision'], rows: [
       ['D-001', 'A comparison has a schema, and <code>compare</code> checks its own output'],
       ['D-002', '<code>compare</code> refuses sets of different kinds'],
       ['D-003', 'One release line for all of Rootlab, tags <code>vX.Y.Z</code>'],
@@ -268,12 +270,16 @@ const MAP = {
       ['D-005', 'A held-out set\'s name names none of its fault types'],
       ['D-006', '<code>--unseen</code> with a held-out set: exit 2'],
       ['D-007', '<code>prepare</code> refuses an annotated bundle without <code>--allow-annotated</code>: exit 1'],
-      ['D-008', '<code>list baselines</code> is empty until step 2'],
+      ['D-008', '<code>list baselines</code> was empty until phase B'],
       ['D-009', '<code>prepare --force</code> removes what an earlier run left'],
       ['D-010', 'The banner only on a wide terminal with colour'],
+      ['D-011', 'The baseline\'s p-value is 0 for a perfect correlation'],
+      ['D-012', 'A value that was not seen is empty in the table, never 0'],
+      ['D-013', 'The table has a schema of its own'],
+      ['D-014', 'Open: the baseline cannot meet its gate as specified'],
     ] },
     { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
-      ['2', 'A baseline scorecard to read every score against'],
+      ['2', 'A baseline that meets its gate, and its scorecard to read every score against'],
       ['3', 'Rootgarden, the viewer'],
       ['4', 'Adapters for existing libraries'],
       ['5', 'The Rootproof app in a browser'],

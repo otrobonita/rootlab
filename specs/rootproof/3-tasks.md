@@ -77,16 +77,16 @@ history check pass. A pull request for phase A is opened, reviewed and merged be
 
 ## Phase B: baseline and adapters (steps 2 and 4)
 
-- [ ] **Task 7. Tabular projection (spec §3.2)**
+- [x] **Task 7. Tabular projection (spec §3.2)**
   - Scope: `schema/tabular.md` (0.1), `src/core/{otlp,tabular}.ts`, `prepare --projection tabular|both`, `tests/tabular.test.ts`.
-  - [ ] Failing tests first: component of a span by the order of §3.2; runs told from flows by links; own time with
+  - [x] Failing tests first: component of a span by the order of §3.2; runs told from flows by links; own time with
     overlapping children merged; columns sorted and left out as §3.2 says; the graph acyclic by the stated order; the same
     table from the same bundle, twice.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 8. Baseline (`SC-007`)**
+- [x] **Task 8. Baseline (`SC-007`)**
   - Scope: `src/core/baseline.ts`, `rootproof baseline`, `tests/baseline.test.ts`.
-  - [ ] Failing tests first: reads a blind folder only; `nothing_found` under 10 flows and when the outcome has one value;
+  - [x] Failing tests first: reads a blind folder only; `nothing_found` under 10 flows and when the outcome has one value;
     `nothing_found` on the negative controls of the micro-fixture; finds a clear shift in one variable at 60 flows; Spearman
     with ties, the t p-value and Benjamini-Hochberg against figures worked by hand; answers valid against the schema.
   - Check: `npm run verify:fast`
@@ -100,6 +100,8 @@ history check pass. A pull request for phase A is opened, reviewed and merged be
   - [ ] No adapter imports `rootproof/src/core/scorer.ts`.
   - Check: `npm run verify:fast`, and `pytest ../adapters/python/tests` with Python 3.11+ and the packages, or the reason it
     was skipped.
+
+The baseline is built as specified and does not meet its gate: D-014 in [`5-decisions.md`](5-decisions.md) waits for the owner.
 
 **End of phase B:** PRF-ACC-009..010 pass; the baseline meets the gate of [`4-evaluation-plan.md`](4-evaluation-plan.md) on
 `rootplant-dev-v2`. Adapters for hosted products (Datadog, Grafana, Langfuse) are tasks of their own after phase B, each once

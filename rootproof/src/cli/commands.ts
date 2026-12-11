@@ -7,10 +7,13 @@
  * and opens no socket (PRF-SEC-005).
  */
 
-import { BlindError, prepareBlind, type Projection } from '../core/blind.ts';
+import { BLIND_VERSION, BlindError, prepareBlind, type Projection } from '../core/blind.ts';
+import { baselineAnswer, BASELINE_NAME } from '../core/baseline.ts';
+import { canonicalJson } from '../core/canonical-json.ts';
 import { CheckError, CLI_LIMITS, readArchive } from '../core/archive.ts';
 import { compare, COMPARED, CompareError } from '../core/compare.ts';
 import { score, ScoreError, type NamedBytes, type SetKind } from '../core/scorer.ts';
+import type { Tabular } from '../core/tabular.ts';
 import type { Validator, Validators } from '../core/types.ts';
 import { shareText } from '../core/markdown.ts';
 import validateAnswer from './generated/answer-schema.validate.js';
@@ -108,6 +111,44 @@ function readBundles(io: CliIo, path: string): { bundles: NamedBytes[]; indexTex
   };
 }
 
+/** The tables of a blind folder, each checked before it is used. Nothing but the blind folder is read (SC-007). */
+function readTables(io: CliIo, blind: string): Tabular[] {
+  const parse = (path: string): unknown => {
+    try {
+      return JSON.parse(decoder.decode(io.readBytes(path)));
+    } catch (err) {
+      if (err instanceof CliError) throw err;
+      throw new CliError('validation_failed', 'It is not JSON.', { subject: path });
+    }
+  };
+  const indexPath = joinPath(blind, 'blind-index.json');
+  if (!io.exists(indexPath)) throw new CliError('not_found', `${blind} is not a blind folder: it has no blind-index.json. Make one with "rootproof prepare".`);
+  const index = parse(indexPath) as { blind_version?: unknown; projection?: unknown; cases?: unknown } | null;
+  if (index?.blind_version !== BLIND_VERSION || !Array.isArray(index.cases)) {
+    throw new CliError('validation_failed', `It is not a blind index of version ${BLIND_VERSION}.`, { subject: indexPath });
+  }
+  if (index.projection === 'otlp') throw new CliError('usage', `${blind} holds no tables. Prepare it with --projection tabular or both.`);
+  return index.cases.map((c: { bundle_id?: unknown; target_outcome?: unknown } | null) => {
+    if (typeof c?.bundle_id !== 'string' || !/^[0-9a-f]{12}$/.test(c.bundle_id)) {
+      throw new CliError('validation_failed', 'A case has no bundle_id of 12 hexadecimal digits.', { subject: indexPath });
+    }
+    const path = joinPath(blind, `cases/${c.bundle_id}/tabular.json`);
+    const value = parse(path);
+    if (!VALIDATORS.tabular(value)) {
+      const first = VALIDATORS.tabular.errors?.[0];
+      throw new CliError('validation_failed', `It is not valid against tabular.schema.json: ${first?.instancePath || '/'} ${first?.message ?? ''}.`, { subject: path });
+    }
+    const table = value as Tabular;
+    if (table.bundle_id !== c.bundle_id || table.target_outcome !== c.target_outcome) {
+      throw new CliError('validation_failed', 'Its bundle_id or target_outcome is not that of blind-index.json.', { subject: path });
+    }
+    if (table.y.length !== table.flows || table.columns.some((column) => column.values.length !== table.flows)) {
+      throw new CliError('validation_failed', 'A column does not have one value per flow.', { subject: path });
+    }
+    return table;
+  });
+}
+
 /** The answer files of a folder, or of a .zip read under the archive limits. */
 function readAnswers(io: CliIo, path: string): NamedBytes[] {
   const names = io.listFolder(path);
@@ -143,6 +184,10 @@ const SPLITS: Array<{ name: string; about: string }> = [
   { name: 'by_unseen', about: 'Seen or unseen fault types, when --unseen is given.' },
 ];
 
+const BASELINES: Array<{ name: string; about: string }> = [
+  { name: BASELINE_NAME, about: "Names the components whose variables move with the outcome, by Spearman's rank correlation; knows no graph and no cause." },
+];
+
 const VERBS: Record<string, Verb> = {
   list: {
     about: 'Lists what a scorecard holds. Kinds: metrics, splits, baselines.',
@@ -157,7 +202,7 @@ const VERBS: Record<string, Verb> = {
         return { plain: METRICS.map((m) => `${m.name.padEnd(16)}${m.over.padEnd(19)}${m.about}\n`).join(''), json: { kind, items: METRICS } };
       }
       if (kind === 'splits') return { plain: SPLITS.map((s) => `${s.name.padEnd(16)}${s.about}\n`).join(''), json: { kind, items: SPLITS } };
-      return { plain: 'No baseline yet: the baseline comes in phase B.\n', json: { kind, items: [] } };
+      return { plain: BASELINES.map((b) => `${b.name}  ${b.about}\n`).join(''), json: { kind, items: BASELINES } };
     },
   },
   prepare: {
@@ -208,6 +253,32 @@ const VERBS: Record<string, Verb> = {
         json: { out, cases: n, projection, annotated: folder.index.annotated, held_out: folder.index.held_out },
         files,
         remove,
+      };
+    },
+  },
+  baseline: {
+    about: 'Answers every case of a blind folder with the reference baseline, the yardstick for other scores.',
+    usage: 'rootproof baseline --blind <dir> --out <dir> [--force] [--json]',
+    example: 'rootproof baseline --blind blind1 --out answers-baseline',
+    flags: {
+      blind: { kind: 'string', value: '<dir>', help: 'A blind folder that holds the tables (prepare --projection tabular or both).' },
+      ...OUT,
+      ...FORCE,
+      ...COMMON_FLAGS,
+    },
+    run: (argv, io) => {
+      const { positionals, flags } = parseFlags(argv, VERBS.baseline!.flags);
+      if (positionals.length > 0) throw new CliError('usage', `"baseline" takes flags only; got "${positionals[0]}".`);
+      const blind = required(flags, 'blind', 'baseline');
+      const out = required(flags, 'out', 'baseline');
+      const answers = readTables(io, blind).map((table) => baselineAnswer(table, io.version));
+      const files = answers.map((a) => ({ path: joinPath(out, `${a.bundle_id}.answer.json`), content: `${canonicalJson(a)}\n` }));
+      guardOut(io, files.map((f) => f.path), flags.force === true);
+      const found = answers.filter((a) => a.status === 'found').length;
+      return {
+        plain: `Answered ${answers.length} ${answers.length === 1 ? 'case' : 'cases'} in ${out}: ${found} found, ${answers.length - found} nothing found.\n`,
+        json: { out, cases: answers.length, found, nothing_found: answers.length - found },
+        files,
       };
     },
   },
