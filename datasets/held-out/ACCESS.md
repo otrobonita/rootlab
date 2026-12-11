@@ -1,6 +1,7 @@
 # Getting a score on a held-out set
 
-Not open yet: no set is listed in [`sets.json`](sets.json), and the scorer (Rootproof) is planned.
+Not open yet: no set is listed in [`sets.json`](sets.json). The scorer, Rootproof, is released, but no held-out set has been
+made for it.
 
 How it will work:
 

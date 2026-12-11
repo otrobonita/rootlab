@@ -5,7 +5,7 @@ code in [rootplant/AGENTS.md](rootplant/AGENTS.md); they apply inside `rootplant
 
 ## What this repository is
 
-Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), the scorer (`rootproof/`, its command in progress), and the manifests of datasets (`datasets/`), with the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of every tool that looks for causes, ours included. Its formats, generator, viewer and scorer import nothing from any of them; only an adapter runs one (`specs/vision.md`).
+Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), the scorer (`rootproof/`: the command is released, the app is planned), and the manifests of datasets (`datasets/`), with the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of every tool that looks for causes, ours included. Its formats, generator, viewer and scorer import nothing from any of them; only an adapter runs one (`specs/vision.md`).
 
 ## Rules
 
