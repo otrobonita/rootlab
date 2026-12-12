@@ -23,7 +23,7 @@ scorer against them.
 
 | # | Work | Delivers | Specification | Status |
 | --- | --- | --- | --- | --- |
-| 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Draft |
+| 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Version 0.2, in use; may change before 1.0 |
 | 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Phase A done: the command; baseline next |
 | 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md) | Draft |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |

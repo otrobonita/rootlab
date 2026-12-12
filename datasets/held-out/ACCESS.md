@@ -1,11 +1,12 @@
 # Getting a score on a held-out set
 
-Not open yet: no set is listed in [`sets.json`](sets.json), and the scorer (Rootproof) is planned.
+Not open yet: no set is listed in [`sets.json`](sets.json). The scorer, Rootproof, is released, but no held-out set has been
+made for it.
 
 How it will work:
 
 1. You run your engine on the published development sets and compare its scorecard with others.
-2. When you want a score on a held-out set, you ask the maintainers (open an issue titled "Held-out score").
+2. When you want a score on a held-out set, you ask the maintainers, by an issue form that is added when access opens.
 3. The maintainers send you the bundles of the set: the traces, logs and metrics, without the ground truth or the answer key.
    The set is made with a secret salt, so the public generator does not make the same bundles, or their answers, from a seed.
    Some of its fault types are not in the public catalogue.
