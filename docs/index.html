@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rootlab: open tools for testing root-cause analysis on agent traces</title>
+<meta name="description" content="Make AI agent traces with a fault planted in them, keep the answer key beside them, and measure a root-cause engine against it. Open source, Apache-2.0.">
+<!--
+  The front page of https://otrobonita.github.io/rootlab, served by GitHub Pages from docs/ on main.
+  One file, no script, nothing loaded from elsewhere. Colours from design-system/tokens.css.
+  Keep it public and true to main: nothing held out, no private address, and no claim the code does not keep.
+-->
+<style>
+  :root {
+    --ink: #1b1f1d; --ink-2: #414744; --ink-3: #6a706d; --line: #bab2a2; --hair: #ddd7cb;
+    --paper: #fbfaf6; --wash: #f1eee7; --room: #d2cdc2; --orange: #c63f13; --orange-hover: #a9320c; --green: #2e6b52;
+    --label: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Consolas, 'Cascadia Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; background: var(--room); }
+  body { margin: 0; color: var(--ink); font: 17px/1.55 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  .page { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: clamp(1.25rem, 4vw, 2.75rem); }
+  a { color: var(--orange); text-underline-offset: 0.18em; }
+  a:hover { color: var(--orange-hover); }
+  a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 2px; }
+  h1, h2 { font-family: var(--label); text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.05; margin: 0; }
+  h1 { font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 600; }
+  h2 { font-size: 1.45rem; font-weight: 600; margin-top: 2.5rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--ink); }
+  .lede { font-size: 1.2rem; color: var(--ink-2); max-width: 44rem; margin: 0.75rem 0 1.5rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.75rem; }
+  .button { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 4px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-weight: 600; }
+  .button.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .button.primary:hover { background: var(--orange-hover); color: #fff; }
+  .button:hover { background: var(--wash); }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 4px; }
+  figcaption { font-size: 0.9rem; color: var(--ink-3); margin-top: 0.4rem; }
+  ol.steps { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; counter-reset: step; }
+  ol.steps li { background: var(--wash); border: 1px solid var(--hair); border-radius: 4px; padding: 0.9rem 1rem; counter-increment: step; }
+  ol.steps li::before { content: counter(step); display: block; font: 600 1.6rem/1 var(--label); color: var(--orange); margin-bottom: 0.3rem; }
+  ol.steps b { display: block; font-family: var(--label); text-transform: uppercase; letter-spacing: 0.05em; font-size: 1.15rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.97rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--hair); }
+  th { font-family: var(--label); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; color: var(--ink-2); }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  .status { font-size: 0.85rem; color: var(--green); white-space: nowrap; }
+  .status.next { color: var(--ink-3); }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--wash); padding: 0.05em 0.3em; border-radius: 3px; }
+  ul.links { padding-left: 1.2rem; margin: 1rem 0 0; }
+  ul.links li { margin: 0.35rem 0; }
+  footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--hair); font-size: 0.9rem; color: var(--ink-3); }
+  @media (max-width: 40rem) { td:first-child { white-space: normal; } .status { white-space: normal; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <article class="sheet">
+    <h1>Rootlab</h1>
+    <p class="lede">Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep
+      the answer key beside them, and measure an engine against it.</p>
+
+    <div class="actions">
+      <a class="button primary" href="https://rootplant.ordinance.eu">Try Rootplant in a browser</a>
+      <a class="button" href="https://github.com/otrobonita/rootlab">The code on GitHub</a>
+      <a class="button" href="https://github.com/otrobonita/rootlab/releases">Releases</a>
+    </div>
+
+    <figure>
+      <a href="https://rootplant.ordinance.eu"><img src="rootplant-panel.jpg" width="1440" height="1560"
+        alt="The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size"></a>
+      <figcaption>The Rootplant panel. Every bundle it makes carries its own answer key.</figcaption>
+    </figure>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Plant</b>Rootplant makes a bundle: OpenTelemetry traces with a fault planted in them, and the answer key kept apart.</li>
+      <li><b>Blind</b><code>rootproof prepare</code> writes what your tool may see: the traces and the outcome to explain, nothing of the key.</li>
+      <li><b>Answer</b>Your tool reads the blind folder and names its suspects, in a small JSON format.</li>
+      <li><b>Score</b><code>rootproof score</code> scores the answers against the key by public rules, and writes a scorecard.</li>
+    </ol>
+
+    <h2>What is in it</h2>
+    <table>
+      <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/schema">Format</a></td><td>JSON Schemas for a bundle, its answer key, a tool's answer and a scorecard, and the scoring rules (version 0.2: below 1.0 a rule may still change).</td><td class="status">Published</td></tr>
+        <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/rootplant">Rootplant</a></td><td>The generator: a browser app and the <code>rootplant</code> command.</td><td class="status">Published</td></tr>
+        <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/rootproof">Rootproof</a></td><td>The scorer: the <code>rootproof</code> command checks bundles, writes the blind folder, scores answers and compares scorecards without ranking noise.</td><td class="status">From v1.1.0</td></tr>
+        <tr><td><a href="https://huggingface.co/collections/Otrobonita/rootlab-datasets">Datasets</a></td><td>Published development sets on Hugging Face, each with a manifest in the repository to make it again.</td><td class="status">Published</td></tr>
+        <tr><td>Baseline and adapters</td><td>A reference baseline to read every score against, and adapters for existing root-cause libraries.</td><td class="status next">Next</td></tr>
+        <tr><td>Rootgarden</td><td>A viewer for a bundle, its answer key and a tool's answer.</td><td class="status next">Planned</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Read more</h2>
+    <ul class="links">
+      <li><a href="system-map.html">The system map</a>: every part, what moves between them, and the registers behind it, on two A3 sheets.</li>
+      <li><a href="https://github.com/otrobonita/rootlab/blob/main/rootproof/docs/episode-001-scoring.pdf">How scoring works</a>: a ten-page explainer (PDF).</li>
+      <li><a href="https://github.com/otrobonita/rootlab/blob/main/CHANGELOG.md">What changed between releases</a>, formats and rules first.</li>
+      <li><a href="https://github.com/otrobonita/rootlab/discussions">Discussions</a> for questions, ideas and results; <a href="https://github.com/otrobonita/rootlab/issues">issues</a> for bugs.</li>
+      <li><a href="https://github.com/otrobonita/rootlab/blob/main/CONTRIBUTING.md">How to contribute</a>.</li>
+    </ul>
+
+    <footer>Rootlab is open source under the <a href="https://github.com/otrobonita/rootlab/blob/main/LICENSE">Apache License 2.0</a>.
+      The datasets are synthetic: they hold no personal data and no customer traces. This page sets no cookies and loads nothing from elsewhere.</footer>
+  </article>
+</main>
+</body>
+</html>

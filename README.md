@@ -30,7 +30,7 @@ flowchart LR
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
 | [`examples/`](examples/python/) | A Python notebook that goes from bundles to a scorecard with pandas, with one function to replace by your own method ([first-scorecard.ipynb](examples/python/first-scorecard.ipynb)) | Example |
-| [`docs/`](docs/) | The system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
+| [`docs/`](docs/) | The front page at [otrobonita.github.io/rootlab](https://otrobonita.github.io/rootlab/), and the system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
 
 ## Datasets
 
