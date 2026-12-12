@@ -57,11 +57,11 @@ Each release carries the command as one file, `rootplant.mjs`, with its hash in 
 or later. Download both, check the hash, then run it. In PowerShell:
 
 ```powershell
-curl.exe -fsSLo rootplant.mjs https://rootplant.ordinance.eu/cli
+curl.exe -fsSLo rootplant.mjs https://rootplant.vercel.app/cli
 ```
 
 ```powershell
-curl.exe -fsSLo SHA256SUMS https://rootplant.ordinance.eu/cli/SHA256SUMS
+curl.exe -fsSLo SHA256SUMS https://rootplant.vercel.app/cli/SHA256SUMS
 ```
 
 ```powershell
@@ -75,8 +75,8 @@ node rootplant.mjs --version
 In a POSIX shell:
 
 ```sh
-curl -fsSLO https://rootplant.ordinance.eu/cli/SHA256SUMS
-curl -fsSLo rootplant.mjs https://rootplant.ordinance.eu/cli
+curl -fsSLO https://rootplant.vercel.app/cli/SHA256SUMS
+curl -fsSLo rootplant.mjs https://rootplant.vercel.app/cli
 sha256sum -c SHA256SUMS
 node rootplant.mjs --version
 ```

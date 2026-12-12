@@ -3,12 +3,12 @@
 [![Checks](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml/badge.svg?branch=main)](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 [![Dataset: rootplant-dev-v1](https://img.shields.io/badge/dataset-rootplant--dev--v1-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1)
-[![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.ordinance.eu-2f6f4f)](https://rootplant.ordinance.eu)
+[![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.vercel.app-2f6f4f)](https://rootplant.vercel.app)
 
 Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
 beside them, and measure an engine against it.
 
-[![The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size](docs/rootplant-panel.jpg)](https://rootplant.ordinance.eu)
+[![The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size](docs/rootplant-panel.jpg)](https://rootplant.vercel.app)
 
 ```mermaid
 flowchart LR

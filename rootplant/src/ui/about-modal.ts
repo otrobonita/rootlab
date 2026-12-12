@@ -123,7 +123,7 @@ export class AboutModalController {
         'p',
         { className: 'rp-about-privacy' },
         el('strong', {}, 'Your data stays with you.'),
-        ' Everything runs in your browser. A dataset leaves it only when you press Send. To learn more about what Rootplant is for, visit ordinance.eu.',
+        ' Everything runs in your browser. A dataset leaves it only when you press Send.',
       ),
       el(
         'p',
