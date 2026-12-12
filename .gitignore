@@ -9,7 +9,8 @@ coverage/
 test-results/
 playwright-report/
 
-# Private working notes never belong here
+# Private working notes and scratch files never belong here
+tmp/
 fable/
 notes-*
 held-out-notes*
