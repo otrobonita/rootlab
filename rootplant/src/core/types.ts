@@ -222,7 +222,6 @@ export interface Scenario {
   models: ModelWeight[];
   signals: SignalType[];
   annotation_mode: AnnotationMode;
-  ordinance_profile: boolean;
   time_anchor: string;
   seed: number;
   semconv_version: SemconvVersion;
@@ -377,7 +376,6 @@ export interface TemplateDefinition {
     propagation_delay: { min: string; max: string };
     noise: { benign_errors: number; decoys: number; decoy_ids?: string[] };
     size: { agents: number; traces: number; window: string };
-    ordinance_profile: boolean;
   };
 }
 
@@ -504,7 +502,6 @@ export interface BundleManifest {
   seed: number;
   semconv_version: SemconvVersion;
   annotation_mode: AnnotationMode;
-  ordinance_profile: boolean;
   generated_at: string;
   schema_versions: {
     scenario: string;
@@ -677,7 +674,7 @@ export type SectionId =
   | 'seed'
   | 'signals'
   | 'models'
-  | 'ordinance_profile'
+  | 'generation'
   | 'plant_eject';
 
 export type IndustryId =

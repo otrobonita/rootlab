@@ -47,7 +47,7 @@ describe('real-world noise', () => {
       expect([report.valid, report.l1Status], JSON.stringify(report.findings.filter((f) => f.severity === 'error').slice(0, 3))).toEqual([true, 'pass']);
       expect(['pass', 'warn']).toContain(report.l2Status);
       const traces = noisy.files['traces.otlp.json']!;
-      expect(traces).not.toMatch(/rootplant\.(?!generator\b|bundle\.id\b)|ordinance\.causal\.|root_cause|planted_fault|realism/);
+      expect(traces).not.toMatch(/rootplant\.(?!generator\b|bundle\.id\b)|root_cause|planted_fault|realism/);
       // every flow trace still says its outcome
       const outcomeKey = JSON.parse(clean.files['ground-truth.json']!).target_outcome.split('=')[0].split('.').slice(1).join('.');
       const withOutcome = (jsonl: string) => spansOf(jsonl, false).filter((s) => s.attributes.some((a) => a.key === outcomeKey)).length;

@@ -303,7 +303,7 @@ describe('both faults keep the rules of every fault', () => {
         expect(validateBundle(annotated).findings.filter((f) => f.severity === 'error')).toEqual([]);
         expect(blind.files['ground-truth.json']).toBe(annotated.files['ground-truth.json']);
         for (const file of ['traces.otlp.json', 'logs.otlp.json', 'metrics.otlp.json']) {
-          expect(/(rootplant|ordinance)\.causal\.|rootplant\.fault|root_cause|planted_fault|"decoy"|fault|paired|trigger|clipped|band|truncat|wrong/i.test(blind.files[file]), file).toBe(false);
+          expect(/rootplant\.causal\.|rootplant\.fault|root_cause|planted_fault|"decoy"|fault|paired|trigger|clipped|band|truncat|wrong/i.test(blind.files[file]), file).toBe(false);
         }
         expect(blind.files['traces.otlp.json'].includes('"events"')).toBe(false);
         expect(annotated.files['traces.otlp.json']).toContain('rootplant.fault');
@@ -315,7 +315,7 @@ describe('both faults keep the rules of every fault', () => {
               const doc = JSON.parse(line) as ExportTraceServiceRequest;
               for (const rs of doc.resourceSpans) rs.resource.attributes = rs.resource.attributes.filter((a) => a.key !== 'rootplant.bundle.id');
               for (const rs of doc.resourceSpans) for (const ss of rs.scopeSpans) for (const span of ss.spans) {
-                span.attributes = span.attributes.filter((a) => !/^(ordinance|rootplant)\.causal\./.test(a.key));
+                span.attributes = span.attributes.filter((a) => !/^rootplant\.causal\./.test(a.key));
                 delete span.events;
               }
               return JSON.stringify(doc);

@@ -29,10 +29,7 @@ Telemetry generators commonly produce realistic *traffic*, to test whether a bac
 
 ### 1.2 Relationship to the analysis platform
 
-Rootplant is independent of the analysis platform. There are two couplings, both explicit:
-
-1. The validator's Level 2 profile (§9.3), which checks compatibility with the platform's expected input.
-2. The **Ordinance profile** (`ordinance_profile`, RP-SCN-022, RP-GEN-023). When on (the default), the telemetry also carries the `ordinance.*` attributes the platform uses for EU AI Act Art. 12 record-keeping and mandate checks. When off, the output is vendor-neutral OpenTelemetry with no `ordinance.*` keys at all.
+Rootplant is independent of the analysis platform. There is one coupling, and it is explicit: the validator's Level 2 profile (§9.3), which checks compatibility with the platform's expected input. The telemetry is vendor-neutral OpenTelemetry. An optional vendor profile of attributes was removed in format 0.3 (decision log, 2026-12-12).
 
 The platform's causal discovery itself needs neither: it works on plain OTel and GenAI semantic conventions, including standard span links. The workflow is: generate in Rootplant → Send the traces to a trace gateway, as agents send theirs (RP-UX-070), or download and upload by hand.
 
@@ -78,7 +75,6 @@ Rootplant runs standalone and has no host. It has no accounts. A page can mount 
 | **Root cause** | The planted fault: one change, carried in structured span data, at one span that starts the causal chain. |
 | **Hop** | One step of the causal chain after the root cause. `path_length` is the number of hops. |
 | **Target outcome** | The telemetry variable that represents the symptom, for example `policy_agent.credit.decision=deny`. |
-| **Ordinance profile** | The optional set of `ordinance.*` attributes enabled by `ordinance_profile`. |
 | **Symptom** | The observable failure that the chain eventually produces. |
 | **Path length** | Number of steps between root cause and symptom. |
 | **Decoy** | An anomaly that is correlated in time or location with the symptom but is not on the causal chain. |
@@ -134,7 +130,7 @@ Rootplant runs standalone and has no host. It has no accounts. A page can mount 
 | RP-SCN-019 | `time_anchor` | ISO 8601 timestamp | `2026-01-01T00:00:00Z` | Editable |
 | RP-SCN-020 | `seed` | Unsigned integer 0 to 2^53 − 1 (`Number.MAX_SAFE_INTEGER`), so it survives `JSON.parse` without rounding | random on creation | Editable |
 | RP-SCN-021 | `semconv_version` | `1.37.0` or `1.40.0` | `1.37.0` | Editable from the fixed list |
-| RP-SCN-022 | `ordinance_profile` | Boolean (§1.2, RP-GEN-023) | `true` | Editable |
+| RP-SCN-022 | Retired 2026-12-12 with the vendor profile. A saved scenario that still has its field is read by RP-SCN-061. | | | |
 | RP-SCN-023 | `history` | System-managed list of applied patches, each with timestamp and origin `user` | `[]` | Locked: written only by the app |
 
 ### 5.2 Scenario rules
@@ -154,6 +150,7 @@ Rootplant runs standalone and has no host. It has no accounts. A page can mount 
 | RP-SCN-040 | `noise.decoys` MUST NOT exceed the template's decoy catalogue. If `noise.decoy_ids` is given, its length MUST equal `noise.decoys` and every ID MUST be in the catalogue. |
 | RP-SCN-041 | `spans_per_trace` MAY be set to **Auto** (the default). With Auto on, min and max are derived from the template's branches (RP-SCN-042) and the chosen fault (RP-SCN-035). With Auto off, the user sets min and max within the template's span range. |
 | RP-SCN-042 | A template MUST declare its branches. Each branch names the outcome that selects it, its mandatory and optional steps, and its span count range. The template's span range MUST cover every branch it can produce. |
+| RP-SCN-061 | Format 0.3 removed the vendor profile's field, which v1.1.0 wrote into every scenario. When a scenario is loaded (a YAML import in the page, `--scenario` in the command, a scenario in a bundle that is validated), the field set to `false` MUST be removed before validation, with a warning that it was removed in format 0.3 and is ignored. The field set to `true` MUST be an error that says the profile was removed in format 0.3. |
 
 ### 5.3 Example
 
@@ -183,7 +180,6 @@ models:
   - { id: model-b-small, weight: 0.3 }
 signals: [traces, logs]
 annotation_mode: blind
-ordinance_profile: true
 time_anchor: "2026-11-01T06:00:00Z"
 seed: 4217
 semconv_version: "1.37.0"
@@ -306,7 +302,7 @@ The constants of the model itself (the 20 % mismatch rule, the score ranges and 
 | RP-GEN-020 | Agent, LLM and tool spans MUST use the GenAI semantic conventions of the pinned `semconv_version`: `gen_ai.operation.name` (`invoke_agent`, `chat`, `execute_tool`), the span naming pattern (`invoke_agent {agent}`, `chat {model}`, `execute_tool {tool}`), `gen_ai.agent.id`, `gen_ai.agent.name`, `gen_ai.tool.name`, `gen_ai.provider.name` (not the deprecated `gen_ai.system`), `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and `gen_ai.response.finish_reasons`. |
 | RP-GEN-021 | The exact attribute set per semconv version MUST be data-driven (a mapping table), not hard-coded, so new versions can be added without changing generator logic. |
 | RP-GEN-022 | Prompt and completion content MUST NOT be emitted by default. When it is enabled, it MUST be synthetic text taken from the template vocabulary. |
-| RP-GEN-023 | When `ordinance_profile` is `true`: every agent, tool and chat span MUST carry `ordinance.agent.id`, and every flow trace root span MUST carry `ordinance.unit.id` and `ordinance.input.id` (64 lowercase hex characters, derived from the PRNG) and `ordinance.record.complete` (`1`). When `ordinance_profile` is `false`, no attribute key may start with `ordinance.`. |
+| RP-GEN-023 | Retired 2026-12-12 with the vendor profile (RP-SCN-022). |
 | RP-GEN-024 | Domain attributes MUST be content-free: numbers, booleans, and bounded categorical tokens declared in the template. String values MUST match the token rule of L2-009. Entity identifiers (for example `loan.application_id`) MUST be 64 lowercase hex characters derived from the PRNG. |
 
 ### 6.4 Causal model
@@ -368,7 +364,7 @@ Limits of this version: only `credit` with `poisoned_data`, one fault at a time,
 | RP-OUT-001 | Output MUST be a single `.zip` named `rootplant-<scenario-name>-<seed>-<bundle-id>.zip`. The bundle id is the first 12 hexadecimal digits of the SHA-256 of the generator version, a line break and `scenario.yaml`: what decides the bytes. Two bundles that differ in anything then have different names, and the same scenario made by the same version has the same name. |
 | RP-OUT-002 | The bundle MUST contain: `traces.otlp.json`, `ground-truth.json`, `scenario.yaml`, `manifest.json`, `edge.yaml` and `actions.yaml`, plus `logs.otlp.json` and `metrics.otlp.json` when enabled, and `twin/` when RP-GEN-050 is used. |
 | RP-OUT-003 | `manifest.json` MUST list Rootplant version, generator version, schema versions, semconv version, seed, `generated_at`, and a SHA-256 hash of every other file. `counts.traces_id` is `otlp-` followed by the first 12 hex characters of the SHA-256 of `traces.otlp.json` as written: a short, stable id for the traces file. |
-| RP-OUT-007 | `edge.yaml` MUST be the platform's edge allowlist (version 1) derived from the template's attribute catalog: numeric and boolean keys and version strings under `allow`, `enum[...]` keys and literal values under `vocab` (plus `gen_ai.tool.name` with the template's tool ids), `hex64` keys and the `ordinance.unit.id`, `ordinance.input.id`, `ordinance.decision.id` under `pseudonym`, `ids: hmac`, `links: keep`. Every attribute key carried by the root cause, a hop or a symptom in `ground-truth.json` MUST be covered by it. `actions.yaml` MUST list every template tool as an action. |
+| RP-OUT-007 | `edge.yaml` MUST be an edge allowlist for a trace gateway (version 1) derived from the template's attribute catalog: numeric and boolean keys and version strings under `allow`, `enum[...]` keys and literal values under `vocab` (plus `gen_ai.tool.name` with the template's tool ids), `hex64` keys under `pseudonym`, `ids: hmac`, `links: keep`. Every attribute key carried by the root cause, a hop or a symptom in `ground-truth.json` MUST be covered by it. `actions.yaml` MUST list every template tool as an action. |
 | RP-OUT-008 | **Trace formats.** Download MAY also write the traces in Zipkin v2 JSON, Jaeger JSON or Chrome Trace Event JSON, as the user chooses (RP-UX-074). The files go in `exports/` of the same zip, so RP-OUT-001 still holds: `exports/traces.zipkin.json`, `exports/traces.jaeger.json` and `exports/traces.chrome.json`, and the same under `exports/twin/` when the twin is included. `manifest.json` MUST list each with its SHA-256 and its format (`zipkin-v2-json`, `jaeger-json-v1`, `chrome-trace-event-json`), as RP-OUT-003 asks. The OTLP files stay the reference and are always present. A download with no format chosen MUST be byte-identical to a download made before this requirement. |
 | RP-OUT-009 | **What a conversion keeps.** A converted file MUST keep `traceId`, `spanId` and `parentSpanId` exactly as in the OTLP files, so `ground-truth.json` names the same spans in every format. Times are whole microseconds, rounded down; a span lasts at least one microsecond. The result MUST be deterministic: the same traces give the same bytes. What a format has no place for is dropped: span links (kept by Jaeger as `FOLLOWS_FROM` references), logs and metrics. |
 | RP-OUT-004 | Telemetry files MUST be directly ingestible by an OpenTelemetry Collector `otlpjsonfile` receiver without transformation, which requires the JSON Lines format of RP-GEN-010. |
@@ -387,7 +383,7 @@ Limits of this version: only `credit` with `poisoned_data`, one fault at a time,
 | RP-GT-005 | MUST validate against a published ground-truth JSON Schema with `schema_version`. |
 | RP-GT-006 | MUST name the `target_outcome`: the telemetry variable that represents the symptom (for example `policy_agent.credit.decision=deny`). |
 | RP-GT-007 | When more than one trace is affected, MUST list `affected_traces`: for each affected trace, its origin span (or the span that read the poisoned state), its hop spans and its symptom span. |
-| RP-GT-008 | MAY include a `variable_answer_key`: the chain projected onto variable families in a form a scorer can check discovered edges against. It is independent of `ordinance_profile`. |
+| RP-GT-008 | MAY include a `variable_answer_key`: the chain projected onto variable families in a form a scorer can check discovered edges against. It is independent of `annotation_mode`. |
 | RP-GT-009 | MUST carry the measured effect (RP-GEN-051): `effect: {outcome, affected_share, excess, ci: [low, high], twin_seed}`, so that a finding can be scored on size, not only on identity. |
 | RP-GT-010 | When the measured effect is zero within its interval, `root_cause` MUST be `null` and `inert` MUST be `true` (RP-GEN-047). The chain and `affected_traces` are then empty; the decoys list carries the planted span. |
 | RP-GT-011 | **Matching is defined at claim level.** The platform answers with claims (a variable on an entity → an effect, with size and grade), not spans. The answer key MUST state what counts as a match: the right entity (the writer, e.g. `bureau_feed_sync`), the right variable (`feed_batch_records`), the right run within a time tolerance (in periods), and a size within tolerance of RP-GT-009's effect. The verdict is graded, not binary: **full** (all four) · **located** (right variable, wrong entity — the reader instead of the writer) · **symptom-side** (one hop downstream, e.g. `bureau_fetch`) · **miss**. A symptom-side hit scores partially, never fully. The tolerances are open (Q18). |
@@ -460,15 +456,15 @@ Profile version **0.1**, defined here. The analysis platform owns later versions
 | L2-001 | Ground truth validates against its schema. |
 | L2-002 | Every `(traceId, spanId)` in the ground truth (`root_cause`, `chain`, `symptoms`, `decoys`, `affected_traces`) exists in the telemetry, and every trace in `symptoms` belongs to `affected_trace_ids`. |
 | L2-003 | Every symptom span is reachable from the root cause (and, per affected trace, from that trace's origin span) via parent/child edges within a trace and span links across traces. Every hop carries a change in attributes, duration or status. Hop numbers run 1 to `path_length` without gaps. |
-| L2-004 | Blind mode: no key matching `^(rootplant\.|ordinance\.causal\.)` other than `rootplant.bundle.id` (RP-OUT-010), no event name `rootplant.fault`, and no string value `root_cause`, `planted_fault` or `decoy` anywhere in the telemetry. The set of span names per flow trace has the same distribution in affected and unaffected traces (RP-GEN-037), apart from the outcome-dependent exception. |
-| L2-005 | Annotated mode: the root-cause, hop, symptom and decoy spans carry `<ns>.causal.profile_version` (`"0.1"`), `<ns>.causal.role` (`root_cause`, `hop`, `symptom` or `decoy`), `<ns>.causal.hop_index` (`0` on the root cause, `1..N` on hops), `<ns>.causal.mechanism` (`data`, `state`, `message`, `config` or `model`) and `<ns>.causal.upstream_span_id` (16 hex characters; omitted on the root cause). `<ns>` is `ordinance` when `ordinance_profile` is `true` and `rootplant` when it is `false`. Domain attributes are identical to blind mode. |
+| L2-004 | Blind mode: no key matching `^rootplant\.` other than `rootplant.bundle.id` (RP-OUT-010), no event name `rootplant.fault`, and no string value `root_cause`, `planted_fault` or `decoy` anywhere in the telemetry. The set of span names per flow trace has the same distribution in affected and unaffected traces (RP-GEN-037), apart from the outcome-dependent exception. |
+| L2-005 | Annotated mode: the root-cause, hop, symptom and decoy spans carry `rootplant.causal.profile_version` (`"0.1"`), `rootplant.causal.role` (`root_cause`, `hop`, `symptom` or `decoy`), `rootplant.causal.hop_index` (`0` on the root cause, `1..N` on hops), `rootplant.causal.mechanism` (`data`, `state`, `message`, `config` or `model`) and `rootplant.causal.upstream_span_id` (16 hex characters; omitted on the root cause). Domain attributes are identical to blind mode. |
 | L2-006 | Size: each telemetry file ≤ 50 MB uncompressed. Warning above 4 000 flow traces (approaching the limit). Warning below 60 flow traces in blind mode (too few for statistical causal discovery). |
 | L2-007 | Span names have at most two whitespace-separated tokens. The first token is the template step ID and the second is the OTel operation (`bureau_agent invoke_agent`, `bureau_fetch execute_tool`, `decision_model chat`). Every `execute_tool` step ID MUST be a tool declared in the template. |
 | L2-008 | Content-free: none of these keys appear: `gen_ai.prompt*`, `gen_ai.completion*`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.system_instructions`, `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result`, `gen_ai.tool.description`, `db.statement`, `db.query.text`, `db.query.parameter.*`, `http.request.body`, `http.response.body`, `url.full`, `url.query`, `user.*`, `enduser.*`, `exception.message`, `exception.stacktrace`. `status.message` is never set. Exception: content keys enabled under RP-GEN-022, reported as a warning. |
 | L2-009 | Every string attribute value that is not an identifier matches `^[\w.:/@+\-=]{1,128}$` (no spaces) and does not match the `<word>@<word>.<word>` e-mail pattern. |
-| L2-010 | Entity identifiers (`loan.application_id`, `ordinance.unit.id`, `ordinance.input.id` and template-declared IDs) are 64 lowercase hex characters. |
-| L2-011 | Only when `ordinance_profile` is `true`: every agent, tool and chat span carries `ordinance.agent.id`, and every flow trace root span carries `ordinance.unit.id`, `ordinance.input.id` and `ordinance.record.complete` (RP-GEN-023). |
-| L2-012 | Only when `ordinance_profile` is `false`: no attribute key starts with `ordinance.`. |
+| L2-010 | Entity identifiers (`loan.application_id` and template-declared IDs) are 64 lowercase hex characters. |
+| L2-011 | Retired 2026-12-12 with the vendor profile (RP-GEN-023). |
+| L2-012 | Retired 2026-12-12 with the vendor profile (RP-GEN-023). |
 
 ---
 
@@ -497,7 +493,7 @@ Design direction: a **skeuomorphic control surface**. Rootplant presents itself 
 | RP-UX-015 | `fault.type`, `signals`, `models` | Selector switches and toggle switches |
 | RP-UX-016 | Locked fields | Shown behind a sealed, screwed-down cover panel: visible but not operable |
 | RP-UX-017 | `annotation_mode: annotated` | Behind a flip-up safety cover. It reveals the answer, so enabling it MUST take two deliberate actions |
-| RP-UX-018 | `ordinance_profile` | Toggle switch in the bottom strip, labeled "Ordinance profile", off by default |
+| RP-UX-018 | Retired 2026-12-12 with the vendor profile. The module holds the Causal world and Real-world noise switches (RP-SCN-058, RP-SCN-060). | |
 | RP-UX-019 | `path_length` | The detented switch only offers the lengths the template defines for the chosen fault; with a single length it is shown as a fixed readout |
 
 ### 10.3 Feedback
@@ -596,7 +592,7 @@ and how to verify a change are in [../UI-MAINTENANCE.md](../UI-MAINTENANCE.md).
 10. Every section has a working info icon, and a test user can explain what each section does after reading its help text.
 11. At 390 px viewport width, the list view is shown and every parameter can be set.
 12. For the default patch, a classifier that sees only span names and span counts per flow trace separates affected from unaffected traces no better than chance (RP-GEN-037).
-13. With `ordinance_profile: false`, the bundle contains no `ordinance.*` key and passes Level 1 and the remaining Level 2 rules.
+13. Retired 2026-12-12 with the vendor profile.
 14. In every bundle, every flow trace that reads shared state links to a sync span, affected or not, and every symptom span is reachable from the root cause (L2-003).
 15. Every causal signal (root cause, hops, symptom) is still present after all span events are removed from the telemetry.
 
@@ -681,6 +677,7 @@ and how to verify a change are in [../UI-MAINTENANCE.md](../UI-MAINTENANCE.md).
 | 2026-12-07 | **A traces file out of its bundle is named by the bundle id** (owner). Inside a bundle the file stays `traces.otlp.json` (RP-OUT-002): readers, the `otlpjsonfile` receiver, CLI-003 and the published sets rely on that name, and the zip or folder around it already has a name of its own (RP-OUT-001). Rootplant does not lift the traces out of the bundle: the user unzips and organises the files (owner, the same day). Should a command or a download ever write the traces as a file alone, it is to be named `rootplant-<bundle id>.traces.otlp.json`, so that many such files on one disk can be told apart and found by the id that every resource in them also carries (RP-OUT-010). The scenario name is never used for it: it often names the fault (RP-CLI-033, and presets such as `credit-wrongful-denial-bureau-feed`), and a name next to the traces must not point at the answer. |
 | 2026-12-07 | **Send names the dataset by the bundle id** (owner). Send to Ordinance passed the zip name as `dataset` and `filename` (RP-UX-070), and the zip name holds the scenario name, which often names the fault. Only the traces leave ([analysis-targets.md](analysis-targets.md)), but that name went with them. Send now passes `rootplant-<bundle id>` as `dataset` and `rootplant-<bundle id>.zip` as `filename`, so nothing that is sent points at the answer; an embedding host's `sendForAnalysis` gets the same name, and no longer the scenario name. **Analyse in Ordinance**, in a host's frame, hands the zip over under the same name (RP-ARC-008). The download keeps its full name (RP-OUT-001): the answer key is in that zip anyway. Built the same day. |
 | 2026-12-12 | **Rootplant has no host and one Send target** (owner). Rootlab is a personal project with no tie to a company: the Ordinance target, the host link and the frame-ancestors for ordinance.eu are removed. |
+| 2026-12-12 | **The format is vendor-neutral OpenTelemetry again** (owner). Rootlab is a personal project with no tie to a company, so format 0.3 removes the vendor profile: its scenario field, its manifest field, its attributes and its validator rules (RP-SCN-022, RP-GEN-023, L2-011, L2-012 and RP-UX-018 are retired). `manifest_version` is `0.3`, and a new scenario carries `schema_version` `0.2`. Causal attributes of an annotated bundle are always under `rootplant.causal.`. A saved scenario that sets the field to `false` still loads, with a warning, and one that sets it to `true` is refused (RP-SCN-061). The generator still draws the two ids the profile wrote, so a bundle made today has the same trace and span ids as one made before with the profile off. The format is below 1.0, where a name may still change (bundle format §8). |
 | 2026-12-12 | **The schemas are named after the app's own host** (owner). The `$id` of every schema, and the `$schema` of the taxonomy, is `https://rootplant.vercel.app/schemas/rootplant/v1/…`, where this repository's app is served, so a schema id points at no company. Only the name changes: no field and no rule, and no bundle carries the address, so every bundle keeps its bytes. The format is below 1.0, where a name may still change (bundle format §8). |
 | 2026-11-03 | UI sounds stay always on, with no off switch in the panel (Q17). They are discreet stand-ins for the sound of physical controls, like a mouse click; muting is left to the operating system. |
 | 2026-11-03 | The panel's look as built was accepted as the visual reference. Further changes to the finish are deliberate decisions, verified as in §10.7 (RP-UX-062). |
@@ -705,7 +702,7 @@ and how to verify a change are in [../UI-MAINTENANCE.md](../UI-MAINTENANCE.md).
 | Seed | The number that makes your data repeatable. The same scenario with the same seed gives exactly the same files. Roll the dice for a new variation. |
 | Signals | Which kinds of data to create. Traces are always included. Logs and metrics are linked to the traces they belong to. |
 | Models | The AI models that appear in the data, and how often each one is used. The names are made up. |
-| Ordinance profile | Adds a few fields that the platform uses for EU AI Act record-keeping checks. Turn it off to get plain, vendor-neutral OpenTelemetry. |
+| Generation | How the data is made. Causal world, in Advanced, is on by default: values come from their causes. Real-world noise adds what real telemetry has: links and attributes left out, calls tried twice, slow or cut-off model answers. |
 | Dataset | Generate dataset creates the data. Download dataset (ZIP) saves a zip file with the data, the ground truth file and your scenario. |
 
 ## Appendix B — About Rootplant (modal text, initial)

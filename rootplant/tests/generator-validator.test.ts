@@ -140,32 +140,28 @@ describe('Generator & Validator Acceptance Suite (AC #1..5, #12..15, RP-NFR-001)
     expect(blindBundle.files['ground-truth.json']).toBe(annBundle.files['ground-truth.json']);
 
     // Blind telemetry contains zero rootplant.* (apart from scope name rootplant.generator and the bundle's id, RP-OUT-010) or
-    // ordinance.causal.* or leaked words
-    expect(blindBundle.files['traces.otlp.json']).not.toMatch(/rootplant\.(?!generator\b|bundle\.id\b)|ordinance\.causal\.|root_cause|planted_fault/);
+    // leaked words
+    expect(blindBundle.files['traces.otlp.json']).not.toMatch(/rootplant\.(?!generator\b|bundle\.id\b)|root_cause|planted_fault/);
 
     const annReport = validateBundle(annBundle);
     expect(annReport.valid).toBe(true);
-    // The Ordinance profile is off by default, so the causal attributes are in Rootplant's own namespace
+    // The causal attributes are in Rootplant's own namespace
     expect(annBundle.files['traces.otlp.json']).toContain('rootplant.causal.profile_version');
   });
 
-  it('AC #13: ordinance_profile: false emits zero ordinance.* keys in both blind and annotated modes', () => {
+  it('every signal validates in both blind and annotated modes', () => {
     const base = {
       ...createDefaultScenario('credit', 4217),
       size: { agents: 8, traces: 65, window: 'PT6H' },
-      ordinance_profile: false,
       signals: ['traces', 'logs', 'metrics'] as ('traces' | 'logs' | 'metrics')[],
     };
 
-    const blindNeutral = generateBundle({ ...base, annotation_mode: 'blind' }, 4217);
-    expect(blindNeutral.files['traces.otlp.json']).not.toContain('"ordinance.');
-    expect(blindNeutral.files['logs.otlp.json']).not.toContain('"ordinance.');
-    expect(validateBundle(blindNeutral).valid).toBe(true);
+    const blind = generateBundle({ ...base, annotation_mode: 'blind' }, 4217);
+    expect(validateBundle(blind).valid).toBe(true);
 
-    const annNeutral = generateBundle({ ...base, annotation_mode: 'annotated' }, 4217);
-    expect(annNeutral.files['traces.otlp.json']).not.toContain('"ordinance.');
-    expect(annNeutral.files['traces.otlp.json']).toContain('rootplant.causal.role');
-    expect(validateBundle(annNeutral).valid).toBe(true);
+    const annotated = generateBundle({ ...base, annotation_mode: 'annotated' }, 4217);
+    expect(annotated.files['traces.otlp.json']).toContain('rootplant.causal.role');
+    expect(validateBundle(annotated).valid).toBe(true);
   });
 
   it('AC #14 & #15: every flow trace links to sync spans and causal signals survive stripping all span events', () => {

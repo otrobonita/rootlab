@@ -41,7 +41,7 @@ const NANO_RE = /^\d+$/;
 const TOKEN_RE = /^[\w.:/@+\-=]{1,128}$/;
 const EMAIL_PII_RE = /\w+@\w+\.\w+/;
 // `rootplant.bundle.id` is the one key of Rootplant's own that a blind bundle carries: it names the bundle, not the fault (RP-OUT-010)
-const BLIND_FORBIDDEN_KEY_RE = /^(rootplant\.(?!bundle\.id$)|ordinance\.causal\.)/;
+const BLIND_FORBIDDEN_KEY_RE = /^rootplant\.(?!bundle\.id$)/;
 const BLIND_FORBIDDEN_VALUES = new Set(['root_cause', 'planted_fault', 'decoy']);
 // L2-007: the second token of a span name is the OTel operation
 const SPAN_OPERATIONS = new Set(['invoke_agent', 'execute_tool', 'chat']);
@@ -64,14 +64,11 @@ const KNOWN_ENTITY_ID_KEYS = new Set([
   'loan.application_id',
   'freight.shipment_id',
   'order.medication_order_id',
-  'ordinance.unit.id',
-  'ordinance.input.id',
 ]);
 
 export interface ValidateOptions {
   contentCaptureAllowed?: boolean;
   annotationModeOverride?: AnnotationMode;
-  ordinanceProfileOverride?: boolean;
   semconvVersionOverride?: SemconvVersion;
 }
 
@@ -311,11 +308,6 @@ export function validateBundleFiles(
     scenario?.annotation_mode ??
     manifest?.annotation_mode ??
     'blind';
-  const ordinanceProfile: boolean =
-    options.ordinanceProfileOverride ??
-    scenario?.ordinance_profile ??
-    manifest?.ordinance_profile ??
-    true;
   const semconvVer: SemconvVersion =
     options.semconvVersionOverride ??
     scenario?.semconv_version ??
@@ -593,19 +585,9 @@ export function validateBundleFiles(
                   `Span name "${span.name}" does not end with gen_ai.operation.name "${opName}".`,
                 );
               }
-              // L2-011: ordinance.agent.id on every agent, tool, and chat span when ordinance_profile === true
-              if (ordinanceProfile && typeof attrMap.get('ordinance.agent.id') !== 'string') {
-                pushL2(
-                  'L2-011',
-                  'error',
-                  'traces.otlp.json',
-                  `${sPtr}/attributes`,
-                  `Span "${span.name}" must carry "ordinance.agent.id" when ordinance_profile is true.`,
-                );
-              }
             }
 
-            // Span events check (L2-004, L2-008, L2-009, L2-012)
+            // Span events check (L2-004, L2-008, L2-009)
             (span.events ?? []).forEach((ev, evIdx) => {
               const evPtr = `${sPtr}/events/${evIdx}`;
               if (annotationMode === 'blind' && ev.name === 'rootplant.fault') {
@@ -674,7 +656,7 @@ export function validateBundleFiles(
       }
     });
 
-    // Cross-span L1 checks: L1-003 (parentSpanId), L1-004 (links), L1-005 (parent timing), L1-006 (flow span bounds), L2-011 root attrs
+    // Cross-span L1 checks: L1-003 (parentSpanId), L1-004 (links), L1-005 (parent timing), L1-006 (flow span bounds)
     const spanRange = mustGetTemplate(scenario?.template ?? 'credit').span_range;
     const minBounds = scenario?.spans_per_trace.min ?? spanRange.min;
     const maxBounds = scenario?.spans_per_trace.max ?? spanRange.max;
@@ -699,24 +681,6 @@ export function validateBundleFiles(
             traceSpans[0].pointer,
             `Flow trace "${traceId}" has ${traceSpans.length} spans, outside scenario bounds [${minBounds}, ${maxBounds}].`,
           );
-        }
-
-        // L2-011: Flow trace root span carries ordinance.unit.id, ordinance.input.id, ordinance.record.complete
-        if (ordinanceProfile) {
-          const roots = traceSpans.filter((ts) => !ts.span.parentSpanId);
-          for (const r of roots) {
-            for (const reqRootKey of ['ordinance.unit.id', 'ordinance.input.id', 'ordinance.record.complete']) {
-              if (!r.attrMap.has(reqRootKey)) {
-                pushL2(
-                  'L2-011',
-                  'error',
-                  'traces.otlp.json',
-                  `${r.pointer}/attributes`,
-                  `Flow trace root span "${r.span.spanId}" is missing "${reqRootKey}" when ordinance_profile is true.`,
-                );
-              }
-            }
-          }
         }
       }
 
@@ -1301,7 +1265,6 @@ export function validateBundleFiles(
 
     // L2-005: Annotated mode causal evidence attributes check
     if (annotationMode === 'annotated') {
-      const ns = ordinanceProfile ? 'ordinance' : 'rootplant';
       const validMechs = new Set(['data', 'state', 'message', 'config', 'model']);
 
       const checkAnnotatedSpan = (
@@ -1315,11 +1278,11 @@ export function validateBundleFiles(
       ) => {
         const entry = spanIndex.get(`${traceId}:${spanId}`);
         if (!entry) return;
-        const profVer = entry.attrMap.get(`${ns}.causal.profile_version`);
-        const role = entry.attrMap.get(`${ns}.causal.role`);
-        const hopIdx = entry.attrMap.get(`${ns}.causal.hop_index`);
-        const mech = entry.attrMap.get(`${ns}.causal.mechanism`);
-        const upstream = entry.attrMap.get(`${ns}.causal.upstream_span_id`);
+        const profVer = entry.attrMap.get('rootplant.causal.profile_version');
+        const role = entry.attrMap.get('rootplant.causal.role');
+        const hopIdx = entry.attrMap.get('rootplant.causal.hop_index');
+        const mech = entry.attrMap.get('rootplant.causal.mechanism');
+        const upstream = entry.attrMap.get('rootplant.causal.upstream_span_id');
 
         if (profVer !== '0.1') {
           pushL2(
@@ -1327,7 +1290,7 @@ export function validateBundleFiles(
             'error',
             'traces.otlp.json',
             `${entry.pointer}/attributes`,
-            `Annotated span (${ptr}) must carry ${ns}.causal.profile_version="0.1".`,
+            `Annotated span (${ptr}) must carry rootplant.causal.profile_version="0.1".`,
           );
         }
         if (typeof role !== 'string' || !expectedRoles.includes(role)) {
@@ -1336,7 +1299,7 @@ export function validateBundleFiles(
             'error',
             'traces.otlp.json',
             `${entry.pointer}/attributes`,
-            `Annotated span (${ptr}) must carry ${ns}.causal.role in [${expectedRoles.join(', ')}]; got "${String(role)}".`,
+            `Annotated span (${ptr}) must carry rootplant.causal.role in [${expectedRoles.join(', ')}]; got "${String(role)}".`,
           );
         }
         if (typeof mech !== 'string' || !validMechs.has(mech)) {
@@ -1345,7 +1308,7 @@ export function validateBundleFiles(
             'error',
             'traces.otlp.json',
             `${entry.pointer}/attributes`,
-            `Annotated span (${ptr}) must carry valid ${ns}.causal.mechanism.`,
+            `Annotated span (${ptr}) must carry valid rootplant.causal.mechanism.`,
           );
         }
         if (expectHopZero) {
@@ -1355,7 +1318,7 @@ export function validateBundleFiles(
               'error',
               'traces.otlp.json',
               `${entry.pointer}/attributes`,
-              `Root-cause span must carry ${ns}.causal.hop_index=0 and omit upstream_span_id.`,
+              `Root-cause span must carry rootplant.causal.hop_index=0 and omit upstream_span_id.`,
             );
           }
           if (upstream !== undefined) {
@@ -1364,7 +1327,7 @@ export function validateBundleFiles(
               'error',
               'traces.otlp.json',
               `${entry.pointer}/attributes`,
-              `Root-cause span must omit ${ns}.causal.upstream_span_id.`,
+              `Root-cause span must omit rootplant.causal.upstream_span_id.`,
             );
           }
         }
@@ -1374,7 +1337,7 @@ export function validateBundleFiles(
             'error',
             'traces.otlp.json',
             `${entry.pointer}/attributes`,
-            `Hop/symptom span (${ptr}) must carry ${ns}.causal.hop_index >= 1.`,
+            `Hop/symptom span (${ptr}) must carry rootplant.causal.hop_index >= 1.`,
           );
         }
         if (expectUpstream && (typeof upstream !== 'string' || !HEX16_RE.test(upstream))) {
@@ -1383,7 +1346,7 @@ export function validateBundleFiles(
             'error',
             'traces.otlp.json',
             `${entry.pointer}/attributes`,
-            `Hop/symptom span (${ptr}) must carry 16-hex ${ns}.causal.upstream_span_id.`,
+            `Hop/symptom span (${ptr}) must carry 16-hex rootplant.causal.upstream_span_id.`,
           );
         }
       };
@@ -1428,7 +1391,7 @@ export function validateBundleFiles(
     }
   }
 
-  // Helper enforcing L2-004, L2-008, L2-009, L2-010, L2-012 on every OtlpKeyValue
+  // Helper enforcing L2-004, L2-008, L2-009, L2-010 on every OtlpKeyValue
   function checkAttributeRules(
     kv: OtlpKeyValue,
     file: string,
@@ -1436,17 +1399,6 @@ export function validateBundleFiles(
     isResourceAttr: boolean,
   ) {
     const key = kv.key;
-
-    // L2-012: When ordinance_profile is false, zero keys may start with ordinance.
-    if (!ordinanceProfile && key.startsWith('ordinance.')) {
-      pushL2(
-        'L2-012',
-        'error',
-        file,
-        ptr,
-        `Attribute "${key}" is forbidden when ordinance_profile is false.`,
-      );
-    }
 
     // L2-004: Blind mode key leakage check
     if (annotationMode === 'blind' && BLIND_FORBIDDEN_KEY_RE.test(key)) {

@@ -386,7 +386,7 @@ describe('both faults keep the rules of every fault', () => {
 
         for (const file of ['traces.otlp.json', 'logs.otlp.json', 'metrics.otlp.json']) {
           const text = blind.files[file];
-          expect(/(rootplant|ordinance)\.causal\.|rootplant\.fault|root_cause|planted_fault|"decoy"|fault|revers|complement|invert|shard|wrong/i.test(text), file).toBe(false);
+          expect(/rootplant\.causal\.|rootplant\.fault|root_cause|planted_fault|"decoy"|fault|revers|complement|invert|shard|wrong/i.test(text), file).toBe(false);
         }
         const blindText = blind.files['traces.otlp.json'];
         expect(blindText.includes('"events"')).toBe(false);
@@ -400,7 +400,7 @@ describe('both faults keep the rules of every fault', () => {
               const doc = JSON.parse(line) as ExportTraceServiceRequest;
               for (const rs of doc.resourceSpans) rs.resource.attributes = rs.resource.attributes.filter((a) => a.key !== 'rootplant.bundle.id');
               for (const rs of doc.resourceSpans) for (const ss of rs.scopeSpans) for (const span of ss.spans) {
-                span.attributes = span.attributes.filter((a) => !/^(ordinance|rootplant)\.causal\./.test(a.key));
+                span.attributes = span.attributes.filter((a) => !/^rootplant\.causal\./.test(a.key));
                 delete span.events;
               }
               return JSON.stringify(doc);

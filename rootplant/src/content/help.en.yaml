@@ -11,8 +11,9 @@ patch:
 validation_lights:
   title: Validation lights
   body: >
-    L1 checks that the files are valid OpenTelemetry. L2 checks that Ordinance can
-    read them. A lit light means pass. If a light is off, open its help to see
+    L1 checks that the files are valid OpenTelemetry. L2 checks the bundle as a
+    test: the answer key fits the traces, a blind bundle does not give the cause
+    away, and nothing holds content or personal data. A lit light means pass. If a light is off, open its help to see
     what to fix.
 
 spans_per_trace:
@@ -90,13 +91,13 @@ models:
     The AI models that appear in the data, and how often each one is used. The
     names are made up.
 
-ordinance_profile:
-  title: Ordinance specifics
+generation:
+  title: Generation
   body: >
-    Adds a few Ordinance-specific fields that Ordinance uses for EU AI Act record-keeping
-    checks. Turn it off to get plain, vendor-neutral OpenTelemetry. Causal world,
-    in Advanced, is on by default: values come from their causes. Turn it off to
-    make the data as Rootplant made it before.
+    How the data is made. Causal world, in Advanced, is on by default: values
+    come from their causes. Turn it off to make the data as Rootplant made it
+    before. Real-world noise adds what real telemetry has: links and attributes
+    left out, calls tried twice, slow or cut-off model answers.
 
 plant_eject:
   title: Dataset

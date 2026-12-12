@@ -148,7 +148,7 @@
     },
     "variable_answer_key": {
       "$ref": "#/$defs/VariableAnswerKey",
-      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of ordinance_profile (RP-GT-008)."
+      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of the annotation mode (RP-GT-008)."
     },
     "inert": {
       "type": "boolean",

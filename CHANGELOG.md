@@ -18,6 +18,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **Schema ids under the app's own host.** The `$id` of every schema in `schema/`, and the `$schema` of the taxonomy, is now
   `https://rootplant.vercel.app/schemas/rootplant/v1/<name>.schema.json`, where the app serves them. Only the name changes: no
   field, no rule, and no bundle carries the address.
+- **Breaking: the bundle format 0.3, `manifest_version` 0.3.** The traces are vendor-neutral OpenTelemetry: the optional vendor
+  profile is removed, with its scenario field `ordinance_profile`, its manifest field, its attributes and the Level 2 rules
+  L2-011 and L2-012. Causal attributes of an annotated bundle are always under `rootplant.causal.`. A new scenario carries
+  `schema_version` 0.2. A scenario saved with the field set to `false`, as v1.1.0 wrote every one, still loads and the field is
+  ignored with a warning (RP-SCN-061); one that sets it to `true` is refused. The same scenario and seed still give the same
+  trace and span ids and the same answer key. The command's flag for the profile is removed.
 
 ### Tools
 

@@ -13,8 +13,8 @@ Because YAML 1.2 is a superset of JSON data structures, any standard YAML loader
 2. **Primary Flow Traces vs. Recurring Sync Traces (`RP-SCN-004`, `RP-SCN-006`, `RP-GEN-038`)**:
    - `size.traces` and `spans_per_trace` (`8..12`) govern **primary flow traces only** (e.g., loan applications in Old Norse Bank's [credit.yaml](credit.yaml)); small 2-span recurring shared-state sync traces (`bureau_feed_sync`, `sanctions_list_sync`, `score_model_release`, `policy_config_deploy`) are determined by template cadence and are exempt from both bounds.
    - The UI control enforces `10..5000` flow traces (`RP-SCN-004`), while `scenario.schema.json` allows `minimum: 1, maximum: 5000` (`default: 200`) so compact 5-flow-trace golden oracle bundles validate against the exact same published schema.
-3. **`ordinance_profile` Switch (`RP-SCN-022`, `RP-GEN-023`)**:
-   - Defaults to `false`: pure vendor-neutral OTel telemetry with zero `ordinance.*` attributes (`L2-012`). Setting `ordinance_profile: true` also emits `ordinance.agent.id`, `ordinance.unit.id`, `ordinance.input.id` and `ordinance.record.complete`.
+3. **Plain OpenTelemetry, no vendor profile (`RP-SCN-061`)**:
+   - The telemetry is vendor-neutral OpenTelemetry. Format 0.3 removed the vendor profile and its scenario field. A saved scenario that sets the field to `false` loads with a warning that it is ignored; one that sets it to `true` is refused.
 4. **Cross-Trace `propagation_delay` (`RP-SCN-013`, `RP-GEN-017`)**:
    - Applies **only** to hops crossing from one trace into another (such as `bureau_feed_sync` → `loan_application`); steps inside a single flow trace take normal template step latency (`PT0.2S..PT4S`).
 5. **Browser-Safe `seed` (`RP-SCN-020`) & `history` Audit Log (`RP-SCN-023`)**:
@@ -330,11 +330,6 @@ Because YAML 1.2 is a superset of JSON data structures, any standard YAML loader
       "default": "blind",
       "description": "Telemetry annotation mode (RP-SCN-018, RP-GEN-040..041)."
     },
-    "ordinance_profile": {
-      "type": "boolean",
-      "default": false,
-      "description": "When true, also emits the ordinance.* attributes that the Ordinance platform uses for EU AI Act Art. 12 record-keeping; when false (default), emits vendor-neutral OTel with zero ordinance.* keys (RP-SCN-022, RP-GEN-023)."
-    },
     "time_anchor": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$",
@@ -481,7 +476,6 @@ models:
 signals:
   - traces
 annotation_mode: blind
-ordinance_profile: true
 time_anchor: "2026-11-01T06:00:00Z"
 seed: 4217
 semconv_version: "1.37.0"

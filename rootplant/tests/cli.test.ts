@@ -98,7 +98,7 @@ describe('rootplant scenario', () => {
     const s = scenarioOf(
       ...['--template', 'logistics', '--fault', 'stale_cache', '--seed', '31', '--traces', '800', '--window', 'PT8H', '--at', 'PT3H'],
       ...['--signals', 'traces', '--annotation', 'annotated', '--decoys', 'eta_model_canary', '--benign-errors', '0.1'],
-      ...['--realism', 'retries=0.2,dropped_links=0.1', '--ordinance-profile', 'off', '--name', 'my-set'],
+      ...['--realism', 'retries=0.2,dropped_links=0.1', '--name', 'my-set'],
     );
     expect(s).toMatchObject({
       seed: 31,
@@ -109,7 +109,6 @@ describe('rootplant scenario', () => {
       annotation_mode: 'annotated',
       noise: { benign_errors: 0.1, decoys: 1, decoy_ids: ['eta_model_canary'] },
       realism: { retries: 0.2, dropped_links: 0.1 },
-      ordinance_profile: false,
     });
     expect(scenarioOf('--decoys', 'none').noise).toEqual({ benign_errors: 0.03, decoys: 0 });
   });

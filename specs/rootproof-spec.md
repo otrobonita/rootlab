@@ -133,11 +133,10 @@ carries its own version, `tabular_version` `"0.1"`. When phase B starts, these r
 their own, versioned and published like the other schemas.
 
 1. **Component of a span**, the first that applies:
-   1. the attribute `ordinance.agent.id` (`bundle-format.md` section 4);
-   2. `gen_ai.tool.name`, as `tool:<name>`;
-   3. `gen_ai.agent.name`, as `agent:<name>`;
-   4. `service.name` of the resource;
-   5. `unknown`.
+   1. `gen_ai.tool.name`, as `tool:<name>`;
+   2. `gen_ai.agent.name`, as `agent:<name>`;
+   3. `service.name` of the resource;
+   4. `unknown`.
 2. **Runs and flows.** A trace is a **run** of shared state when a span of another trace links to one of its spans
    (`bundle-format.md` section 3). Every other trace is a **flow**. Flows are sorted by the start time of their root span, then
    by trace ID.

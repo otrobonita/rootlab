@@ -98,7 +98,6 @@ rootplant schema <scenario|ground-truth|template|taxonomy|index>
 | `--decoys <id,id\|none>` | `noise.decoys`, `noise.decoy_ids` | ids from `list decoys` |
 | `--benign-errors <0..1>` | `noise.benign_errors` | |
 | `--realism <key=n,key=n\|none>` | `realism` | the keys of RP-SCN-060 |
-| `--ordinance-profile <on\|off>` | `ordinance_profile` | |
 | `--name <slug>` | `name` | |
 
 4. `--set <pointer>=<json>`, for any field without a flag: a JSON Pointer into the scenario and a JSON value, e.g. `--set /max_depth=4`. A value that is not JSON is taken as a string, so `--set /generation=legacy` works in every shell. The first `/` may be left out (`--set generation=legacy`), because Git Bash on Windows rewrites an argument that starts with `/` into a file path. It is the one flag that may be given more than once, since a JSON value can hold a comma (CLI-012).

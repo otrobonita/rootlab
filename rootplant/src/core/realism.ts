@@ -14,10 +14,10 @@ import { Xoshiro128StarStar } from './prng.ts';
 import type { ExportTraceServiceRequest, OtlpKeyValue, OtlpSpan, Realism } from './types.ts';
 
 /**
- * The keys every span keeps: what an OTel SDK or a semantic convention sets (L1-008), the profile's identifiers (L2-011), and the
+ * The keys every span keeps: what an OTel SDK or a semantic convention sets (L1-008), and the
  * outcome. What an instrumentation leaves out is the organisation's own attributes, the ones a developer adds by hand.
  */
-const ALWAYS_KEPT = /^(service\.|telemetry\.|ordinance\.|gen_ai\.|error\.|http\.|rpc\.|server\.)/;
+const ALWAYS_KEPT = /^(service\.|telemetry\.|gen_ai\.|error\.|http\.|rpc\.|server\.)/;
 
 /** The shares the app's Real-world noise switch sets, and the benchmark's noisy set uses: noticeable, not crippling. */
 export const REALISM_PRESET: Readonly<Required<Omit<Realism, 'error_propagation'>>> = {

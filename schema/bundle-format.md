@@ -1,6 +1,6 @@
 # The Rootplant bundle format
 
-Version 0.2 of the format. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
+Version 0.3 of the format. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
 
 A bundle is one test case for a tool that looks for causes in telemetry: the traces of a system of agents with one planted cause, and the answer. This document says how a bundle is written down, so that anyone can read one, score a tool against one, or write one of their own. It does not say how Rootplant makes a bundle.
 
@@ -43,16 +43,15 @@ One JSON object.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `manifest_version` | string | Version of this layout: `"0.2"` |
+| `manifest_version` | string | Version of this layout: `"0.3"` |
 | `rootplant_version`, `generator_version` | string | The version of the program that made the bundle: a release tag, or the short id of a commit, with `-dirty` when it was made from changed files |
 | `bundle_name` | string | The file name the bundle was written under: `rootplant-<scenario name>-<seed>-<bundle id>.zip` |
 | `bundle_id` | string | 12 hexadecimal digits: the start of the SHA-256 of `generator_version`, a line break and `scenario.yaml`. Every resource of the telemetry carries it as `rootplant.bundle.id` |
 | `scenario_name`, `template`, `organization`, `seed` | | Copied from the scenario |
 | `semconv_version` | string | The version of the OpenTelemetry semantic conventions the traces follow |
 | `annotation_mode` | string | `blind` or `annotated` |
-| `ordinance_profile` | boolean | Whether the traces carry the `ordinance.*` attributes of section 4 |
 | `generated_at` | string | A time derived from the scenario, in ISO 8601 |
-| `schema_versions` | object | The versions of the scenario, the answer key, the template and the profile |
+| `schema_versions` | object | The versions of the scenario, the answer key, the template and the Level 2 profile of the validator |
 | `counts` | object | Numbers of traces and spans, for flows and for shared state, and `traces_id`: `otlp-` and the first 12 hexadecimal digits of the SHA-256 of `traces.otlp.json` |
 | `files` | object | For every other file of the archive: `sha256`, `bytes` and `format` |
 
@@ -71,16 +70,7 @@ Every resource, in the traces and in the logs and metrics, carries `rootplant.bu
 
 Attributes follow the OpenTelemetry semantic conventions for generative AI (`gen_ai.*`) where one exists. The organisation's own values are under the template's prefix (`credit.*`, `logistics.*`, `clinical.*`). The outcome is one of those.
 
-With `ordinance_profile` the spans also carry:
-
-| Attribute | On | Meaning |
-| --- | --- | --- |
-| `ordinance.agent.id` | every span | The agent or tool that the span belongs to |
-| `ordinance.unit.id` | the root span of every flow | The case, as 64 hexadecimal digits of a keyed hash |
-| `ordinance.input.id` | the root span of every flow | The input of the case, as 64 hexadecimal digits of a keyed hash |
-| `ordinance.record.complete` | the root span of every flow | `1`: the flow is complete |
-
-Other attributes under `ordinance.` MAY appear in other layouts of the traces. A reader ignores those it does not know.
+A reader ignores an attribute it does not know.
 
 The traces hold no content of a prompt or an answer and no personal data.
 
@@ -113,7 +103,7 @@ How a tool writes its answer, which names match, and the figures of a set are in
 
 ## 6. `scenario.yaml`
 
-Defined by `scenario.schema.json`: the template, the seed, the number of traces, the window, the fault (its type, when it starts, where it begins), the decoys, the share of harmless errors, the signals, the annotation mode, `ordinance_profile`, and `realism`, the real-world noise (links and attributes left out, calls tried twice, slow or cut-off model answers).
+Defined by `scenario.schema.json`: the template, the seed, the number of traces, the window, the fault (its type, when it starts, where it begins), the decoys, the share of harmless errors, the signals, the annotation mode, and `realism`, the real-world noise (links and attributes left out, calls tried twice, slow or cut-off model answers).
 
 ## 7. A folder of bundles and its `index.json`
 
@@ -123,8 +113,8 @@ A folder of bundles MAY hold an `index.json`, defined by `bundle-index.schema.js
 
 ## 8. Versions
 
-- Each format carries its own version in the data (`manifest_version`, `schema_version`, `index_version`, `ordinance.causal.profile_version`), because whoever reads a file later has no repository to ask.
-- Below 1.0 a name may still change. On 2026-12-01, before the format was first published, the names of an earlier project were replaced: the attributes and the profile are `ordinance`, and the answer for a causal engine uses generic names.
+- Each format carries its own version in the data (`manifest_version`, `schema_version`, `index_version`, `rootplant.causal.profile_version`), because whoever reads a file later has no repository to ask.
+- Below 1.0 a name may still change. On 2026-12-01, before the format was first published, the names of an earlier project were replaced, and the answer for a causal engine uses generic names. On 2026-12-12 format 0.3 removed an optional profile of attributes for an outside platform, with its scenario field and its manifest field. A scenario saved before then that sets the field to `false` still loads, with a warning; one that sets it to `true` is refused.
 - From 1.0 on a version of the same major number only adds: no field is renamed or removed, and no meaning changes.
 
 ## 9. Writing a bundle of your own

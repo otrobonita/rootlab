@@ -1481,7 +1481,7 @@ export function mountRootplant(
     if (advanced) mainGrid.append(scopeModule, spansModule, centerRack, rightRack);
 
     // -----------------------------------------------------------------------
-    // 4. Bottom Strip: [TEMPLATE] [SEED] [SIGNALS] [ORDINANCE PROFILE] [PLANT / EJECT]
+    // 4. Bottom Strip: [TEMPLATE] [SEED] [SIGNALS] [GENERATION] [PLANT / EJECT]
     // -----------------------------------------------------------------------
     const bottomStrip = document.createElement('div');
     bottomStrip.className = 'rp-bottom-strip';
@@ -1710,26 +1710,19 @@ export function mountRootplant(
       );
     }
 
-    // Section 15: Profile Switch (RP-UX-018)
-    const ordinanceModule = document.createElement('section');
-    ordinanceModule.className = 'rp-module';
-    ordinanceModule.dataset.section = 'ordinance_profile';
-    ordinanceModule.appendChild(
+    // Section 15: Generation switches (RP-SCN-058, RP-SCN-060)
+    const generationModule = document.createElement('section');
+    generationModule.className = 'rp-module';
+    generationModule.dataset.section = 'generation';
+    generationModule.appendChild(
       createSectionHeader({
-        sectionId: 'ordinance_profile',
-        findings: findingsForSection('ordinance_profile'),
+        sectionId: 'generation',
+        findings: findingsForSection('generation'),
         popoverManager,
       }),
     );
-    ordinanceModule.appendChild(
-      createToggleSwitch({
-        label: 'Ordinance profile',
-        checked: scenario.ordinance_profile,
-        onChange: (on) => updateScenarioByUser([{ op: 'replace', path: '/ordinance_profile', value: on }]),
-      }),
-    );
     // The causal world (RP-SCN-058): on by default; Advanced can switch to the legacy generation, which the scenario file then names
-    if (advanced) ordinanceModule.appendChild(
+    if (advanced) generationModule.appendChild(
       createToggleSwitch({
         label: 'Causal world',
         checked: scenario.generation !== 'legacy',
@@ -1740,7 +1733,7 @@ export function mountRootplant(
       }),
     );
     // Real-world noise (specs/realism-spec.md, RP-SCN-060): one switch with a preset; the scenario file holds the shares
-    ordinanceModule.appendChild(
+    generationModule.appendChild(
       createToggleSwitch({
         label: 'Real-world noise',
         checked: Boolean(scenario.realism),
@@ -1868,10 +1861,10 @@ export function mountRootplant(
 
     plantModule.appendChild(plantStack);
 
-    // Signals and profile specifics are small, so they share one column
+    // Signals and the generation switches are small, so they share one column
     const signalsStack = document.createElement('div');
     signalsStack.className = 'rp-bottom-stack';
-    signalsStack.append(signalsModule, ordinanceModule);
+    signalsStack.append(signalsModule, generationModule);
     if (advanced) {
       bottomStrip.append(templateModule, seedModule, signalsStack, plantModule);
       // Telemetry models has a knob, so it sits with the other knob cards at the top right

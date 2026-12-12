@@ -741,7 +741,7 @@ select:focus-visible {
   flex: none;
 }
 
-/* A toggle placed straight in a module (Auto above the faders, the Ordinance profile switches) keeps
+/* A toggle placed straight in a module (Auto above the faders, the generation switches) keeps
    the same space below it as the toggles of a stack */
 .rp-module > .rp-toggle-control:not(:last-child) {
   margin-bottom: var(--rp-control-gap);
