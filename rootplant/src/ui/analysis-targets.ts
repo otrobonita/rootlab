@@ -1,20 +1,20 @@
 /**
  * Where "Send" delivers a generated dataset (RP-UX-070).
  *
- * Two targets today: a trace gateway (default) and Ordinance (local inbox). Each target has an endpoint the user can change;
- * the choice and the endpoints are saved in localStorage.
+ * One target: a trace gateway. Its endpoint can be changed by the user and is saved in localStorage. A target saved by an
+ * earlier version that no longer exists is ignored, and the gateway stands.
  *
  * Whatever the target, only the traces file of a dataset leaves this page. The answer key, the scenario and the template's
  * files name the cause, and a system under test must not get them (../schema/bundle-format.md, section 2).
  *
- * The gateway is an OpenTelemetry Collector that takes OTLP over HTTP, such as Ordinance's trace gateway. Send gives it the
+ * The gateway is an OpenTelemetry Collector that takes OTLP over HTTP. Send gives it the
  * traces of the dataset as a customer's agents give it theirs, and nothing else: the answer key stays here, so what the
  * gateway passes on is blind. A gateway asks for its receiver's token. The token is typed for the page that is open and is
  * kept in memory only: it is never saved (specs/analysis-targets.md).
  */
-import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, unzipSync } from 'fflate';
 
-export type AnalysisTargetId = 'gateway' | 'ordinance';
+export type AnalysisTargetId = 'gateway';
 
 export interface AnalysisTarget {
   id: AnalysisTargetId;
@@ -30,12 +30,6 @@ export const ANALYSIS_TARGETS: readonly AnalysisTarget[] = [
     description: 'Sends the traces to your trace gateway, as your agents send theirs. The answer key stays here',
     defaultEndpoint: 'http://127.0.0.1:4318',
   },
-  {
-    id: 'ordinance',
-    label: 'Ordinance',
-    description: "Uploads the traces to Ordinance's inbox, where you approve them. The answer key stays here",
-    defaultEndpoint: 'http://127.0.0.1:8766',
-  },
 ];
 
 export function getAnalysisTarget(id: AnalysisTargetId): AnalysisTarget {
@@ -50,7 +44,7 @@ export interface AnalysisSettings {
 export const ANALYSIS_SETTINGS_STORAGE_KEY = 'rootplant.analysis.v1';
 
 export function defaultAnalysisSettings(overrides?: Partial<Record<AnalysisTargetId, string>>): AnalysisSettings {
-  // An embedding host's default goes through the same check as a typed address; one that fails it is ignored
+  // A caller's default goes through the same check as a typed address; one that fails it is ignored
   const endpoints = Object.fromEntries(
     ANALYSIS_TARGETS.map((t) => {
       const given = overrides?.[t.id];
@@ -83,22 +77,6 @@ export function normaliseEndpoint(raw: string): string | null {
   }
 }
 
-/**
- * A page Send may open after a send: an http(s) address on this computer. Anything else (another server, javascript:,
- * a file) is not opened.
- */
-export function normaliseOpenUrl(raw: string | undefined): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    if (url.username || url.password) return null;
-    return LOOPBACK_HOSTS.includes(url.hostname) ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 function resolveStorage(storage?: Storage | null): Storage | null {
   if (storage) return storage;
   try {
@@ -117,6 +95,7 @@ export function readAnalysisSettings(
     const raw = resolveStorage(storage)?.getItem(ANALYSIS_SETTINGS_STORAGE_KEY);
     if (!raw) return settings;
     const saved = JSON.parse(raw) as Partial<AnalysisSettings>;
+    // A target that is not in the list (one an earlier version offered) is ignored: the default stands
     if (saved.target && ANALYSIS_TARGETS.some((t) => t.id === saved.target)) settings.target = saved.target;
     for (const t of ANALYSIS_TARGETS) {
       const endpoint = saved.endpoints?.[t.id];
@@ -149,10 +128,6 @@ export interface AnalysisSendRequest {
 }
 
 export interface AnalysisSendResult {
-  /** Page to open after a successful send, if the target has one */
-  openUrl?: string;
-  /** Window name, so repeated sends reuse one tab */
-  windowName?: string;
   /** What was sent, in a few words, for the status line */
   detail?: string;
 }
@@ -180,13 +155,6 @@ function tracesFile(zipBytes: Uint8Array): Uint8Array {
   return file;
 }
 
-/**
- * The dataset as it may leave this page: a zip that holds the traces file and nothing else. The answer key, the scenario,
- * the manifest and the template's files stay here. The time in the zip is fixed, so the same traces give the same bytes.
- */
-export function tracesOnlyZip(zipBytes: Uint8Array): Uint8Array {
-  return zipSync({ [TRACES_FILE]: tracesFile(zipBytes) }, { mtime: new Date(1980, 0, 1) });
-}
 /** The most traces put into one request to a gateway. */
 export const GATEWAY_BATCH = 20;
 
@@ -206,8 +174,8 @@ export function gatewayBatches(zipBytes: Uint8Array, size = GATEWAY_BATCH): { bo
 }
 
 /**
- * Sends the traces of the zip to the chosen target over plain HTTP, and no other file of it. Throws with a readable message on failure. The endpoint is checked
- * here, where the request is made, whatever path it came by; the page to open afterwards is checked the same way.
+ * Sends the traces of the zip to the gateway over plain HTTP, and no other file of it. Throws with a readable message on
+ * failure. The endpoint is checked here, where the request is made, whatever path it came by.
  */
 export async function sendToAnalysisTarget(
   req: AnalysisSendRequest,
@@ -215,23 +183,14 @@ export async function sendToAnalysisTarget(
 ): Promise<AnalysisSendResult> {
   const base = normaliseEndpoint(req.endpoint);
   if (!base) throw new Error(`"${req.endpoint}" is not an http address on this computer`);
-  if (req.target === 'gateway') {
-    // OTLP over HTTP, as an agent's exporter sends it: JSON to /v1/traces, with the receiver's token when one was typed
-    const { bodies, traces } = gatewayBatches(req.zipBytes);
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (req.token?.trim()) headers.Authorization = `Bearer ${req.token.trim()}`;
-    for (const [i, batch] of bodies.entries()) {
-      const res = await fetchImpl(`${base}/v1/traces`, { method: 'POST', headers, body: batch });
-      if (res.status === 401 || res.status === 403) throw new Error('the gateway refused the token');
-      if (!res.ok) throw new Error(`the gateway answered HTTP ${res.status} for request ${i + 1} of ${bodies.length}`);
-    }
-    return { detail: `${traces} traces in ${bodies.length} requests` };
+  // OTLP over HTTP, as an agent's exporter sends it: JSON to /v1/traces, with the receiver's token when one was typed
+  const { bodies, traces } = gatewayBatches(req.zipBytes);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (req.token?.trim()) headers.Authorization = `Bearer ${req.token.trim()}`;
+  for (const [i, batch] of bodies.entries()) {
+    const res = await fetchImpl(`${base}/v1/traces`, { method: 'POST', headers, body: batch });
+    if (res.status === 401 || res.status === 403) throw new Error('the gateway refused the token');
+    if (!res.ok) throw new Error(`the gateway answered HTTP ${res.status} for request ${i + 1} of ${bodies.length}`);
   }
-  // Ordinance: the traces land in its inbox and wait there for approval. The zip that goes holds the traces file only
-  const body = new Uint8Array(tracesOnlyZip(req.zipBytes));
-  const dataset = req.filename.replace(/\.zip$/i, '');
-  const url = `${base}/api/inbox?dataset=${encodeURIComponent(dataset)}&filename=${encodeURIComponent(req.filename)}`;
-  const res = await fetchImpl(url, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body });
-  if (!res.ok) throw new Error(`Ordinance answered HTTP ${res.status}`);
-  return { openUrl: normaliseOpenUrl(`${base}/`) ?? undefined, windowName: 'ordinance' };
+  return { detail: `${traces} traces in ${bodies.length} requests` };
 }

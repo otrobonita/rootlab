@@ -4,7 +4,7 @@
 
 Rootplant is a standalone, browser-native synthetic OpenTelemetry trace generator and validator for AI agent systems. Pick or dial in a scenario ("patch"), plant a multi-hop root cause with realistic shared-state sync traces and correlated decoys, validate the output against Level 1 OTLP and Level 2 compatibility rules, and eject a deterministic `.zip` bundle with `ground-truth.json` attached.
 
-Everything runs locally in your browser inside a dedicated Web Worker — no backend is required, and after first load the static app works offline. Rootplant runs on its own or as a plugin inside Ordinance.
+Everything runs locally in your browser inside a dedicated Web Worker — no backend is required, and after first load the static app works offline. Rootplant runs on its own.
 
 Before you change anything, read [AGENTS.md](AGENTS.md): the rules for a change, for commits and for what must never be committed.
 
@@ -57,11 +57,11 @@ Each release carries the command as one file, `rootplant.mjs`, with its hash in 
 or later. Download both, check the hash, then run it. In PowerShell:
 
 ```powershell
-curl.exe -fsSLo rootplant.mjs https://rootplant.ordinance.eu/cli
+curl.exe -fsSLo rootplant.mjs https://rootplant.vercel.app/cli
 ```
 
 ```powershell
-curl.exe -fsSLo SHA256SUMS https://rootplant.ordinance.eu/cli/SHA256SUMS
+curl.exe -fsSLo SHA256SUMS https://rootplant.vercel.app/cli/SHA256SUMS
 ```
 
 ```powershell
@@ -75,8 +75,8 @@ node rootplant.mjs --version
 In a POSIX shell:
 
 ```sh
-curl -fsSLO https://rootplant.ordinance.eu/cli/SHA256SUMS
-curl -fsSLo rootplant.mjs https://rootplant.ordinance.eu/cli
+curl -fsSLO https://rootplant.vercel.app/cli/SHA256SUMS
+curl -fsSLo rootplant.mjs https://rootplant.vercel.app/cli
 sha256sum -c SHA256SUMS
 node rootplant.mjs --version
 ```
@@ -227,7 +227,7 @@ Rootplant uses the **Field Unit** skeuomorphic instrument surface: a bone powder
 - **Local-only runtime.** Dev and preview servers bind exclusively to `127.0.0.1`. Telemetry generation and validation run in the browser; a dataset leaves it only when you press Send.
 - **Content-free & fictional by construction.** All agent names, organizations, models (`model-a-large`, `model-b-small`), and values are synthetic (`L2-008..010`, `RP-NFR-003`).
 - **No AI in the app.** Rootplant has no AI assistant and calls no model provider (removed 2026-11-15).
-- **Data leaves only on Send.** A generated dataset is uploaded only when you press Send, to the target and address shown in the Send menu: a trace gateway (`http://127.0.0.1:4318`) by default, which gets the traces only and never the answer key, or Ordinance (`http://127.0.0.1:8766`). Rootplant stores no credentials; a gateway's token is kept in memory for the open page only (`RP-UX-070`, [specs/analysis-targets.md](specs/analysis-targets.md)).
+- **Data leaves only on Send.** A generated dataset is uploaded only when you press Send, to the trace gateway at the address shown in Send's settings (`http://127.0.0.1:4318` by default). The gateway gets the traces only and never the answer key. Rootplant stores no credentials; a gateway's token is kept in memory for the open page only (`RP-UX-070`, [specs/analysis-targets.md](specs/analysis-targets.md)).
 
 ## Dependencies
 

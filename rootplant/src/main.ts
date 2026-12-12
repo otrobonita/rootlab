@@ -9,7 +9,6 @@ import '@fontsource/ibm-plex-mono/600.css';
 import './ui/styles.css';
 
 import { mountRootplant, registerRootplantElement } from './ui/app.ts';
-import { readHost } from './ui/host-link.ts';
 import { readViewParam } from './ui/view-mode.ts';
 import { installButtonSounds, installSoundUnlock } from './ui/sound.ts';
 
@@ -17,8 +16,8 @@ registerRootplantElement();
 
 const appRoot = document.getElementById('app');
 if (appRoot) {
-  // ?host=ordinance: embedded in Ordinance's frame (RP-ARC-008). ?view=simple or ?view=advanced: the view it opens in (RP-UX-072)
-  mountRootplant(appRoot, { host: readHost(window.location.search), advanced: readViewParam(window.location.search) });
+  // ?view=simple or ?view=advanced: the view it opens in (RP-UX-072)
+  mountRootplant(appRoot, { advanced: readViewParam(window.location.search) });
 }
 
 // UI sounds are on from the start at 20 % volume; the first click or key press unlocks audio
@@ -30,7 +29,7 @@ installButtonSounds();
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     if (import.meta.env.PROD) {
-      // Relative to the page, so it also works when the app is served from a sub-folder (as a plugin in Ordinance)
+      // Relative to the page, so it also works when the app is served from a sub-folder
       navigator.serviceWorker.register('./sw.js').catch(() => {
         // Without a worker the app still runs; it just doesn't work offline
       });

@@ -13,7 +13,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **Rootplant: one Send target, no host.** The app, the `/cli` download and the schemas are served at
+  `https://rootplant.vercel.app`. Send has one target, a trace gateway on this computer. The Ordinance target, the embedding in
+  another page (`?host=`) and the Sound switch that went with it are removed, and no other site may show the app in a frame
+  (`frame-ancestors 'none'`). A saved Ordinance target falls back to the gateway.
 
 ## v1.1.0 — 2026-12-10
 

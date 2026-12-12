@@ -5,7 +5,7 @@ This is the one instruction file for everyone who changes Rootplant: people and 
 ## What Rootplant is
 
 A static web app that generates synthetic OpenTelemetry traces for AI agent systems, with a planted root cause and a
-ground truth file. It runs in the browser, alone or as a plugin inside Ordinance. It has no server, no accounts and no
+ground truth file. It runs in the browser on its own. It has no server, no accounts and no
 AI. The same core also runs from a shell, as the `rootplant` command ([specs/cli-spec.md](specs/cli-spec.md)). The
 normative spec is [specs/root-plant-spec.md](specs/root-plant-spec.md).
 

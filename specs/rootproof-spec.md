@@ -25,7 +25,7 @@ evaluated").
 ## 1. The work
 
 - **Problem.** Tools that look for root causes in agent and microservice telemetry, whether causal libraries (DoWhy,
-  causal-learn, BARO) or observability products (Ordinance Examiner, Datadog, Grafana), are evaluated with inputs that do not
+  causal-learn, BARO) or observability products (Datadog, Grafana, Langfuse), are evaluated with inputs that do not
   match, scripts of their own, averages without intervals, and no check of false alarms when nothing is wrong.
 - **Outcome.** A local package (`rootproof/`) and adapters that run apart from it (`adapters/`) that:
   1. prepare a **blind folder** from a set of Rootplant bundles, which holds the telemetry and the outcome to explain and
@@ -62,7 +62,7 @@ scores any tool that writes answers; a scorecard SHOULD be read beside a baselin
 
 - **A root-cause engine.** Apart from the baseline (`SC-007`), which has no parameters and is described in full, Rootproof finds
   no causes.
-- **A hosted service.** No accounts, no server of ours, no collection of use, and no AI in Rootproof.
+- **A hosted service.** No accounts, no server, no collection of use, and no AI in Rootproof.
 - **A trace viewer.** Spans and waterfalls are Rootgarden's. Rootproof shows figures, splits, rows and a link to Rootgarden
   (`RF-007`).
 - **Publishing a product's result against its terms.** Any product may be run and scored. A result is published only when the
@@ -476,7 +476,7 @@ requirements of an adapter are in [`adapters-spec.md`](adapters-spec.md) (`AD-00
 | `adapters/python/run_adapter.py --method dowhy-gcm` | Python 3.11+ (`dowhy`, `networkx`, `pandas`, `scipy`) | `tabular.json`, `query.json` | DoWhy GCM over `otel_dag`, attributing the outcome to upstream components, with a fixed seed (`AD-006`) | `otel_dag` |
 | `adapters/python/run_adapter.py --method causallearn-pc` | Python 3.11+ (`causal-learn`, `numpy`, `scipy`) | `tabular.json`, `query.json` | causal-learn PC-stable (`fisherz`, `alpha=0.05`, `depth=3`); ranks the components linked to the outcome | `graph_free` |
 | `adapters/python/run_adapter.py --method baro-scipy` | Python 3.11+ (`scipy`, `numpy`) | `tabular.json`, `query.json` | BARO-style tests between flows with and without the outcome (Kolmogorov-Smirnov, Mann-Whitney U, Fisher's exact) over the ancestors in `otel_dag`, with Benjamini-Hochberg (`q ≤ 0.05`) | `otel_dag` |
-| `adapters/python/run_adapter.py --plugin <file.py>:<fn>` | Python 3.11+ | `tabular.json` or `traces.otlp.json` | A function `fn(case_dir, query) -> dict` of the user's (PyWhy, EconML and others); its answer is validated | the user's |
+| `adapters/python/run_adapter.py --plugin <file.py>:<fn>` | Python 3.11+ | `tabular.json` or `traces.otlp.json` | A function `fn(case_dir, query) -> dict` of the user's (for example EconML or another PyWhy library); its answer is validated | the user's |
 | `adapters/node/cli-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Any command, such as a vendor's command line, once per case in a folder of its own, with `--timeout-ms` (`AD-003`) | `raw_otlp` |
 | `adapters/node/http-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Posts `{ bundle_id, target_outcome, traces_otlp_jsonl }` to an address on loopback (`--allow-remote` for any other) and validates the answer that comes back | `raw_otlp` |
 | `adapters/<product>/` | Node.js 22+ | `traces.otlp.json`, `query.json` | A hosted product, such as Datadog, Grafana or Langfuse: sends the case to the product's OTLP intake, reads its findings from its API, and maps them to suspects (`AD-010..012`) | `raw_otlp` |

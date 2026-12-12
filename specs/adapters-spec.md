@@ -26,7 +26,7 @@ test allows, and turns what it says into an answer (`schema/answer.schema.json`)
 
 ## Open questions
 
-1. **Which libraries first.** The first adapters should cover libraries whose licence lets us run them and publish the result.
+1. **Which libraries first.** The first adapters should cover libraries whose licence allows running them and publishing the result.
    A library under a licence that does not allow it may still be run privately.
 2. **Where adapters live.** Decided: in `adapters/` of this repository, one folder each (`AGENTS.md`).
 3. **Languages.** Many libraries are in Python. An adapter is then a Python program, run apart from the scorer, which only reads

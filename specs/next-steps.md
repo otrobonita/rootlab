@@ -16,8 +16,8 @@ exists and what it holds to is in [vision.md](vision.md).
 | **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`: the command works (phase A), the app planned |
 | Datasets | Published sets as manifests, held-out sets as a description and a hash | `datasets/` |
 
-The rules are not owned by Rootproof. They live in `schema/`, so that anyone can score a tool without our code and check our
-scorer against them.
+The rules are not owned by Rootproof. They live in `schema/`, so that anyone can score a tool without Rootlab's code and check
+Rootproof against them.
 
 ## The work, in order
 
@@ -58,6 +58,6 @@ learns the key learns the benchmark, not root-cause analysis.
 
 ## Rules for every step
 
-- Everything runs on the reader's computer, without a server of ours and without AI, like Rootplant.
+- Everything runs on the reader's computer, without a server and without AI, like Rootplant.
 - Rootlab imports nothing from any tool it evaluates and describes nothing of how one works inside (`AGENTS.md`).
 - A held-out set never shows more than its totals (`datasets/held-out/`).

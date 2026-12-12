@@ -10,7 +10,7 @@ authors:
     given-names: Jesper
     alias: Otrobonita
 repository-code: "https://github.com/otrobonita/rootlab"
-url: "https://rootplant.ordinance.eu"
+url: "https://rootplant.vercel.app"
 license: Apache-2.0
 keywords:
   - root-cause analysis

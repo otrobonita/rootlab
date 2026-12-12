@@ -6,7 +6,7 @@
 <title>Rootlab system map</title>
 <!--
   ROOTLAB SYSTEM MAP: two A3 landscape sheets, drawn from the data in the script below.
-  The same form as Ordinance's map, in the quiet end of Rootlab's palette (design-system/tokens.css).
+  Drawn in the quiet end of Rootlab's palette (design-system/tokens.css).
 
   HOW TO UPDATE
   1. Edit the object MAP in the script. Nothing else needs to change.
@@ -124,7 +124,7 @@ const MAP = {
 
       { id: 'left', kind: 'col', children: [
         { id: 'whoz', title: 'People', children: [
-          { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.ordinance.eu</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
+          { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.vercel.app</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
           { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof.mjs</code> the same way, from <code>v1.1.0</code> on', 'Scripts and CI pipelines, with <code>--json</code>'] },
         ] },
         { id: 'toolz', title: 'Under test', children: [
@@ -139,7 +139,7 @@ const MAP = {
         { id: 'rp-core', title: 'Pure core', sub: '<code>src/core/</code>', items: ['Scenario, templates, causal model', 'Generator with <code>xoshiro128**</code> streams', 'Validator, levels 1 and 2', 'Byte-reproducible <code>.zip</code>, SHA-256 of every file'] },
         { id: 'rp-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/</code>', items: ['<code>list</code>, <code>scenario</code>, <code>generate</code>, <code>suite</code>, <code>validate</code>, <code>schema</code>', 'Built as one file, <code>rootplant.mjs</code>'] },
         { id: 'rp-content', title: 'Content', sub: '<code>src/content/</code>', items: ['Templates: credit, logistics, healthcare', '24 fault types and 5 decoys in each'] },
-        { id: 'rp-send', title: 'Send and host link', sub: '<code>analysis-targets.ts</code>, <code>host-link.ts</code>', items: ['Sends the traces only, never the key', 'In a frame of <code>ordinance.eu</code>: hands a bundle to the host'] },
+        { id: 'rp-send', title: 'Send', sub: '<code>analysis-targets.ts</code>', items: ['Sends the traces only, never the key', 'Only to an address on this computer'] },
       ] },
 
       { id: 'mid', kind: 'col', children: [
@@ -166,9 +166,9 @@ const MAP = {
       { id: 'right', kind: 'col', children: [
         { id: 'outz', title: 'Outside', children: [
           { id: 'gh', status: 'external', title: 'GitHub', sub: '<code>otrobonita/rootlab</code>, public', items: ['Actions: every pull request and tag', 'Releases: <code>rootplant.mjs</code>, <code>rootproof.mjs</code>, and their hashes', 'Pages: <code>otrobonita.github.io/rootlab</code>, from <code>docs/</code>'] },
-          { id: 'vercel', status: 'external', title: 'Vercel', sub: '<code>rootplant.ordinance.eu</code>', items: ['The built app, strict security headers', '<code>/cli</code>: the latest release file'] },
+          { id: 'vercel', status: 'external', title: 'Vercel', sub: '<code>rootplant.vercel.app</code>', items: ['The built app, strict security headers', '<code>/cli</code>: the latest release file'] },
           { id: 'hf', status: 'external', title: 'Hugging Face', sub: 'collection Rootlab Datasets', items: ['Published sets'] },
-          { id: 'ord', status: 'external', title: 'Ordinance', sub: 'a host and a receiver', items: ['Frames Rootplant; takes bundles by Send', 'Rootlab imports nothing from it'] },
+          { id: 'ord', status: 'external', title: 'Trace gateway', sub: 'an OpenTelemetry Collector on this computer', items: ['Takes the traces by Send, as OTLP/JSON', 'Rootlab imports nothing from it'] },
         ] },
         { id: 'nextz', title: 'Next', children: [
           { id: 'garden', status: 'planned', tag: 'step 3', title: 'Rootgarden', items: ['Open a bundle: its traces, its key, an answer'] },
@@ -187,7 +187,7 @@ const MAP = {
     { n: 2,  from: 'cli',       to: 'rp-cli',    kind: 'people',  label: 'Commands', detail: '<code>rootplant generate</code> or <code>suite</code> with the same scenario flags.' },
     { n: 3,  from: 'rp-ui',     to: 'rp-worker', kind: 'bundle',  label: 'Generate', detail: 'The worker builds and validates the bundle; the page stays responsive.' },
     { n: 4,  from: 'rp-core@right', to: 'bundle@left', kind: 'bundle', label: 'Bundle', detail: 'One <code>.zip</code> per case; the same scenario and seed give the same bytes.' },
-    { n: 5,  from: 'rp-send@bottom', to: 'ord@left', kind: 'bundle', label: 'Traces only', detail: 'Send gives a trace gateway or Ordinance the traces as OTLP/JSON; the key stays in the page.' },
+    { n: 5,  from: 'rp-send@bottom', to: 'ord@left', kind: 'bundle', label: 'Traces only', detail: 'Send gives a trace gateway the traces as OTLP/JSON; the key stays in the page.' },
     { n: 6,  from: 'bundle@right', to: 'rpf-core@left', kind: 'bundle', label: 'Checked first', detail: 'Every bundle is read under the limits and checked against its manifest before anything else.' },
     { n: 7,  from: 'rpf-cli',   to: 'blind',     kind: 'bundle',  label: 'Prepare', detail: '<code>prepare</code> writes the blind folder: telemetry and a question per case, nothing more.' },
     { n: 8,  from: 'blind@left', to: 'tool@right', kind: 'bundle', label: 'Cases', detail: 'The tool reads each case and names its suspects.' },

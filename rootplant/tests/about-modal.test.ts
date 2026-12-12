@@ -50,15 +50,6 @@ describe('About modal on startup (RP-UX-050)', () => {
     expect(aboutIsOpen()).toBe(true);
   });
 
-  it("does not open on startup in a host's frame, leaves the stored choices alone, and still opens from the header (RP-ARC-008 e)", () => {
-    app = mountRootplant(host, { forceInProcessWorker: true, viewportWidthOverride: 1360, host: 'ordinance' });
-    expect(aboutIsOpen()).toBe(false);
-    expect(window.localStorage.getItem(ABOUT_HIDDEN_STORAGE_KEY)).toBeNull();
-    expect(window.sessionStorage.getItem(ABOUT_SHOWN_SESSION_KEY)).toBeNull();
-    app.openAboutModal();
-    expect(aboutIsOpen()).toBe(true);
-  });
-
   it('never reopens when the user chose "Don\'t show"', () => {
     window.localStorage.setItem(ABOUT_HIDDEN_STORAGE_KEY, 'true');
     window.sessionStorage.clear();

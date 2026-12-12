@@ -17,8 +17,8 @@ An open way to evaluate root-cause analysis, for anyone who builds or chooses a 
 1. **Make failures with a known cause.** Rootplant plants a fault in a causal world and writes the traces together with the
    answer key.
 2. **Run any tool on them.** The tool gets the telemetry and the outcome to explain, and nothing else.
-3. **Score its answer by public rules.** The rules and the answer format are in `schema/`, so anyone can apply them without our
-   code. Rootproof is the reference scorer.
+3. **Score its answer by public rules.** The rules and the answer format are in `schema/`, so anyone can apply them without
+   Rootlab's code. Rootproof is the reference scorer.
 4. **Look at the evidence.** Rootgarden shows the traces, and on request the planted cause, the decoys and the tool's suspects.
 5. **Compare the results.** Rootproof shows scorecards side by side: tools, versions and sets.
 
@@ -37,9 +37,9 @@ Rootplant makes the challenges, Rootgarden shows them, and Rootproof scores and 
 - **Unseen faults count.** Results on unseen fault types and on held-out sets are reported beside the rest, because a tool
   tuned to the published sets proves little.
 - **Held-out sets stay held out.** Their bundles and answer keys are never published, and their results are totals only.
-- **Neutral.** Rootlab is upstream of every tool it can evaluate, ours included. It depends on none of them, favours none of
+- **Neutral.** Rootlab is upstream of every tool it can evaluate. It depends on none of them, favours none of
   them, and describes none of their insides.
-- **Local and plain.** Everything runs on the user's computer, without a server of ours and without AI. The same input gives the
+- **Local and plain.** Everything runs on the user's computer, without a server and without AI. The same input gives the
   same bytes.
 - **Open.** Code, formats and rules are under the Apache License 2.0; published sets under CC BY 4.0.
 
@@ -53,7 +53,7 @@ Rootplant makes the challenges, Rootgarden shows them, and Rootproof scores and 
 ## What Rootlab is not
 
 - **Not a root-cause tool.** It measures tools; it does not compete with them.
-- **Not a hosted service.** There is no account, no upload and no server of ours.
+- **Not a hosted service.** There is no account, no upload and no server.
 - **Not a leaderboard of single numbers.** Every figure carries its count and interval, and two figures whose intervals overlap
   are not ranked.
 - **Not proof that a tool works on real traffic.** A good score on synthetic failures is necessary, not sufficient. The models

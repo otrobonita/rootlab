@@ -54,7 +54,7 @@ const URL_ALLOWED = [
   /^http:\/\/www\.w3\.org\/2000\/svg$/, // the SVG namespace, never fetched
   /^https:\/\/opentelemetry\.io\/schemas\/\d+\.\d+\.\d+$/, // the OTel schemaUrl written into the data, never fetched
   /^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/, // the default Send targets on this computer (connect-src allows loopback)
-  /^https:\/\/rootplant\.ordinance\.eu\/schemas\/rootplant\/v1\/[a-z-]+\.schema\.json$/, // our own schema ids
+  /^https:\/\/rootplant\.ordinance\.eu\/schemas\/rootplant\/v1\/[a-z-]+\.schema\.json$/, // the schema ids of this repository
   /^https:\/\/json-schema\.org\/draft\/2020-12\/schema$/, // the JSON Schema dialect id inside the compiled validators
   /^https:\/\/github\.com\/otrobonita\/rootlab$/, // link to the public source repository, never fetched
 ];
