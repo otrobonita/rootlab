@@ -19,7 +19,7 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
   modules, its rules or its weak points.
 - **Tools are named as what is evaluated.** Any tool that looks for causes may be named as a product under evaluation, with its
   public name and address: open-source libraries such as BARO and the PyWhy libraries DoWhy, causal-learn and EconML, and
-  commercial products such as Datadog, Grafana, Langfuse and Ordinance Examiner. An adapter for it lives in `adapters/` and runs it in a
+  commercial products such as Datadog, Grafana and Langfuse. An adapter for it lives in `adapters/` and runs it in a
   process of its own. A result names the tool's version, the adapter, its settings and the set, and is scored by
   `schema/scoring.md` alone. A result for a product is published only when the product's terms allow it.
 - **A format change is versioned.** A change to a file in `schema/` changes its version in the file, updates

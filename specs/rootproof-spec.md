@@ -25,7 +25,7 @@ evaluated").
 ## 1. The work
 
 - **Problem.** Tools that look for root causes in agent and microservice telemetry, whether causal libraries (DoWhy,
-  causal-learn, BARO) or observability products (Ordinance Examiner, Datadog, Grafana), are evaluated with inputs that do not
+  causal-learn, BARO) or observability products (Datadog, Grafana, Langfuse), are evaluated with inputs that do not
   match, scripts of their own, averages without intervals, and no check of false alarms when nothing is wrong.
 - **Outcome.** A local package (`rootproof/`) and adapters that run apart from it (`adapters/`) that:
   1. prepare a **blind folder** from a set of Rootplant bundles, which holds the telemetry and the outcome to explain and
