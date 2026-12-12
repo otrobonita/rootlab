@@ -13,6 +13,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **Schema ids under the app's own host.** The `$id` of every schema in `schema/`, and the `$schema` of the taxonomy, is now
+  `https://rootplant.vercel.app/schemas/rootplant/v1/<name>.schema.json`, where the app serves them. Only the name changes: no
+  field, no rule, and no bundle carries the address.
+
 ### Tools
 
 - **Rootplant: one Send target, no host.** The app, the `/cli` download and the schemas are served at

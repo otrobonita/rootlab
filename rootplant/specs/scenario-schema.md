@@ -9,7 +9,7 @@ Because YAML 1.2 is a superset of JSON data structures, any standard YAML loader
 ## 1. Key Draft 0.4 Design Decisions
 
 1. **Published `$id` Namespace (`RP-SCH-001`)**:
-   - Uses `https://rootplant.ordinance.eu/schemas/rootplant/v1/scenario.schema.json`.
+   - Uses `https://rootplant.vercel.app/schemas/rootplant/v1/scenario.schema.json`.
 2. **Primary Flow Traces vs. Recurring Sync Traces (`RP-SCN-004`, `RP-SCN-006`, `RP-GEN-038`)**:
    - `size.traces` and `spans_per_trace` (`8..12`) govern **primary flow traces only** (e.g., loan applications in Old Norse Bank's [credit.yaml](credit.yaml)); small 2-span recurring shared-state sync traces (`bureau_feed_sync`, `sanctions_list_sync`, `score_model_release`, `policy_config_deploy`) are determined by template cadence and are exempt from both bounds.
    - The UI control enforces `10..5000` flow traces (`RP-SCN-004`), while `scenario.schema.json` allows `minimum: 1, maximum: 5000` (`default: 200`) so compact 5-flow-trace golden oracle bundles validate against the exact same published schema.
@@ -33,7 +33,7 @@ Because YAML 1.2 is a superset of JSON data structures, any standard YAML loader
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/scenario.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/scenario.schema.json",
   "title": "Rootplant Scenario Specification",
   "description": "Validates a Rootplant scenario.yaml (or JSON equivalent) parameterizing a locked industry template (Draft 0.4: RP-SCN-001..040).",
   "type": "object",

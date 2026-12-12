@@ -7,7 +7,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
 ## 1. Draft 0.4 Ground-Truth Architecture (`RP-GT-001` through `RP-GT-008`)
 
 1. **Published `$id` Namespace (`RP-SCH-001`)**:
-   - Uses `https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json`.
+   - Uses `https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json`.
 2. **Structured Signal Carriers (`RP-GT-001..003`, `RP-GEN-030..031`)**:
    - Every `root_cause`, `chain[]` hop, and `symptoms[]` entry records its telemetry witness in `$defs/SignalCarrier` (`attributes`, `duration_ms`, and/or `status_code`), so that the causal signal survives when `span.events[]` are stripped (`Acceptance Criterion #15`). `root_cause.event_name` is `string | null` (`RP-GT-001`).
 3. **Top-Level `target_outcome` (`RP-GT-006`)**:
@@ -26,7 +26,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json",
   "title": "Rootplant Ground-Truth Answer Key",
   "description": "Span- and hop-level causal ground truth required by Rootplant Draft 0.4 (RP-GT-001..008, L2-001..003), plus an optional answer key over variable families.",
   "type": "object",

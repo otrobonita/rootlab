@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json",
   "title": "Rootplant Ground-Truth Answer Key",
   "description": "Span- and hop-level causal ground truth required by Rootplant Draft 0.4 (RP-GT-001..008, L2-001..003), plus an optional answer key over variable families.",
   "type": "object",

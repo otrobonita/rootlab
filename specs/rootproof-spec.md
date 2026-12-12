@@ -188,7 +188,7 @@ Rootproof uses two schemas:
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/scorecard.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/scorecard.schema.json",
   "title": "Rootlab scorecard",
   "description": "One tool, run one way, scored on one set of bundles by schema/scoring.md.",
   "type": "object",

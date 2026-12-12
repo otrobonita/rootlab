@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/scenario.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/scenario.schema.json",
   "title": "Rootplant Scenario Specification",
   "description": "Validates a Rootplant scenario.yaml (or JSON equivalent) parameterizing a locked industry template (Draft 0.4: RP-SCN-001..040).",
   "type": "object",

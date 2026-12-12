@@ -38,7 +38,7 @@ The platform's causal discovery itself needs neither: it works on plain OTel and
 
 ### 1.3 Standalone
 
-Rootplant runs standalone and has no host. It has no accounts. A page can mount it with `mountRootplant()` or the `<rootplant-panel>` element (RP-ARC-005), and the architecture MUST keep both working. No other site may show it in a frame (`frame-ancestors 'none'`). Rootplant's own schemas and data are published under `rootplant.ordinance.eu`.
+Rootplant runs standalone and has no host. It has no accounts. A page can mount it with `mountRootplant()` or the `<rootplant-panel>` element (RP-ARC-005), and the architecture MUST keep both working. No other site may show it in a frame (`frame-ancestors 'none'`). Rootplant's own schemas and data are published under `rootplant.vercel.app`.
 
 ---
 
@@ -396,7 +396,7 @@ Limits of this version: only `credit` with `poisoned_data`, one fault at a time,
 
 | ID | Requirement |
 |---|---|
-| RP-SCH-001 | The scenario and ground-truth JSON Schemas MUST use JSON Schema Draft 2020-12 and be published under `https://rootplant.ordinance.eu/schemas/rootplant/v1/` (`scenario.schema.json`, `ground-truth.schema.json`). The template schema (`template.schema.json`, RP-TPL-003) and the schema of a bundle folder's index (`bundle-index.schema.json`, [cli-spec.md](cli-spec.md) RP-CLI-034) are published beside them, and so is the schema of a tool's answer (`answer.schema.json`, scored by `../schema/scoring.md`). |
+| RP-SCH-001 | The scenario and ground-truth JSON Schemas MUST use JSON Schema Draft 2020-12 and be published under `https://rootplant.vercel.app/schemas/rootplant/v1/` (`scenario.schema.json`, `ground-truth.schema.json`). The template schema (`template.schema.json`, RP-TPL-003) and the schema of a bundle folder's index (`bundle-index.schema.json`, [cli-spec.md](cli-spec.md) RP-CLI-034) are published beside them, and so is the schema of a tool's answer (`answer.schema.json`, scored by `../schema/scoring.md`). |
 | RP-SCH-002 | Each schema MUST validate the corresponding example in the golden bundle. |
 
 ---
@@ -615,7 +615,7 @@ and how to verify a change are in [../UI-MAINTENANCE.md](../UI-MAINTENANCE.md).
 | Q7 | Which templates ship in v1? | `credit` (standalone, Old Norse Bank) is v1. `logistics` has a template file in the code but is not in v1 acceptance. Whether it ships is open. |
 | Q8 | ~~Licence and repo location.~~ | Resolved 2026-12-02: Apache License 2.0, in the Rootlab repository. |
 | Q9 | ~~Rootplant's own visual identity.~~ | Resolved 2026-11-01: Field Unit (RP-UX-004). |
-| Q10 | ~~Schema `$id` domain.~~ | Resolved 2026-11-15: `rootplant.otrobonita.com`. Changed 2026-12-07: `rootplant.ordinance.eu`. |
+| Q10 | ~~Schema `$id` domain.~~ | Resolved 2026-11-15: `rootplant.otrobonita.com`. Changed 2026-12-07 to the host of the time. Changed 2026-12-12: `rootplant.vercel.app`. |
 | Q11 | ~~Should `spans_per_trace` widen to 8–14?~~ | Superseded 2026-11-02: the span range comes from the template (RP-SCN-006, RP-SCN-042). The fixed 8–12 bound is removed. |
 | Q12 | Do observability platforms, and the analysis platform, accept anything beyond OTel signals (scenario, manifest, ground truth), or only the telemetry an agentic app emits? | Assume telemetry only (traces, logs, metrics) until the platform's ingest contract says otherwise. Scenario, manifest and ground truth stay in the zip. |
 | Q14 | Which parts of a Rootplant dataset does an export send: traces only, or traces with the enabled logs and metrics, and the twin? | Traces plus the signals enabled. Ground truth never. Twin open until Q12 is answered. |
@@ -681,6 +681,7 @@ and how to verify a change are in [../UI-MAINTENANCE.md](../UI-MAINTENANCE.md).
 | 2026-12-07 | **A traces file out of its bundle is named by the bundle id** (owner). Inside a bundle the file stays `traces.otlp.json` (RP-OUT-002): readers, the `otlpjsonfile` receiver, CLI-003 and the published sets rely on that name, and the zip or folder around it already has a name of its own (RP-OUT-001). Rootplant does not lift the traces out of the bundle: the user unzips and organises the files (owner, the same day). Should a command or a download ever write the traces as a file alone, it is to be named `rootplant-<bundle id>.traces.otlp.json`, so that many such files on one disk can be told apart and found by the id that every resource in them also carries (RP-OUT-010). The scenario name is never used for it: it often names the fault (RP-CLI-033, and presets such as `credit-wrongful-denial-bureau-feed`), and a name next to the traces must not point at the answer. |
 | 2026-12-07 | **Send names the dataset by the bundle id** (owner). Send to Ordinance passed the zip name as `dataset` and `filename` (RP-UX-070), and the zip name holds the scenario name, which often names the fault. Only the traces leave ([analysis-targets.md](analysis-targets.md)), but that name went with them. Send now passes `rootplant-<bundle id>` as `dataset` and `rootplant-<bundle id>.zip` as `filename`, so nothing that is sent points at the answer; an embedding host's `sendForAnalysis` gets the same name, and no longer the scenario name. **Analyse in Ordinance**, in a host's frame, hands the zip over under the same name (RP-ARC-008). The download keeps its full name (RP-OUT-001): the answer key is in that zip anyway. Built the same day. |
 | 2026-12-12 | **Rootplant has no host and one Send target** (owner). Rootlab is a personal project with no tie to a company: the Ordinance target, the host link and the frame-ancestors for ordinance.eu are removed. |
+| 2026-12-12 | **The schemas are named after the app's own host** (owner). The `$id` of every schema, and the `$schema` of the taxonomy, is `https://rootplant.vercel.app/schemas/rootplant/v1/…`, where this repository's app is served, so a schema id points at no company. Only the name changes: no field and no rule, and no bundle carries the address, so every bundle keeps its bytes. The format is below 1.0, where a name may still change (bundle format §8). |
 | 2026-11-03 | UI sounds stay always on, with no off switch in the panel (Q17). They are discreet stand-ins for the sound of physical controls, like a mouse click; muting is left to the operating system. |
 | 2026-11-03 | The panel's look as built was accepted as the visual reference. Further changes to the finish are deliberate decisions, verified as in §10.7 (RP-UX-062). |
 | 2026-11-02 | Physical finish for the Field Unit panel (§10.7): one top-left light model in `:root` tokens; keys press, latch and look unpowered when disabled; the knob becomes a machined control with fixed lighting and a rotating body; LEDs become lenses; the scope sits in a CRT bezel. Verification compares Rootplant only with its own earlier captures, never with external images. |

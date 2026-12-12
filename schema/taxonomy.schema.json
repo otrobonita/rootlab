@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/taxonomy.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/taxonomy.schema.json",
   "title": "Rootplant domain taxonomy",
   "description": "Defines the canonical taxonomy for industries, risk classes, fault types, causal mechanisms, reason codes, and default thresholds used by Rootplant templates and bundles.",
   "type": "object",

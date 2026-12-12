@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/bundle-index.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/bundle-index.schema.json",
   "title": "Rootplant Bundle Folder Index",
   "description": "The index.json of a bundle folder: the bundles that `rootplant suite` wrote, what each one holds, and what was skipped. It names the fault of every bundle, so it is part of the answer key (specs/cli-conventions.md, CLI-050, CLI-051).",
   "type": "object",
