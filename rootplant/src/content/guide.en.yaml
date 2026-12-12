@@ -142,7 +142,7 @@ sections:
     paragraphs:
       - >
         traces.otlp.json holds the telemetry. Give this file to your analysis
-        tool or to Ordinance. The files use one JSON object per line.
+        tool. The files use one JSON object per line.
       - >
         ground-truth.json is the answer key. It names the real cause, so you can
         check whether an analysis found it. Keep it away from the system you
@@ -173,12 +173,10 @@ sections:
     paragraphs:
       - >
         Send gives the traces of the generated dataset to your trace gateway,
-        as your agents give it theirs. The answer key stays here. The gateway
-        cleans and signs the traces and sends them on to Ordinance, where you
-        ask Root Cause about the planted outcome. The arrow next to Send picks
-        another target, such as Ordinance, changes the address each one is sent to,
-        and takes the gateway's token. The token is never saved. Whatever the
-        target, only the traces are sent.
+        an OpenTelemetry Collector, as your agents give it theirs. Only the
+        traces are sent. The answer key stays here. The arrow next to Send
+        opens the gateway's settings: the address it is sent to, and the
+        gateway's token. The token is never saved.
 
   - id: privacy
     title: Your data stays with you
@@ -186,4 +184,4 @@ sections:
       - >
         Everything runs in your browser. Rootplant has no accounts and does not
         store your files on a server. A dataset leaves your browser only when
-        you press Send, and only to the address shown in the Send menu.
+        you press Send, and only to the address shown in Send's settings.

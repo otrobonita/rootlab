@@ -4,8 +4,7 @@
  * - Detent ticks for knobs, faders and detented switches: a short band-passed noise burst,
  *   with a little random pitch so repeated ticks do not sound identical.
  * - Click for toggles and radio keys; a lower thunk for push buttons.
- * - Sound is on from the start at SOUND_VOLUME, unless the panel is embedded in a host (RP-ARC-008): then it is off
- *   until the user switches it on. Browsers only allow audio after a user gesture,
+ * - Sound is on from the start at SOUND_VOLUME. Browsers only allow audio after a user gesture,
  *   so the first click or key press starts the audio context.
  * - No AudioContext (tests, old browsers): every call is a silent no-op.
  */
@@ -17,16 +16,6 @@ type AudioCtor = typeof AudioContext;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let unlockInstalled = false;
-let soundEnabled = true;
-
-/** Turns every sound on or off. Off, each call is a silent no-op. Not stored (RP-ARC-008). */
-export function setSoundEnabled(on: boolean): void {
-  soundEnabled = on;
-}
-
-export function isSoundEnabled(): boolean {
-  return soundEnabled;
-}
 
 function ensureContext(): AudioContext | null {
   if (ctx) return ctx;
@@ -75,7 +64,6 @@ export function installButtonSounds(root: Document | HTMLElement = document): vo
 }
 
 function ready(): { c: AudioContext; out: GainNode } | null {
-  if (!soundEnabled) return null;
   const c = ensureContext();
   if (!c || !master || c.state !== 'running') return null;
   return { c, out: master };

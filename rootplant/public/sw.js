@@ -2,8 +2,7 @@
  * Rootplant Offline App-Shell Service Worker (RP-ARC-004).
  * Caches the app's own files so the generator, validator and UI work offline after the first load.
  *
- * - Every path is relative to this file, so the app also works offline when it is served from a sub-folder, as a
- *   plugin inside Ordinance.
+ * - Every path is relative to this file, so the app also works offline when it is served from a sub-folder.
  * - A page (a navigation) is fetched from the network first and taken from the cache only offline, so a new version is
  *   used as soon as it is deployed. Other files are taken from the cache and refreshed in the background.
  * - The cache name carries the app version, which the build writes in from Git (scripts/postbuild.mjs), so every build

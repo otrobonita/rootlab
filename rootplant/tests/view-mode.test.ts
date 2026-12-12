@@ -5,7 +5,7 @@ describe('the view named in the address (RP-UX-072)', () => {
   it('opens the simple view for ?view=simple and the full panel for ?view=advanced', () => {
     expect(readViewParam('?view=simple')).toBe(false);
     expect(readViewParam('?view=advanced')).toBe(true);
-    expect(readViewParam('?host=ordinance&view=simple')).toBe(false);
+    expect(readViewParam('?a=1&view=simple')).toBe(false);
   });
 
   it('leaves the saved choice in charge for anything else', () => {

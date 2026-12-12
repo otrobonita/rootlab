@@ -239,11 +239,11 @@ describe('Rootplant UI, Keyboard, Mobile & WCAG 2.1 Level A Acceptance Suite (AC
       },
       sendForAnalysis: async (req) => {
         sent.push(req);
-        return { openUrl: 'http://127.0.0.1:4425/?session=test-session-001' };
+        return { detail: '70 traces in 4 requests' };
       },
     });
 
-    // Send starts disabled before Generate dataset is pressed; the gateway is the default target
+    // Send starts disabled before Generate dataset is pressed; it goes to the gateway, the one target
     const sendBtnBefore = Array.from(host.querySelectorAll('button')).find(
       (b) => b.textContent === 'Send to Gateway',
     )!;
@@ -334,37 +334,34 @@ describe('Rootplant UI, Keyboard, Mobile & WCAG 2.1 Level A Acceptance Suite (AC
     await new Promise((r) => setTimeout(r, 10));
     expect(host.querySelector('[role="status"]')?.textContent).toContain(`Sent rootplant-${bundleId}.zip`);
 
-    // The caret opens the target menu; choosing Ordinance relabels the button and is remembered
-    const caret = host.querySelector<HTMLButtonElement>('.rp-split-caret')!;
-    expect(caret.getAttribute('aria-haspopup')).toBe('menu');
-    caret.click();
-    expect(host.querySelector('.rp-split-caret')!.getAttribute('aria-expanded')).toBe('true');
-    const items = host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
-    expect(Array.from(items, (i) => i.getAttribute('aria-checked'))).toEqual(['true', 'false']);
-    expect(document.activeElement).toBe(items[0]);
-    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect(document.activeElement).toBe(items[1]);
-    items[1]!.click();
+    // The settings key opens the gateway's settings: a bad address is refused, a good one is saved and used
+    const settingsKey = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('.rp-split-caret')!;
+    expect(settingsKey().getAttribute('aria-label')).toBe('Gateway settings');
+    expect(settingsKey().hasAttribute('aria-haspopup')).toBe(false);
+    expect(settingsKey().getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelector('[role="menu"]')).toBeNull();
-    expect(document.activeElement).toBe(host.querySelector('.rp-split-caret'));
-    expect(sendBtn().textContent).toBe('Send to Ordinance');
-    expect(JSON.parse(window.localStorage.getItem('rootplant.analysis.v1')!).target).toBe('ordinance');
-
-    // Endpoints…: a bad address is refused, a good one is saved and used
-    host.querySelector<HTMLButtonElement>('.rp-split-caret')!.click();
-    host.querySelector<HTMLButtonElement>('.rp-send-menu-edit')!.click();
-    const ordinanceInput = (): HTMLInputElement => host.querySelector<HTMLInputElement>('[data-focus-key="endpoint-ordinance"]')!;
-    ordinanceInput().value = 'https://rca.example.test';
-    ordinanceInput().dispatchEvent(new Event('input', { bubbles: true }));
+    settingsKey().click();
+    expect(settingsKey().getAttribute('aria-expanded')).toBe('true');
+    expect(settingsKey().getAttribute('aria-controls')).toBe(host.querySelector('.rp-endpoint-editor')!.id);
+    const gatewayInput = (): HTMLInputElement => host.querySelector<HTMLInputElement>('[data-focus-key="endpoint-gateway"]')!;
+    expect(document.activeElement).toBe(gatewayInput());
+    // Escape closes the settings and returns focus to the key
+    host.querySelector('.rp-endpoint-editor')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(host.querySelector('.rp-endpoint-editor')).toBeNull();
+    expect(document.activeElement).toBe(settingsKey());
+    settingsKey().click();
+    gatewayInput().value = 'https://rca.example.test';
+    gatewayInput().dispatchEvent(new Event('input', { bubbles: true }));
     host.querySelector<HTMLFormElement>('.rp-endpoint-editor')!.requestSubmit();
     expect(host.querySelector('.rp-endpoint-editor [role="alert"]')?.textContent).toContain('not an http address on this computer');
-    ordinanceInput().value = 'http://127.0.0.1:9000/';
-    ordinanceInput().dispatchEvent(new Event('input', { bubbles: true }));
+    gatewayInput().value = 'http://127.0.0.1:9000/';
+    gatewayInput().dispatchEvent(new Event('input', { bubbles: true }));
     host.querySelector<HTMLFormElement>('.rp-endpoint-editor')!.requestSubmit();
     expect(host.querySelector('.rp-endpoint-editor')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('rootplant.analysis.v1')!)).toEqual({ target: 'gateway', endpoints: { gateway: 'http://127.0.0.1:9000' } });
     sendBtn().click();
     for (let tries = 0; tries < 40 && sent.length < 2; tries++) await new Promise((r) => setTimeout(r, 10));
-    expect(sent[1]!.target).toBe('ordinance');
+    expect(sent[1]!.target).toBe('gateway');
     expect(sent[1]!.endpoint).toBe('http://127.0.0.1:9000');
   });
 

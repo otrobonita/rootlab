@@ -85,7 +85,7 @@ try {
       return null;
     };
     localStorage.setItem('rootplant.about.hidden', 'true');
-    localStorage.setItem('rootplant.analysis.v1', JSON.stringify({ target: 'gateway', endpoints: { gateway: stubUrl, ordinance: stubUrl } }));
+    localStorage.setItem('rootplant.analysis.v1', JSON.stringify({ target: 'gateway', endpoints: { gateway: stubUrl } }));
   }, STUB);
 
   const response = await page.goto(APP, { waitUntil: 'networkidle' });
@@ -109,8 +109,8 @@ try {
   if (received.length < 1 || !received.every((r) => r.url === '/v1/traces' && r.type === 'application/json' && r.otlp && !r.answer && r.bytes > 0)) {
     fail(`the stand-in service got ${JSON.stringify(received)}`);
   }
-  // a gateway has no page to open: the result is read in Ordinance
-  if (await page.evaluate(() => window.__opened)) fail('Send opened a page after sending to a gateway');
+  // Send opens no page after it sends: the gateway has none
+  if (await page.evaluate(() => window.__opened)) fail('Send opened a page after sending to the gateway');
 
   // Opens in Advanced with every control; toggling to simple and back keeps the drawing
   await page.locator('[data-section="noise"]').waitFor();

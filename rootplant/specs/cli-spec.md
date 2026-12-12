@@ -38,7 +38,7 @@ validating a bundle.
 Not in scope:
 
 - Analysis or scoring. That belongs to the engine or the scorer (CLI-003).
-- Sending to a gateway or to Ordinance. The page does that (RP-UX-070). It may come later as its own verb (CLI-018).
+- Sending to a gateway. The page does that (RP-UX-070). It may come later as its own verb (CLI-018).
 - Adding a fault type. That is a change to Rootplant, not a use of it.
 - A server, including an MCP server. If one is wanted later, it MUST be a thin layer over §3's core and add no behaviour.
 - Running a set through an analysis engine. That belongs to the engine, or to a scorer such as Rootproof.

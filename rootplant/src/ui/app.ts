@@ -48,8 +48,6 @@ import {
 } from './about-modal.ts';
 import { HelpModalController } from './help-modal.ts';
 import { TemplateModalController } from './template-modal.ts';
-import { connectHost, type HostId, type HostLink } from './host-link.ts';
-import { isSoundEnabled, setSoundEnabled, unlockSound } from './sound.ts';
 import { createBundleZip } from '../core/bundle.ts';
 import { REALISM_PRESET } from '../core/realism.ts';
 import { causalModelOf } from '../core/fault-catalogue.ts';
@@ -70,7 +68,6 @@ import {
   ANALYSIS_TARGETS,
   getAnalysisTarget,
   normaliseEndpoint,
-  normaliseOpenUrl,
   readAnalysisSettings,
   sendFileName,
   sendToAnalysisTarget,
@@ -102,10 +99,8 @@ export interface MountRootplantOptions {
   viewportWidthOverride?: number;
   /** Default endpoint per Send target; a saved endpoint in storage wins over these */
   analysisEndpoints?: Partial<Record<AnalysisTargetId, string>>;
-  /** Replaces the network call behind Send (tests, embedding hosts) */
+  /** Replaces the network call behind Send (tests) */
   sendForAnalysis?: (req: AnalysisSendRequest) => Promise<AnalysisSendResult>;
-  /** Embedded in a host's frame (RP-ARC-008): no Send to a local service, sounds off until switched on, a link to the host */
-  host?: HostId;
   /** Shows the full panel (true) or the simple view (false); overrides the saved choice */
   advanced?: boolean;
   /** Replaces the WebGL drawing of the Inspector's trace graphs (tests) */
@@ -187,9 +182,8 @@ export function mountRootplant(
   let isPlanting = false;
   let isGeneratingTests = false;
   let isSendingForAnalysis = false;
-  // Send target, its endpoints, and the split button's menu / endpoint editor (RP-UX-070)
+  // Send's target (the gateway), its endpoint, and the endpoint editor (RP-UX-070)
   let analysisSettings = readAnalysisSettings(options.storage, options.analysisEndpoints);
-  let sendMenuOpen = false;
   let endpointEditorOpen = false;
   let endpointDrafts: Record<AnalysisTargetId, string> = { ...analysisSettings.endpoints };
   // The token of the gateway's receiver: typed for this page, kept in memory, never saved (specs/analysis-targets.md)
@@ -198,12 +192,6 @@ export function mountRootplant(
   let endpointError = '';
   // Simple view or full panel (RP-UX-072): display only, never changes the scenario
   let advanced = options.advanced ?? readAdvancedPreference(options.storage);
-
-  // Embedded in a host (RP-ARC-008). The sound is off until the user switches it on, and that choice is not stored.
-  const embedded = options.host !== undefined;
-  let hostCanAnalyse = false;
-  let hostLink: HostLink | null = null;
-  if (embedded) setSoundEnabled(false);
 
   // What Download writes besides the OTLP files (RP-OUT-008, RP-UX-074). Not remembered.
   type ExportChoice = 'otlp' | 'all' | TraceFormatId;
@@ -465,7 +453,7 @@ export function mountRootplant(
     writeAnalysisSettings(analysisSettings, options.storage);
   };
 
-  // Send the generated bundle to the chosen target (RP-UX-070). A gateway gets the traces only, as an agent would send them.
+  // Send the generated bundle to the gateway (RP-UX-070). It gets the traces only, as an agent would send them.
   const handleSend = (): void => {
     if (!lastPlanted || !lastPlanted.validation.valid || isSendingForAnalysis) return;
     const target = getAnalysisTarget(analysisSettings.target);
@@ -477,11 +465,10 @@ export function mountRootplant(
       filename: sendFileName(lastPlanted.bundle.manifest.bundle_id),
       zipBytes: lastPlanted.zipBytes,
       seed: scenario.seed,
-      ...(target.id === 'gateway' && gatewayToken ? { token: gatewayToken } : {}),
+      ...(gatewayToken ? { token: gatewayToken } : {}),
     };
     const send = options.sendForAnalysis ?? ((r: AnalysisSendRequest) => sendToAnalysisTarget(r));
     isSendingForAnalysis = true;
-    sendMenuOpen = false;
     statusBannerMessage = `Sending ${req.filename} to ${target.label}…`;
     render();
 
@@ -489,12 +476,6 @@ export function mountRootplant(
       try {
         const result = await send(req);
         statusBannerMessage = `Sent ${req.filename} to ${target.label}${result.detail ? ` (${result.detail})` : ''}.`;
-        const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
-        // Checked again here: an embedding host's own transport (sendForAnalysis) does not pass sendToAnalysisTarget
-        const openUrl = normaliseOpenUrl(result.openUrl);
-        if (openUrl && !isJsdom && typeof window !== 'undefined' && typeof window.open === 'function') {
-          window.open(openUrl, result.windowName ?? '_blank', 'noopener,noreferrer');
-        }
       } catch (err) {
         const reason = err instanceof Error && err.message ? ` (${err.message})` : '';
         statusBannerMessage = `Could not reach ${target.label} at ${endpoint}${reason}. Start it, or change the endpoint, and try again.`;
@@ -505,36 +486,8 @@ export function mountRootplant(
     })();
   };
 
-  /**
-   * Hands the dataset to the host (RP-ARC-008). The zip is the one that Download would write, named by the bundle id as
-   * Send names it: the download's name holds the scenario name, which often names the fault.
-   */
-  const handleAnalyseInHost = (): void => {
-    if (!lastPlanted || !lastPlanted.validation.valid || !hostLink) return;
-    const filename = sendFileName(lastPlanted.bundle.manifest.bundle_id);
-    const sent = hostLink.sendBundle(filename, exportedZip(lastPlanted).bytes);
-    statusBannerMessage = sent ? `Sent ${filename} to Ordinance for analysis.` : 'Ordinance is not ready to take a dataset.';
-    render();
-  };
-
-  /** In a host's frame: Analyse in Ordinance, shown only once the host says that it takes datasets (RP-ARC-008). */
-  const buildHostControl = (): HTMLElement[] => {
-    if (!embedded || !hostCanAnalyse) return [];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'rp-btn rp-btn-export';
-    btn.dataset.focusKey = 'analyse-in-host';
-    btn.textContent = 'Analyse in Ordinance';
-    btn.disabled = !lastPlanted || !lastPlanted.validation.valid;
-    btn.title = lastPlanted ? 'Hands this dataset to Ordinance, which stays in your browser' : 'Generate a dataset first';
-    btn.addEventListener('click', handleAnalyseInHost);
-    return [btn];
-  };
-
-  /** The split Send button, its target menu and the endpoint editor. */
+  /** The Send button, the key that opens its settings, and the settings (the gateway's endpoint and token). */
   const buildSendControl = (): HTMLElement[] => {
-    // Send goes to a service on this computer, which a host's page does not allow (RP-ARC-008)
-    if (embedded) return [];
     const target = getAnalysisTarget(analysisSettings.target);
     const canSend = !!lastPlanted && lastPlanted.validation.valid && !isSendingForAnalysis;
     const out: HTMLElement[] = [];
@@ -554,97 +507,41 @@ export function mountRootplant(
     sendBtn.title = lastPlanted ? target.description : 'Generate a dataset first';
     sendBtn.addEventListener('click', handleSend);
 
-    const caret = document.createElement('button');
-    caret.type = 'button';
-    caret.className = 'rp-btn rp-btn-export rp-split-caret';
-    caret.dataset.focusKey = 'send-caret';
-    caret.setAttribute('aria-label', 'Choose where to send');
-    caret.setAttribute('aria-haspopup', 'menu');
-    caret.setAttribute('aria-expanded', String(sendMenuOpen));
-    caret.textContent = '▾';
-    // Choosing a target needs no dataset, so the caret stays live
-    caret.disabled = isSendingForAnalysis;
-    caret.addEventListener('click', () => {
-      sendMenuOpen = !sendMenuOpen;
-      render();
-      if (sendMenuOpen) focusByKey(`send-target-${analysisSettings.target}`);
-      else focusByKey('send-caret');
-    });
-
-    split.append(sendBtn, caret);
-    out.push(split);
-
-    if (sendMenuOpen) {
-      const menu = document.createElement('div');
-      menu.className = 'rp-send-menu';
-      menu.setAttribute('role', 'menu');
-      menu.setAttribute('aria-label', 'Send target');
-
-      const closeMenu = () => {
-        sendMenuOpen = false;
-        render();
-        focusByKey('send-caret');
-      };
-
-      for (const t of ANALYSIS_TARGETS) {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'rp-send-menu-item';
-        item.setAttribute('role', 'menuitemradio');
-        item.setAttribute('aria-checked', String(t.id === analysisSettings.target));
-        item.dataset.focusKey = `send-target-${t.id}`;
-        const name = document.createElement('span');
-        name.className = 'rp-send-menu-name';
-        name.textContent = t.label;
-        const where = document.createElement('span');
-        where.className = 'rp-send-menu-endpoint';
-        where.textContent = analysisSettings.endpoints[t.id];
-        item.append(name, where);
-        item.addEventListener('click', () => {
-          analysisSettings = { ...analysisSettings, target: t.id };
-          saveAnalysisSettings();
-          closeMenu();
-        });
-        menu.appendChild(item);
-      }
-
-      const editItem = document.createElement('button');
-      editItem.type = 'button';
-      editItem.className = 'rp-send-menu-item rp-send-menu-edit';
-      editItem.setAttribute('role', 'menuitem');
-      editItem.dataset.focusKey = 'send-edit-endpoints';
-      editItem.textContent = 'Endpoints…';
-      editItem.addEventListener('click', () => {
-        sendMenuOpen = false;
-        endpointEditorOpen = true;
-        endpointDrafts = { ...analysisSettings.endpoints };
-        gatewayTokenDraft = gatewayToken;
+    // The settings key opens the endpoint and token form below. It needs no dataset, so it stays live
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'rp-btn rp-btn-export rp-split-caret';
+    settingsBtn.dataset.focusKey = 'send-settings';
+    settingsBtn.setAttribute('aria-label', `${target.label} settings`);
+    settingsBtn.setAttribute('aria-expanded', String(endpointEditorOpen));
+    if (endpointEditorOpen) settingsBtn.setAttribute('aria-controls', 'rp-send-settings');
+    settingsBtn.title = `${target.label} address and token`;
+    settingsBtn.textContent = '▾';
+    settingsBtn.disabled = isSendingForAnalysis;
+    settingsBtn.addEventListener('click', () => {
+      if (endpointEditorOpen) {
+        endpointEditorOpen = false;
         endpointError = '';
         render();
-        focusByKey(`endpoint-${ANALYSIS_TARGETS[0]!.id}`);
-      });
-      menu.appendChild(editItem);
+        focusByKey('send-settings');
+        return;
+      }
+      endpointEditorOpen = true;
+      endpointDrafts = { ...analysisSettings.endpoints };
+      gatewayTokenDraft = gatewayToken;
+      endpointError = '';
+      render();
+      focusByKey(`endpoint-${ANALYSIS_TARGETS[0]!.id}`);
+    });
 
-      // Up/Down move through the items; Escape closes and returns to the caret
-      menu.addEventListener('keydown', (ev) => {
-        const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
-        const idx = items.indexOf(document.activeElement as HTMLElement);
-        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-          ev.preventDefault();
-          const step = ev.key === 'ArrowDown' ? 1 : -1;
-          items[(idx + step + items.length) % items.length]?.focus();
-        } else if (ev.key === 'Escape') {
-          ev.preventDefault();
-          closeMenu();
-        }
-      });
-      out.push(menu);
-    }
+    split.append(sendBtn, settingsBtn);
+    out.push(split);
 
     if (endpointEditorOpen) {
       const editor = document.createElement('form');
       editor.className = 'rp-endpoint-editor';
-      editor.setAttribute('aria-label', 'Send endpoints');
+      editor.id = 'rp-send-settings';
+      editor.setAttribute('aria-label', 'Send settings');
       editor.noValidate = true;
 
       for (const t of ANALYSIS_TARGETS) {
@@ -710,7 +607,7 @@ export function mountRootplant(
         endpointEditorOpen = false;
         endpointError = '';
         render();
-        focusByKey('send-caret');
+        focusByKey('send-settings');
       };
       cancelBtn.addEventListener('click', closeEditor);
       editor.addEventListener('keydown', (ev) => {
@@ -866,18 +763,6 @@ export function mountRootplant(
     });
     advancedSwitch.classList.add('rp-advanced-switch');
 
-    // In a host's frame the sound is off until the user switches it on (RP-ARC-008)
-    const soundSwitch = embedded
-      ? createToggleSwitch({
-          label: 'Sound',
-          checked: isSoundEnabled(),
-          onChange: (on) => {
-            setSoundEnabled(on);
-            if (on) unlockSound();
-          },
-        })
-      : null;
-    if (soundSwitch) topRight.append(soundSwitch);
     topRight.append(advancedSwitch, headerAboutBtn, helpBtn);
     header.append(brandGroup, topRight);
 
@@ -1971,7 +1856,7 @@ export function mountRootplant(
     });
     if (advanced) plantStack.appendChild(testsBtn);
 
-    plantStack.append(...buildSendControl(), ...buildHostControl());
+    plantStack.append(...buildSendControl());
 
     if (statusBannerMessage) {
       const statusNote = document.createElement('div');
@@ -2051,17 +1936,8 @@ export function mountRootplant(
   // Initial render
   render();
 
-  // In a host's frame: announce Rootplant, and show Analyse in Ordinance once the host says that it takes datasets
-  if (embedded) {
-    hostLink = connectHost(window, ROOTPLANT_VERSION, () => {
-      hostCanAnalyse = true;
-      render();
-    });
-  }
-
   // RP-UX-050: Show About on startup unless the user chose "Don't show", and at most once per browser session.
-  // In a host's frame the panel opens at once (RP-ARC-008 e): the host has its own page around it, and About stays in the header.
-  if (!embedded && !readAboutHiddenPreference(options.storage) && !readAboutShownThisSession()) {
+  if (!readAboutHiddenPreference(options.storage) && !readAboutShownThisSession()) {
     markAboutShownThisSession();
     aboutModal.open(null);
   }
@@ -2078,8 +1954,6 @@ export function mountRootplant(
       if (typeof window !== 'undefined') {
         window.removeEventListener('resize', onResize);
       }
-      hostLink?.dispose();
-      if (embedded) setSoundEnabled(true);
       popoverManager.dispose();
       aboutModal.dispose();
       helpModal.dispose();

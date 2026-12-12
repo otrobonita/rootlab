@@ -1892,7 +1892,7 @@ html.rp-fader-grabbing * {
   background: var(--rp-export-blue-hover);
 }
 
-/* Send split button: the main key sends, the narrow caret key picks the target (RP-UX-070) */
+/* Send split button: the main key sends, the narrow key opens the gateway's settings (RP-UX-070) */
 .rp-split {
   display: flex;
   gap: 2px;
@@ -1913,7 +1913,6 @@ html.rp-fader-grabbing * {
   border-bottom-left-radius: 0;
 }
 
-.rp-send-menu,
 .rp-endpoint-editor {
   display: flex;
   flex-direction: column;
@@ -1923,51 +1922,6 @@ html.rp-fader-grabbing * {
   border-radius: 4px;
   background: var(--rp-plate-hi);
   box-shadow: var(--rp-elev-plate);
-}
-
-.rp-send-menu-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 6px 8px 6px 26px;
-  position: relative;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--rp-ink);
-  font-family: var(--rp-font-label);
-  font-size: 0.85rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rp-send-menu-item:hover,
-.rp-send-menu-item:focus-visible {
-  border-color: var(--rp-export-blue-edge);
-  background: var(--rp-export-blue-hover);
-  outline: none;
-}
-
-.rp-send-menu-item[aria-checked='true']::before {
-  content: '●';
-  position: absolute;
-  left: 9px;
-  top: 6px;
-  color: var(--rp-export-blue-edge);
-}
-
-.rp-send-menu-endpoint {
-  font-family: var(--rp-font-mono);
-  font-size: 0.68rem;
-  color: var(--rp-ink-muted);
-  overflow-wrap: anywhere;
-}
-
-.rp-send-menu-edit {
-  border-top: 1px solid var(--rp-border);
-  border-radius: 0 0 3px 3px;
-  padding-left: 8px;
 }
 
 .rp-endpoint-row {
