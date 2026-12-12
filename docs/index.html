@@ -42,6 +42,8 @@
   ol.steps { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; counter-reset: step; }
   ol.steps li { background: var(--wash); border: 1px solid var(--hair); border-radius: 4px; padding: 0.9rem 1rem; counter-increment: step; }
   ol.steps li::before { content: counter(step); display: block; font: 600 1.6rem/1 var(--label); color: var(--orange); margin-bottom: 0.3rem; }
+  ol.steps .where { display: inline-block; margin-top: 0.6rem; font: 600 0.78rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--green); border: 1px solid currentColor; border-radius: 3px; padding: 0.15rem 0.4rem; }
+  ol.steps .where.cli { color: var(--ink-3); }
   ol.steps b { display: block; font-family: var(--label); text-transform: uppercase; letter-spacing: 0.05em; font-size: 1.15rem; }
   table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.97rem; }
   th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--hair); }
@@ -77,10 +79,10 @@
 
     <h2>How it works</h2>
     <ol class="steps">
-      <li><b>Plant</b>Rootplant makes a bundle: OpenTelemetry traces with a fault planted in them, and the answer key kept apart.</li>
-      <li><b>Blind</b><code>rootproof prepare</code> writes what your tool may see: the traces and the outcome to explain, nothing of the key.</li>
-      <li><b>Answer</b>Your tool reads the blind folder and names its suspects, in a small JSON format.</li>
-      <li><b>Score</b><code>rootproof score</code> scores the answers against the key by public rules, and writes a scorecard.</li>
+      <li><b>Plant</b>Rootplant makes a bundle: OpenTelemetry traces with a fault planted in them, and the answer key kept apart.<br><span class="where">From browser or the CLI</span></li>
+      <li><b>Blind</b><code>rootproof prepare</code> writes what your tool may see: the traces and the outcome to explain, nothing of the key.<br><span class="where cli">CLI only</span></li>
+      <li><b>Answer</b>Your tool reads the blind folder and names its suspects, in a small JSON format.<br><span class="where cli">CLI only</span></li>
+      <li><b>Score</b><code>rootproof score</code> scores the answers against the key by public rules, and writes a scorecard.<br><span class="where cli">CLI only</span></li>
     </ol>
 
     <h2>What is in it</h2>
