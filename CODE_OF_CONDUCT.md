@@ -9,5 +9,5 @@ discussions) is expected to keep it a place where people can do that work.
 - Report a fault in a result or a score with evidence: the command, the seed, the version.
 
 A maintainer may remove a comment, close a thread or block an account that breaks these rules. To report a problem with a
-person's conduct, use the contact form at https://otrobonita.com/contact and say that it is a conduct report about Rootlab.
+person's conduct, use the contact form at https://jesperkarlsson.net/contact and say that it is a conduct report about Rootlab.
 It is read by the maintainers only.
