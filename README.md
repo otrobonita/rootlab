@@ -80,6 +80,12 @@ Questions, ideas and results on the published sets: [Discussions](https://github
 [issues](https://github.com/otrobonita/rootlab/issues). The rules for a change are in [AGENTS.md](AGENTS.md). Contributions:
 [CONTRIBUTING.md](CONTRIBUTING.md). Who decides: [GOVERNANCE.md](GOVERNANCE.md).
 
+## About
+
+Rootlab was planned as the lab for my master's thesis in causal AI. That thesis was never written, and this repository stands
+in for it: the same question, worked through as open tools, data and rules instead of a report. It is a personal project,
+maintained by Jesper Karlsson (see [GOVERNANCE.md](GOVERNANCE.md)).
+
 ## How to cite
 
 GitHub's **Cite this repository** gives a reference from [CITATION.cff](CITATION.cff). A result is only repeatable with the
