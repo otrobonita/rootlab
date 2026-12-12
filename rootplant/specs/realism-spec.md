@@ -74,7 +74,7 @@ The capability is built openly. The faults that use it are written blind (sectio
   difference between the two scores is how much a method loses when the telemetry is untidy. The scenario file of each bundle
   says which knobs it was made with.
 
-## 7. Judged by others, not only by us
+## 7. Judged by others, not only by Rootlab
 
 1. **Robustness, not discovery.** The published fault types with phase 1 noise. The fault types and the noise are both public,
    so a method may have been built with them in view. A score on them measures tolerance of untidy telemetry, and is reported

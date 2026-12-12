@@ -121,6 +121,6 @@ narrative that a person reads is written from the derived answer key, not before
 
 - Some of today's types were written as a pattern in the spans rather than a change in values. Section 3 maps each to a kind;
   whether every mapping keeps what the type was meant to test is decided type by type in step 1.
-- The worlds are ours. A method may still learn their shape. The distractors, blind fault types and real traces remain the
+- The worlds are made by Rootplant. A method may still learn their shape. The distractors, blind fault types and real traces remain the
   checks on that.
 - Speed: a replay doubles the work of a bundle. It is cheap today; measure it in step 1.

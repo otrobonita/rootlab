@@ -1,7 +1,7 @@
 # Code of conduct
 
-Rootlab is a technical project. We work in the open, and we expect everyone who takes part (in issues, pull requests and
-discussions) to keep it a place where people can do that work.
+Rootlab is a technical project. It is worked on in the open, and everyone who takes part (in issues, pull requests and
+discussions) is expected to keep it a place where people can do that work.
 
 - Be respectful. Argue with the idea, never with the person.
 - Harassment, insults, threats and discrimination are not accepted.

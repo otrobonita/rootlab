@@ -38,7 +38,7 @@ function hits(file, re, allow = () => false) {
 
 // Each allowed address is matched whole, so a longer address that starts the same way is not let through
 const URL_ALLOWED = [
-  /^https:\/\/rootplant\.ordinance\.eu\/schemas\/rootplant\/v1\/[a-z-]+\.schema\.json$/, // our own schema ids
+  /^https:\/\/rootplant\.ordinance\.eu\/schemas\/rootplant\/v1\/[a-z-]+\.schema\.json$/, // the schema ids of this repository
   /^https:\/\/json-schema\.org\/draft\/2020-12\/schema$/, // the JSON Schema dialect id inside the compiled validators
   /^https:\/\/github\.com\/otrobonita\/rootlab$/, // link to the public source repository, never fetched
 ];
