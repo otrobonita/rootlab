@@ -1,0 +1,15 @@
+# Rootproof Python adapter (run_adapter.py). Exact pins (AD-005); install wheels only, no build or install scripts:
+#   python -m venv .venv
+#   .venv/Scripts/python -m pip install --only-binary=:all: -r requirements.txt   (Windows; bin/python elsewhere)
+# Python 3.11 or later. Every pin below installs as a wheel on Python 3.12 for Windows x64.
+# scikit-learn is held at 1.9.1 because econml 0.17.1 requires scikit-learn < 1.10.
+dowhy==0.14
+econml==0.17.1
+causal-learn==0.1.4.8
+networkx==3.7
+pandas==3.1.2
+numpy==2.4.6
+scipy==1.15.3
+scikit-learn==1.9.1
+jsonschema==4.26.0
+pytest==9.2.0
