@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+// The reference board: docs/board.html, made from the scorecards and comparisons in results/ (specs/public-results-spec.md).
+//
+//   node scripts/board.mjs           writes docs/board.html
+//   node scripts/board.mjs --check   fails when docs/board.html is not what results/ gives
+//
+// The page is one static file with no script, so GitHub Pages serves it under the same strict policy as the front page. It
+// shows tiers of overlapping intervals, never a rank (RF-011), and every figure with its 95 % interval.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const results = path.join(root, 'results');
+const target = path.join(root, 'docs', 'board.html');
+const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const pct = (x) => `${(x * 100).toFixed(1)}`;
+
+const registry = read(path.join(root, 'adapters', 'registry.json')).adapters;
+const titleOf = (id) => registry.find((a) => a.id === id)?.title ?? id;
+
+/** One figure with its interval: "45.3 % (38.9–51.8)", or a dash when there is none. */
+function share(s) {
+  if (!s || s.total === 0) return '<td class="num">–</td>';
+  return `<td class="num"><b>${pct(s.share)} %</b><br><small>${s.count}/${s.total}, ${pct(s.wilson_95[0])}–${pct(s.wilson_95[1])}</small></td>`;
+}
+
+function setSection(set) {
+  const dir = path.join(results, set.id);
+  const comparison = read(path.join(dir, 'comparison.json'));
+  const methods = readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(path.join(dir, d.name, 'scorecard.json')))
+    .map((d) => ({ id: d.name, card: read(path.join(dir, d.name, 'scorecard.json')) }));
+  const labelOf = (card) => `${card.tool.name} ${card.tool.version}${card.adapter ? ` via ${card.adapter.name} ${card.adapter.version}` : ''}`;
+  const tierOf = (key, label) => {
+    const t = comparison.figures[key].tiers.findIndex((tier) => tier.labels.includes(label));
+    return t === -1 ? null : t + 1;
+  };
+  // Rows in the order of the tiers of AC@1, then by name: a tier is a group, not a place
+  const rows = methods
+    .map((m) => ({ ...m, label: labelOf(m.card) }))
+    .sort((a, b) => (tierOf('ac_at_1', a.label) ?? 99) - (tierOf('ac_at_1', b.label) ?? 99) || (a.id < b.id ? -1 : 1));
+  const tiersAc1 = comparison.figures.ac_at_1.tiers;
+  const p = rows[0].card.bundles_provenance;
+  const body = rows
+    .map(({ id, card, label }) => {
+      const w = card.totals.with_cause;
+      const neg = card.totals.negative_controls.all;
+      return `<tr>
+  <td><b>${esc(titleOf(id))}</b><br><small><code>${esc(id)}</code> · ${esc(card.tool.name)} ${esc(card.tool.version)}</small></td>
+  <td class="num">${tierOf('ac_at_1', label) ?? '–'}</td>
+  ${share(w.ac_at_1)}
+  ${share(w.ac_at_3)}
+  <td class="num">${w.mrr === null ? '–' : w.mrr.toFixed(3)}</td>
+  ${share(w.nothing_found)}
+  ${share(w.error)}
+  ${share(neg.false_alarms)}
+</tr>`;
+    })
+    .join('\n');
+  const tierText = tiersAc1
+    .map((t, i) => `<li>Tier ${i + 1}: ${t.labels.map((l) => esc(titleOf(rows.find((r) => r.label === l)?.id ?? l))).join(', ')}${t.overlapping ? ' (their intervals overlap, so none is above another)' : ''}</li>`)
+    .join('\n');
+  return `<section id="${esc(set.id)}">
+<h2>${esc(set.title)}</h2>
+<p>${set.about}</p>
+<dl class="facts">
+  <dt>Set</dt><dd><code>${esc(comparison.dataset.name)}</code>, ${esc(comparison.dataset.kind)}, ${p.bundle_count} bundles, made by Rootplant ${esc(p.generator_versions.join(', '))}</dd>
+  <dt>Hash of the set</dt><dd><code>${esc(p.bundles_sha256)}</code></dd>
+  <dt>Scored by</dt><dd>Rootproof ${esc(rows[0].card.scorer.version)}, scoring rules ${esc(comparison.scoring_version)}</dd>
+  <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/${esc(set.id)}.json"><code>datasets/published/${esc(set.id)}.json</code></a>, bytes on <a href="${esc(set.huggingface)}">Hugging Face</a></dd>
+</dl>
+${set.warning ? `<p class="note">${set.warning}</p>` : ''}
+<div class="wide"><table>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<tbody>
+${body}
+</tbody>
+</table></div>
+<p>Tiers of AC@1, from the top:</p>
+<ul>
+${tierText}
+</ul>
+<p>Every scorecard and the comparison: <a href="https://github.com/otrobonita/rootlab/tree/main/results/${esc(set.id)}"><code>results/${esc(set.id)}/</code></a>.</p>
+</section>`;
+}
+
+const SETS = [
+  {
+    id: 'dev-v2',
+    title: 'The whole set: rootplant-dev-v2',
+    about: '234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause.',
+  },
+  {
+    id: 'dev-v2-sample',
+    title: 'The fixed sample: rootplant-dev-v2-sample',
+    about: '30 bundles of <code>rootplant-dev-v2</code>, chosen by the published seed 2026 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a minute, to try a method before the whole set.',
+    warning: 'The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.',
+  },
+].map((s) => ({ ...s, huggingface: read(path.join(root, 'datasets', 'published', `${s.id}.json`)).huggingface }));
+
+const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rootlab reference board: rootplant-dev-v2</title>
+<meta name="description" content="Scorecards of the reference baseline and four causal libraries on the public set rootplant-dev-v2, in tiers, with the commands to make each one again.">
+<!--
+  Made by scripts/board.mjs from results/. Do not edit by hand: change results/ and run the script. No script runs on this page.
+-->
+<style>
+  :root { --ink: #1b1f1d; --ink-2: #414744; --ink-3: #6a706d; --line: #bab2a2; --hair: #ddd7cb; --paper: #fbfaf6; --wash: #f1eee7; --room: #d2cdc2; --orange: #c63f13; --orange-hover: #a9320c;
+    --label: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, 'Cascadia Mono', monospace; }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; background: var(--room); }
+  body { margin: 0; color: var(--ink); font: 16px/1.55 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  .page { max-width: 70rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: clamp(1.25rem, 4vw, 2.75rem); }
+  a { color: var(--orange); text-underline-offset: 0.18em; }
+  a:hover { color: var(--orange-hover); }
+  h1, h2 { font-family: var(--label); text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.05; margin: 0; }
+  h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 600; }
+  h2 { font-size: 1.45rem; font-weight: 600; margin-top: 2.5rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--ink); }
+  .lede { font-size: 1.15rem; color: var(--ink-2); max-width: 46rem; }
+  code, pre { font-family: var(--mono); font-size: 0.86em; }
+  pre { background: var(--wash); border: 1px solid var(--hair); border-radius: 4px; padding: 0.8rem 1rem; overflow-x: auto; line-height: 1.45; }
+  .wide { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.92rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--hair); }
+  th { font-family: var(--label); text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+  .num { text-align: right; white-space: nowrap; }
+  td:first-child { min-width: 12rem; }
+  small { color: var(--ink-3); }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; font-size: 0.92rem; }
+  .facts dt { color: var(--ink-3); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  .note { border-left: 4px solid var(--orange); background: var(--wash); padding: 0.6rem 0.9rem; }
+  footer { margin-top: 2.5rem; color: var(--ink-3); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="page"><main class="sheet">
+<p><a href="./">Rootlab</a></p>
+<h1>Reference board</h1>
+<p class="lede">How the reference baseline and four causal libraries do on the public set <code>rootplant-dev-v2</code>, scored by
+Rootproof against the answer key that none of them saw. Every row can be made again with the commands below.</p>
+
+<h2>How to read it</h2>
+<ul>
+  <li><b>AC@1</b>, accuracy at 1: the share of cases with a cause where the method's first suspect is the planted origin.
+  <b>AC@3</b>: the origin is among its first three suspects.</li>
+  <li><b>MRR</b>, mean reciprocal rank: the mean of one over the origin's place in the method's list. First place gives 1,
+  second 0.5, fourth 0.25, and an origin not named gives 0.</li>
+  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: nothing found, error and false alarms. On a negative
+  control no suspect is the right answer, so it is counted there as no false alarm.</li>
+  <li><b>Nothing found</b>: the method named no suspect. <b>Error</b>: the method failed or ran out of time on the case.</li>
+  <li><b>Misled</b> (the first suspect is a decoy) and <b>on the path</b> are left out. Scoring rules 0.2 match a decoy or a
+  step of the chain by its service name only, and the methods name components as <code>agent:name</code>, so both read 0
+  whatever a method does. The cause is matched in both forms, so AC@1, AC@3 and MRR are right.</li>
+  <li><b>False alarms</b> count the negative controls, which have no cause, where the method still named a suspect.</li>
+  <li>Small text is the count and the 95 % Wilson interval: the range the true share most likely lies in, given how few cases
+  there are. It stays right when cases are few or a share is near 0 or 100 %. Methods whose intervals of AC@1 overlap share a <b>tier</b>: none
+  of them is shown to be better than another. The order inside a tier means nothing.</li>
+  <li>These are methods run through Rootlab's adapters with the settings in each scorecard, on synthetic traces. They say how a
+  method does on this set, not how a product does in production.</li>
+</ul>
+
+${SETS.map(setSection).join('\n\n')}
+
+<h2>Make it again</h2>
+<p>With Node.js 22.12 or later and the packages of <a href="https://github.com/otrobonita/rootlab/blob/main/adapters/python/requirements.txt"><code>adapters/python/requirements.txt</code></a>,
+from a checkout of the repository. <a href="https://github.com/otrobonita/rootlab/blob/main/results/README.md"><code>results/README.md</code></a>
+has every command; for one method on the fixed sample:</p>
+<pre><code>npm install -g rootlab
+node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2-sample.json --from dev-v2 --copy-to dev-v2-sample
+rootlab prepare --bundles dev-v2-sample --out blind
+python adapters/python/run_adapter.py --method baro-scipy --blind blind --out answers
+rootlab score --bundles dev-v2-sample --answers answers --set rootplant-dev-v2-sample --out card</code></pre>
+<p>The libraries in <code>dowhy-gcm</code> and <code>econml-dml</code> fit models, so a figure can move by a case on another
+system or another version of a package. Each scorecard names the versions it was made with.</p>
+
+<footer>Rootlab · Apache-2.0 · maintained by Jesper Karlsson (aka Otrobonita) · <a href="https://github.com/otrobonita/rootlab">github.com/otrobonita/rootlab</a></footer>
+</main></div>
+</body>
+</html>
+`;
+
+if (process.argv.includes('--check')) {
+  const now = existsSync(target) ? readFileSync(target, 'utf8') : '';
+  if (now !== html) {
+    console.error('board: docs/board.html is not what results/ gives. Run: node scripts/board.mjs');
+    process.exit(1);
+  }
+  console.log('OK: docs/board.html matches results/');
+} else {
+  writeFileSync(target, html);
+  console.log(`Wrote ${path.relative(root, target)} from ${SETS.length} sets.`);
+}

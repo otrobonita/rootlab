@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-13',
-  commit: 'v2.1.0',
+  commit: 'after v2.1.0, the reference board',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -172,7 +172,7 @@ const MAP = {
         ] },
         { id: 'nextz', title: 'Next', children: [
           { id: 'garden', status: 'planned', tag: 'step 3', title: 'Rootgarden', items: ['Open a bundle: its traces, its key, an answer'] },
-          { id: 'results', status: 'planned', tag: 'steps 6, 7', title: 'Public results, real traces', items: ['Baseline scorecards and the runs to make them again', 'Real traces with a cause people reviewed'] },
+          { id: 'results', tag: 'steps 6, 7', title: 'Public results, real traces', sub: '<code>results/</code>, <code>docs/board.html</code>', items: ['The board for <code>rootplant-dev-v2</code> and its fixed sample: five methods, tiers, the runs to make them again', 'Planned: real traces with a cause people reviewed'] },
         ] },
       ] },
     ] },
@@ -260,6 +260,7 @@ const MAP = {
       ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
       ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
       ['specs/rootlab-cli-spec.md', 'The <code>rootlab</code> command and its npm package'],
+      ['results/README.md', 'The reference board: how each scorecard was made'],
       ['specs/rootproof/5-decisions.md', 'Rules decided outside the spec while building'],
       ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],
       ['examples/python/first-scorecard.ipynb', 'From bundles to a scorecard in Python: an example, not an adapter and not a result'],

@@ -1,6 +1,6 @@
 # The `rootlab` command
 
-One command for all of Rootlab. Draft 0.2, 2026-12-13. Built in `cli/`; not yet published on npm.
+One command for all of Rootlab. Draft 0.2, 2026-12-13. Built in `cli/`, and published on npm as `rootlab` 2.1.0.
 
 ## What it is for
 
@@ -103,11 +103,11 @@ Changed with the command:
   dispatcher that runs each in a process of its own (RLC-020..022).
 - The system map and `CHANGELOG.md` name `rootlab`.
 
-Waits until the package is on npm, so that no page tells a reader to install what is not there yet:
+Changed once the package was on npm, so that no page told a reader to install what was not there yet:
 
 - The README, the front page and `llms.txt` name `rootlab` verbs, with `npm install -g rootlab`.
-- `adapters/registry.json` runs the baseline as `rootlab baseline` when the package is installed, and keeps the path in a
-  checkout.
+
+`adapters/registry.json` keeps the path of a checkout: its commands run from the root of the repository.
 
 ## Open questions
 

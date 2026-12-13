@@ -56,6 +56,12 @@ jobs:
       - name: Check the whole repository
         working-directory: .
         run: node scripts/check-repo.mjs
+      - name: The reference board is what results/ gives
+        working-directory: .
+        run: node scripts/board.mjs --check
+      - name: The fixed sample is what its seed gives
+        working-directory: .
+        run: node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2.json --seed 2026 --check datasets/published/dev-v2-sample.json
       - name: Typecheck
         run: npm run typecheck
       - name: Check the files
