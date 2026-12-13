@@ -13,6 +13,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.1.0 — 2026-12-13
+
+One command, a table and a baseline: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.1.0).
+
 ### Formats and rules
 
 - **New: the tabular projection, `tabular_version` 0.1** (`schema/tabular.md`, `schema/tabular.schema.json`). The traces of one
