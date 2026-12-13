@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml/badge.svg?branch=main)](https://github.com/otrobonita/rootlab/actions/workflows/rootplant.yml)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
-[![Dataset: rootplant-dev-v1](https://img.shields.io/badge/dataset-rootplant--dev--v1-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1)
+[![Dataset: rootplant-dev-v2](https://img.shields.io/badge/dataset-rootplant--dev--v2-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v2)
 [![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.vercel.app-2f6f4f)](https://rootplant.vercel.app)
 
 Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
@@ -41,7 +41,8 @@ compare it with the published one.
 
 | Set | Bundles | Manifest |
 |---|---|---|
-| [`rootplant-dev-v1`](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1) | 234: 24 fault types on three templates, clean and with noise | [`dev-v1.json`](datasets/published/dev-v1.json) |
+| [`rootplant-dev-v2`](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v2) | 234: 24 fault types on three templates, clean and with noise, bundle format 0.3, made with `v2.0.0` | [`dev-v2.json`](datasets/published/dev-v2.json) |
+| [`rootplant-dev-v1`](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v1) | The same kind of set in bundle format 0.2, before `v2.0.0`. Kept so that old scores can be checked | [`dev-v1.json`](datasets/published/dev-v1.json) |
 
 Sets used to judge an engine are **held out**: they are not published, because a set that engines can see stops measuring them.
 [`datasets/held-out/`](datasets/held-out/) says what they are for and how to get a score.
