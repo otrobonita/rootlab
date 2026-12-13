@@ -13,7 +13,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **New: the published development set `rootplant-dev-v2`**, made with `v2.0.0` in bundle format 0.3, as a manifest in
+  `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
 
 ## v2.0.0 — 2026-12-13
 

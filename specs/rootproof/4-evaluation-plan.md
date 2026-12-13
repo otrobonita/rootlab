@@ -4,7 +4,7 @@ Rootproof is an instrument that measures: it has no model and no AI judge. This 
 
 1. **The judge.** The scorer, the intervals, the blind folder and the comparison are right, on golden cases whose figures are
    worked out by hand.
-2. **The baseline and the adapters behave,** on small fixed bundles and on [`rootplant-dev-v1`](../../datasets/published/dev-v1.json).
+2. **The baseline and the adapters behave,** on small fixed bundles and on [`rootplant-dev-v2`](../../datasets/published/dev-v2.json).
 
 ## 1. Scope
 
@@ -47,8 +47,8 @@ Script in a `reason` drawn as text in the app is PRF-ACC-011 in phase C.
 ## 4. Data
 
 - **Micro-fixture** in `rootproof/tests/`, as above.
-- **`rootplant-dev-v1`:** 234 bundles on Hugging Face (CC-BY-4.0), pinned by the SHA-256 manifest
-  [`datasets/published/dev-v1.json`](../../datasets/published/dev-v1.json). For scoring the baseline and the adapters end to end.
+- **`rootplant-dev-v2`:** 234 bundles on Hugging Face (CC-BY-4.0), pinned by the SHA-256 manifest
+  [`datasets/published/dev-v2.json`](../../datasets/published/dev-v2.json). For scoring the baseline and the adapters end to end.
 - **Held-out sets** stay off Git and off every server (`datasets/held-out/`). They are not used to build, test or tune
   anything (`AD-007`), and never given to an adapter for a hosted product (`AD-010`).
 
@@ -61,7 +61,7 @@ Script in a `reason` drawn as text in the app is PRF-ACC-011 in phase C.
 | Ranks given where intervals overlap | 0 | A | Yes | `tests/compare-intervals.test.ts` |
 | Known weaknesses in packages, moderate or worse, not accepted | 0; the script fails when offline | A | Yes | `scripts/audit-check.mjs` |
 | Baseline on the micro-fixture's negative controls | `nothing_found` on both | B | Yes | `tests/baseline.test.ts` |
-| Baseline false alarms on the negative controls of `rootplant-dev-v1` | Share at most 0.15 at `alpha_fdr` 0.10; no answer invalid | B | Yes | Scorecard of the baseline on `rootplant-dev-v1` |
+| Baseline false alarms on the negative controls of `rootplant-dev-v2` | Share at most 0.15 at `alpha_fdr` 0.10; no answer invalid | B | Yes | Scorecard of the baseline on `rootplant-dev-v2` |
 | Bytes that differ between worker and command | 0 | C | Yes | `scripts/browser-tests.mjs` (PRF-ACC-012) |
 | CSP violations, console errors, requests elsewhere | 0 | C | Yes | `scripts/browser-tests.mjs` |
 | WCAG 2.1 level A violations (`axe-core`) | 0 in all five views | C | Yes | `tests/ui-a11y.test.ts` |
@@ -78,7 +78,7 @@ some false alarms are expected at a false discovery rate of 0.10, and 0.15 is th
 | C | Pending | | | |
 
 - **Evidence:** the commit, the log of `npm run verify`, and from phase B the SHA-256 of the baseline's scorecard on
-  `rootplant-dev-v1`.
+  `rootplant-dev-v2`.
 - **Limits accepted:** each with an owner and a date to look again, or none.
 - **Look again when:** `schema/scoring.md`, `schema/answer.schema.json`, `schema/scorecard.schema.json` or `schema/tabular.md`
   changes.

@@ -102,7 +102,7 @@ history check pass. A pull request for phase A is opened, reviewed and merged be
     was skipped.
 
 **End of phase B:** PRF-ACC-009..010 pass; the baseline meets the gate of [`4-evaluation-plan.md`](4-evaluation-plan.md) on
-`rootplant-dev-v1`. Adapters for hosted products (Datadog, Grafana, Langfuse) are tasks of their own after phase B, each once
+`rootplant-dev-v2`. Adapters for hosted products (Datadog, Grafana, Langfuse) are tasks of their own after phase B, each once
 the product's terms are read (`AD-010..012`).
 
 ---
