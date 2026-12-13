@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-13',
-  commit: 'after v2.0.0',
+  commit: 'after v2.0.0, adapters',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -128,7 +128,7 @@ const MAP = {
           { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof.mjs</code> the same way, from <code>v1.1.0</code> on', 'Scripts and CI pipelines, with <code>--json</code>'] },
         ] },
         { id: 'toolz', title: 'Under test', children: [
-          { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or product', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
+          { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or platform', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
           { id: 'adapters', title: 'Adapters', sub: '<code>adapters/</code>, <code>specs/adapters-spec.md</code>', items: ['Python: DoWhy GCM, causal-learn PC, EconML Double ML, BARO-style SciPy tests, or a plugin', 'Node: any command, or a service on loopback', 'Each case in a process of its own, with a time limit', '<code>registry.json</code>: what an interface turns on or off'] },
         ] },
       ] },
@@ -281,7 +281,7 @@ const MAP = {
     { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
       ['2', 'A published set with the baseline\'s scorecard to read every score against'],
       ['3', 'Rootgarden, the viewer'],
-      ['4', 'Adapters for hosted products: Datadog, Grafana, Langfuse'],
+      ['4', 'Adapters for observability platforms: Langfuse first, then Grafana and Datadog'],
       ['5', 'The Rootproof app in a browser'],
       ['6', 'Public results that anyone can make again'],
       ['7', 'Real traces with a reviewed cause'],

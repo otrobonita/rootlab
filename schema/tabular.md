@@ -2,7 +2,7 @@
 
 Version 0.1 of the format. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
 
-Products read traces. Libraries read a table of variables per case, an outcome, and sometimes a graph. This document says how the
+Platforms read traces. Libraries read a table of variables per case, an outcome, and sometimes a graph. This document says how the
 traces of one bundle (`bundle-format.md` section 4) become such a table, so that every library that is compared reads the same
 one. The table is part of what is measured: a change to a rule here changes scores, so it changes the version.
 

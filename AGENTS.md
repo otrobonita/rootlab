@@ -17,11 +17,11 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
 - **One direction.** A tool that looks for causes may pin a tag of this repository and use its formats, rules and bundles.
   Nothing here imports a tool's code into Rootplant, Rootgarden or the scorer, or describes how a tool works inside: its
   modules, its rules or its weak points.
-- **Tools are named as what is evaluated.** Any tool that looks for causes may be named as a product under evaluation, with its
+- **Tools are named as what is evaluated.** Any tool that looks for causes may be named as a tool under evaluation, with its
   public name and address: open-source libraries such as BARO and the PyWhy libraries DoWhy, causal-learn and EconML, and
-  commercial products such as Datadog, Grafana and Langfuse. An adapter for it lives in `adapters/` and runs it in a
+  observability platforms such as Datadog, Grafana and Langfuse. An adapter for it lives in `adapters/` and runs it in a
   process of its own. A result names the tool's version, the adapter, its settings and the set, and is scored by
-  `schema/scoring.md` alone. A result for a product is published only when the product's terms allow it.
+  `schema/scoring.md` alone. A result for a platform is published only when the platform's terms allow it.
 - **A format change is versioned.** A change to a file in `schema/` changes its version in the file, updates
   `rootplant/public/schemas/rootplant/v1/` and runs `node scripts/compile-schemas.mjs` in `rootplant/`.
 - **The changelog follows the change.** A change to a file in `schema/`, to a command or to a release file adds a line under

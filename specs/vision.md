@@ -6,7 +6,7 @@ file says why.
 ## The problem
 
 Systems of AI agents fail in ways that are hard to trace: a stale cache, a feed that synced late, a setting that changed name, a
-model that drifted. Tools that look for the cause of such a failure, whether libraries, engines or observability products, are
+model that drifted. Tools that look for the cause of such a failure, whether libraries, engines or observability platforms, are
 judged today on demonstrations and anecdotes. There is no shared set of failures with a known cause, and no shared way to score
 an answer. Two tools cannot be compared, and a tool cannot be compared with its own last version.
 

@@ -16,7 +16,7 @@ Implements [`../rootproof-spec.md`](../rootproof-spec.md) by the rules of [`../.
     [`design-system/`](../../design-system/).
 - **Rules of the repository** ([`AGENTS.md`](../../AGENTS.md)): Apache-2.0; DCO sign-off; commits signed on `main`; no action
   from another project in CI; exact versions with `ignore-scripts=true`; no secret, personal address or path of a computer;
-  tools named as products under evaluation, their insides never described.
+  tools named as what is evaluated, their insides never described.
 
 ## 2. Files, by phase
 
