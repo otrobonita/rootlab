@@ -19,7 +19,7 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   `https://rootplant.vercel.app/schemas/rootplant/v1/<name>.schema.json`, where the app serves them. Only the name changes: no
   field, no rule, and no bundle carries the address.
 - **Breaking: the bundle format 0.3, `manifest_version` 0.3.** The traces are vendor-neutral OpenTelemetry: the optional vendor
-  profile is removed, with its scenario field `ordinance_profile`, its manifest field, its attributes and the Level 2 rules
+  profile is removed, with its scenario field, its manifest field, its attributes and the Level 2 rules
   L2-011 and L2-012. Causal attributes of an annotated bundle are always under `rootplant.causal.`. A new scenario carries
   `schema_version` 0.2. A scenario saved with the field set to `false`, as v1.1.0 wrote every one, still loads and the field is
   ignored with a warning (RP-SCN-061); one that sets it to `true` is refused. The same scenario and seed still give the same
@@ -28,9 +28,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 ### Tools
 
 - **Rootplant: one Send target, no host.** The app, the `/cli` download and the schemas are served at
-  `https://rootplant.vercel.app`. Send has one target, a trace gateway on this computer. The Ordinance target, the embedding in
+  `https://rootplant.vercel.app`. Send has one target, a trace gateway on this computer. The second target, the embedding in
   another page (`?host=`) and the Sound switch that went with it are removed, and no other site may show the app in a frame
-  (`frame-ancestors 'none'`). A saved Ordinance target falls back to the gateway.
+  (`frame-ancestors 'none'`). A saved second target falls back to the gateway.
 
 ## v1.1.0 — 2026-12-10
 
