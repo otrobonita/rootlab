@@ -132,8 +132,8 @@ the same table. The table is part of what is measured (`adapters-spec.md`, open 
 its own version, `tabular_version` `"0.1"`: its rules are in [`schema/tabular.md`](../schema/tabular.md), and its schema is
 [`schema/tabular.schema.json`](../schema/tabular.schema.json).
 
-An adapter that does not use the graph writes `"prior_mode": "graph_free"` in `adapter.settings`, and one that does writes
-`"prior_mode": "otel_dag"`. Both write `"tabular_version"`.
+An adapter that does not use the graph writes `"prior_mode": "graph_free"` in `tool.settings`, as the baseline does, and one that does
+writes `"prior_mode": "otel_dag"`. Both write `"tabular_version"` there too.
 
 ---
 
@@ -432,13 +432,15 @@ holds and this section is a mistake.
 ### 6.2 Adapters (`adapters/`)
 
 Each adapter is a program of its own that reads a blind folder and writes `<answers-dir>/<bundle_id>.answer.json`. The
-requirements of an adapter are in [`adapters-spec.md`](adapters-spec.md) (`AD-001..012`).
+requirements of an adapter are in [`adapters-spec.md`](adapters-spec.md) (`AD-001..013`). Every adapter, and the baseline,
+has an entry in `adapters/registry.json` (AD-013), which an interface reads to let the user turn each one on or off.
 
 | Adapter | Runtime | Reads | Runs | `prior_mode` |
 |---|---|---|---|---|
 | `adapters/python/run_adapter.py --method dowhy-gcm` | Python 3.11+ (`dowhy`, `networkx`, `pandas`, `scipy`) | `tabular.json`, `query.json` | DoWhy GCM over `otel_dag`, attributing the outcome to upstream components, with a fixed seed (`AD-006`) | `otel_dag` |
 | `adapters/python/run_adapter.py --method causallearn-pc` | Python 3.11+ (`causal-learn`, `numpy`, `scipy`) | `tabular.json`, `query.json` | causal-learn PC-stable (`fisherz`, `alpha=0.05`, `depth=3`); ranks the components linked to the outcome | `graph_free` |
 | `adapters/python/run_adapter.py --method baro-scipy` | Python 3.11+ (`scipy`, `numpy`) | `tabular.json`, `query.json` | BARO-style tests between flows with and without the outcome (Kolmogorov-Smirnov, Mann-Whitney U, Fisher's exact) over the ancestors in `otel_dag`, with Benjamini-Hochberg (`q ≤ 0.05`) | `otel_dag` |
+| `adapters/python/run_adapter.py --method econml-dml` | Python 3.11+ (`econml`, `scikit-learn`) | `tabular.json`, `query.json` | EconML `LinearDML` for each column of a component upstream of the outcome, with the other candidates as controls (at most 30) and lasso or logistic nuisance models (`cv=3`, fixed seed); Benjamini-Hochberg on the p-values of the effects (`q ≤ 0.05`) | `otel_dag` |
 | `adapters/python/run_adapter.py --plugin <file.py>:<fn>` | Python 3.11+ | `tabular.json` or `traces.otlp.json` | A function `fn(case_dir, query) -> dict` of the user's (for example EconML or another PyWhy library); its answer is validated | the user's |
 | `adapters/node/cli-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Any command, such as a vendor's command line, once per case in a folder of its own, with `--timeout-ms` (`AD-003`) | `raw_otlp` |
 | `adapters/node/http-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Posts `{ bundle_id, target_outcome, traces_otlp_jsonl }` to an address on loopback (`--allow-remote` for any other) and validates the answer that comes back | `raw_otlp` |
