@@ -49,7 +49,20 @@ Sets used to judge an engine are **held out**: they are not published, because a
 
 ## Start
 
-You need Node.js 22.12 or later. The commands are the same in bash, zsh and PowerShell.
+You need Node.js 22.12 or later. Install the command from npm; the commands are the same in bash, zsh and PowerShell.
+
+```powershell
+npm install -g rootlab
+rootlab list faults --template credit
+rootlab generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+rootlab prepare --bundles bundles --out blind
+# the tool reads blind/cases/ and writes its answers to answers/
+rootlab score --bundles bundles --answers answers --out card
+```
+
+`rl` is the same command, and `rootlab help` lists every verb. `npx rootlab list faults` runs it without installing.
+
+From a checkout of the repository, the same steps run on the source:
 
 ```powershell
 cd rootplant
@@ -70,8 +83,8 @@ npm run rootproof -- prepare --bundles ../rootplant/bundles --out blind
 npm run rootproof -- score --bundles ../rootplant/bundles --answers answers --out card
 ```
 
-Without a checkout, each [release](https://github.com/otrobonita/rootlab/releases) carries both commands, each as one file that
-needs only Node.js: see [rootplant/README.md](rootplant/README.md#without-a-checkout) and
+Each [release](https://github.com/otrobonita/rootlab/releases) also carries the two parts as one file each, which need only
+Node.js and stay until `v3.0.0`: see [rootplant/README.md](rootplant/README.md#without-a-checkout) and
 [rootproof/README.md](rootproof/README.md#without-a-checkout). A tag `vX.Y.Z` is a release of all of Rootlab; `v1.0.0` came
 before Rootproof.
 

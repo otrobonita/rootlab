@@ -12,6 +12,8 @@ const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bin = path.join(pkg, 'bin', 'rootlab.mjs');
 const env = { ...process.env, NO_COLOR: '1' };
 delete env.ROOTLAB_DISPATCH;
+// Node's test runner sets FORCE_COLOR for the files it runs in a terminal; with NO_COLOR too, Node warns on standard error
+delete env.FORCE_COLOR;
 
 const run = (args, cwd = pkg) => {
   const out = spawnSync(process.execPath, [bin, ...args], { cwd, env, encoding: 'utf8', timeout: 120_000 });

@@ -96,39 +96,34 @@
     </ol>
 
     <h2>Commands</h2>
-    <p class="note">Two commands, each one file from a <a href="https://github.com/otrobonita/rootlab/releases">release</a> that needs only
-      Node.js 22.12 or later. <code>node rootplant.mjs --help</code> and <code>node rootproof.mjs --help</code> show this very
-      list, and every command takes <code>--help</code> too. How to check a file's hash is in the
-      <a href="https://github.com/otrobonita/rootlab/tree/main/rootplant#without-a-checkout">Rootplant</a> and
-      <a href="https://github.com/otrobonita/rootlab/tree/main/rootproof#without-a-checkout">Rootproof</a> READMEs.</p>
+    <p class="note">One command, <code>rootlab</code>, from <a href="https://www.npmjs.com/package/rootlab">npm</a>, with
+      <code>rl</code> as a short name. It needs Node.js 22.12 or later and nothing else. <code>rootlab help</code> shows this
+      very list, and every command takes <code>--help</code> too.</p>
     <table>
       <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
       <tbody>
-        <tr><td class="cmd">rootplant list</td><td>Prints what can be chosen: templates, faults, presets, decoys, signals, realism, formats and the arms of negative controls.</td></tr>
-        <tr><td class="cmd">rootplant scenario</td><td>Prints the scenario the flags give, as YAML, after checking it. Writes no bundle.</td></tr>
-        <tr><td class="cmd">rootplant generate</td><td>Makes one bundle, the same zip the browser downloads, validated, with its answer key.</td></tr>
-        <tr><td class="cmd">rootplant suite</td><td>Makes a folder of bundles: templates by fault types by seeds by sizes, negative controls, and an index.</td></tr>
-        <tr><td class="cmd">rootplant validate</td><td>Checks bundles against OTLP and the compatibility profile, and a folder against its index.</td></tr>
-        <tr><td class="cmd">rootplant schema</td><td>Prints a published JSON Schema.</td></tr>
-        <tr><td class="cmd">rootproof prepare</td><td>Checks bundles and writes the blind folder a tool reads: the telemetry, as files and as a table, and the outcome.</td></tr>
-        <tr><td class="cmd">rootproof baseline</td><td>Answers every case with the reference baseline, the yardstick for other scores. <span class="status next">On main, in the next release</span></td></tr>
-        <tr><td class="cmd">rootproof score</td><td>Scores answers against the bundles by the public rules, and writes a scorecard.</td></tr>
-        <tr><td class="cmd">rootproof compare</td><td>Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.</td></tr>
-        <tr><td class="cmd">rootproof validate</td><td>Checks an answer, a folder of answers, a scorecard or a comparison against its schema.</td></tr>
-        <tr><td class="cmd">rootproof list</td><td>Lists what a scorecard holds: metrics, splits and baselines.</td></tr>
+        <tr><td class="cmd">rootlab list</td><td>Prints what can be chosen or read: templates, faults, presets, decoys, signals, realism, formats, the arms of negative controls; metrics, splits and baselines.</td></tr>
+        <tr><td class="cmd">rootlab scenario</td><td>Prints the scenario the flags give, as YAML, after checking it. Writes no bundle.</td></tr>
+        <tr><td class="cmd">rootlab generate</td><td>Makes one bundle, the same zip the browser downloads, validated, with its answer key.</td></tr>
+        <tr><td class="cmd">rootlab suite</td><td>Makes a folder of bundles: templates by fault types by seeds by sizes, negative controls, and an index.</td></tr>
+        <tr><td class="cmd">rootlab validate</td><td>Checks bundles against OTLP and the compatibility profile, a folder against its index, and an answer, a scorecard or a comparison against its schema.</td></tr>
+        <tr><td class="cmd">rootlab schema</td><td>Prints a published JSON Schema.</td></tr>
+        <tr><td class="cmd">rootlab prepare</td><td>Checks bundles and writes the blind folder a tool reads: the telemetry, as files and as a table, and the outcome.</td></tr>
+        <tr><td class="cmd">rootlab baseline</td><td>Answers every case with the reference baseline, the yardstick for other scores.</td></tr>
+        <tr><td class="cmd">rootlab score</td><td>Scores answers against the bundles by the public rules, and writes a scorecard.</td></tr>
+        <tr><td class="cmd">rootlab compare</td><td>Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.</td></tr>
+        <tr><td class="cmd">rootlab help</td><td>The same as <code>--help</code>, for the command or for one verb.</td></tr>
       </tbody>
     </table>
     <p class="note">From bundles to a scorecard:</p>
-    <pre><code id="example">curl -fsSLO https://github.com/otrobonita/rootlab/releases/latest/download/rootplant.mjs
-curl -fsSLO https://github.com/otrobonita/rootlab/releases/latest/download/rootproof.mjs
-node rootplant.mjs generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
-node rootproof.mjs prepare --bundles bundles --out blind
+    <pre><code id="example">npm install -g rootlab
+rootlab generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+rootlab prepare --bundles bundles --out blind
 # your tool reads blind/cases/ and writes one answer per case to answers/
-node rootproof.mjs score --bundles bundles --answers answers --out card</code></pre>
+rootlab score --bundles bundles --answers answers --out card</code></pre>
     <div class="copyrow">
       <button type="button" class="copy" data-from="example" hidden>Copy</button>
-      <p class="note">Windows PowerShell 5.1 needs the extension, <code>curl.exe</code>.</p>
-      <button type="button" class="copy" data-from="example" data-windows="1" hidden>Copy Windows commands</button>
+      <p class="note">The same in bash, zsh and PowerShell. The release files <code>rootplant.mjs</code> and <code>rootproof.mjs</code> still work, until <code>v3.0.0</code>.</p>
     </div>
     <p class="note">The same path in Python is the
       <a href="https://github.com/otrobonita/rootlab/tree/main/examples/python">notebook</a>, and the adapters that run
