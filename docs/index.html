@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-5jQTXLBohBgyuqX8DhXaOsX0jowlBIjX/N3dJbtJQB8='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Rootlab: open tools for testing root-cause analysis on agent traces</title>
 <meta name="description" content="Make AI agent traces with a fault planted in them, keep the answer key beside them, and measure a root-cause engine against it. Open source, Apache-2.0.">
 <!--
   The front page of https://otrobonita.github.io/rootlab, served by GitHub Pages from docs/ on main.
-  One file, no script, nothing loaded from elsewhere. Colours from design-system/tokens.css.
+  One file, nothing loaded from elsewhere. One small inline script, allowed by its hash in the policy above, makes the Copy
+  buttons work; without it they stay hidden. A change to the script changes its hash. Colours from design-system/tokens.css.
   Keep it public and true to main: nothing held out, no private address, and no claim the code does not keep.
 -->
 <style>
@@ -52,10 +53,19 @@
   .status { font-size: 0.85rem; color: var(--green); white-space: nowrap; }
   .status.next { color: var(--ink-3); }
   code { font-family: var(--mono); font-size: 0.9em; background: var(--wash); padding: 0.05em 0.3em; border-radius: 3px; }
+  pre { font-family: var(--mono); font-size: 0.86rem; line-height: 1.5; background: var(--wash); border: 1px solid var(--hair); border-radius: 4px; padding: 0.8rem 1rem; overflow-x: auto; margin: 1rem 0 0; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .copyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.6rem; }
+  .copyrow p.note { margin: 0; }
+  button.copy { font: 600 0.85rem/1 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 0.45rem 0.8rem; border: 1px solid var(--ink); border-radius: 4px; background: var(--paper); color: var(--ink); cursor: pointer; }
+  button.copy:hover { background: var(--wash); }
+  button.copy:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  td.cmd { font-family: var(--mono); font-size: 0.9rem; }
+  p.note { color: var(--ink-2); margin: 1rem 0 0; max-width: 46rem; }
   ul.links { padding-left: 1.2rem; margin: 1rem 0 0; }
   ul.links li { margin: 0.35rem 0; }
   footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--hair); font-size: 0.9rem; color: var(--ink-3); }
-  @media (max-width: 40rem) { td:first-child { white-space: normal; } .status { white-space: normal; } }
+  @media (max-width: 40rem) { td:first-child { white-space: normal; } td.cmd { white-space: nowrap; font-size: 0.82rem; } .status { white-space: normal; } }
 </style>
 </head>
 <body>
@@ -85,6 +95,45 @@
       <li><b>Score</b><code>rootproof score</code> scores the answers against the key by public rules, and writes a scorecard.<br><span class="where cli">CLI only</span></li>
     </ol>
 
+    <h2>Commands</h2>
+    <p class="note">Two commands, each one file from a <a href="https://github.com/otrobonita/rootlab/releases">release</a> that needs only
+      Node.js 22.12 or later. <code>node rootplant.mjs --help</code> and <code>node rootproof.mjs --help</code> show this very
+      list, and every command takes <code>--help</code> too. How to check a file's hash is in the
+      <a href="https://github.com/otrobonita/rootlab/tree/main/rootplant#without-a-checkout">Rootplant</a> and
+      <a href="https://github.com/otrobonita/rootlab/tree/main/rootproof#without-a-checkout">Rootproof</a> READMEs.</p>
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td class="cmd">rootplant list</td><td>Prints what can be chosen: templates, faults, presets, decoys, signals, realism, formats and the arms of negative controls.</td></tr>
+        <tr><td class="cmd">rootplant scenario</td><td>Prints the scenario the flags give, as YAML, after checking it. Writes no bundle.</td></tr>
+        <tr><td class="cmd">rootplant generate</td><td>Makes one bundle, the same zip the browser downloads, validated, with its answer key.</td></tr>
+        <tr><td class="cmd">rootplant suite</td><td>Makes a folder of bundles: templates by fault types by seeds by sizes, negative controls, and an index.</td></tr>
+        <tr><td class="cmd">rootplant validate</td><td>Checks bundles against OTLP and the compatibility profile, and a folder against its index.</td></tr>
+        <tr><td class="cmd">rootplant schema</td><td>Prints a published JSON Schema.</td></tr>
+        <tr><td class="cmd">rootproof prepare</td><td>Checks bundles and writes the blind folder a tool reads: the telemetry, as files and as a table, and the outcome.</td></tr>
+        <tr><td class="cmd">rootproof baseline</td><td>Answers every case with the reference baseline, the yardstick for other scores. <span class="status next">On main, in the next release</span></td></tr>
+        <tr><td class="cmd">rootproof score</td><td>Scores answers against the bundles by the public rules, and writes a scorecard.</td></tr>
+        <tr><td class="cmd">rootproof compare</td><td>Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.</td></tr>
+        <tr><td class="cmd">rootproof validate</td><td>Checks an answer, a folder of answers, a scorecard or a comparison against its schema.</td></tr>
+        <tr><td class="cmd">rootproof list</td><td>Lists what a scorecard holds: metrics, splits and baselines.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">From bundles to a scorecard:</p>
+    <pre><code id="example">curl -fsSLO https://github.com/otrobonita/rootlab/releases/latest/download/rootplant.mjs
+curl -fsSLO https://github.com/otrobonita/rootlab/releases/latest/download/rootproof.mjs
+node rootplant.mjs generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+node rootproof.mjs prepare --bundles bundles --out blind
+# your tool reads blind/cases/ and writes one answer per case to answers/
+node rootproof.mjs score --bundles bundles --answers answers --out card</code></pre>
+    <div class="copyrow">
+      <button type="button" class="copy" data-from="example" hidden>Copy</button>
+      <p class="note">Windows PowerShell 5.1 needs the extension, <code>curl.exe</code>.</p>
+      <button type="button" class="copy" data-from="example" data-windows="1" hidden>Copy Windows commands</button>
+    </div>
+    <p class="note">The same path in Python is the
+      <a href="https://github.com/otrobonita/rootlab/tree/main/examples/python">notebook</a>, and the adapters that run
+      DoWhy, causal-learn, EconML and SciPy methods are in <a href="https://github.com/otrobonita/rootlab/tree/main/adapters">adapters/</a>.</p>
+
     <h2>What is in it</h2>
     <table>
       <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Status</th></tr></thead>
@@ -93,7 +142,7 @@
         <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/rootplant">Rootplant</a></td><td>The generator: a browser app and the <code>rootplant</code> command.</td><td class="status">Published</td></tr>
         <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/rootproof">Rootproof</a></td><td>The scorer: the <code>rootproof</code> command checks bundles, writes the blind folder, scores answers and compares scorecards without ranking noise.</td><td class="status">From v1.1.0</td></tr>
         <tr><td><a href="https://huggingface.co/collections/Otrobonita/rootlab-datasets">Datasets</a></td><td>Published development sets on Hugging Face, each with a manifest in the repository to make it again.</td><td class="status">Published</td></tr>
-        <tr><td>Baseline and adapters</td><td>A reference baseline to read every score against, and adapters for existing root-cause libraries.</td><td class="status next">Next</td></tr>
+        <tr><td><a href="https://github.com/otrobonita/rootlab/tree/main/adapters">Baseline and adapters</a></td><td>A reference baseline to read every score against, and adapters that run DoWhy, causal-learn, EconML and SciPy methods, any command, or a service on this computer.</td><td class="status">On main, in the next release</td></tr>
         <tr><td>Rootgarden</td><td>A viewer for a bundle, its answer key and a tool's answer.</td><td class="status next">Planned</td></tr>
       </tbody>
     </table>
@@ -105,11 +154,37 @@
       <li><a href="https://github.com/otrobonita/rootlab/blob/main/CHANGELOG.md">What changed between releases</a>, formats and rules first.</li>
       <li><a href="https://github.com/otrobonita/rootlab/discussions">Discussions</a> for questions, ideas and results; <a href="https://github.com/otrobonita/rootlab/issues">issues</a> for bugs.</li>
       <li><a href="https://github.com/otrobonita/rootlab/blob/main/CONTRIBUTING.md">How to contribute</a>.</li>
+      <li><a href="llms.txt">llms.txt</a>: the same path in short, for an AI agent that tests a tool with Rootlab.</li>
     </ul>
 
     <footer>Rootlab is open source under the <a href="https://github.com/otrobonita/rootlab/blob/main/LICENSE">Apache License 2.0</a>.
       The datasets are synthetic: they hold no personal data and no customer traces. This page sets no cookies and loads nothing from elsewhere.</footer>
   </article>
 </main>
+<script>
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  var area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  var ok = document.execCommand('copy');
+  document.body.removeChild(area);
+  return ok ? Promise.resolve() : Promise.reject(new Error('copy refused'));
+}
+document.querySelectorAll('button.copy').forEach(function (b) {
+  b.hidden = false;
+  b.addEventListener('click', function () {
+    var text = document.getElementById(b.dataset.from).textContent;
+    if (b.dataset.windows) text = text.replace(/^curl /gm, 'curl.exe ');
+    var label = b.textContent;
+    copyText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy by hand'; });
+    setTimeout(function () { b.textContent = label; }, 1800);
+  });
+});
+</script>
 </body>
 </html>
