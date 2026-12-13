@@ -25,6 +25,8 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   `validate` and `schema` take what both parts have. It starts Rootplant or Rootproof as a process of its own, so the two still
   share no code. With `--json` the document says `"tool": "rootlab"` and names the `part`. The npm package `rootlab` carries it,
   with no dependencies; the owner publishes it with a release.
+- **`rootplant.mjs` and `rootproof.mjs` print one line** on standard error that names the `rootlab` verb to use instead, after a
+  command that did its work; nothing after an error or with `--quiet` or `--json`. They work as before, and go away in `v3.0.0`.
 - **New: the published development set `rootplant-dev-v2`**, made with `v2.0.0` in bundle format 0.3, as a manifest in
   `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
 - **New: adapters** (`adapters/`). `run_adapter.py` runs DoWhy GCM, causal-learn PC, EconML Double ML or BARO-style SciPy tests
