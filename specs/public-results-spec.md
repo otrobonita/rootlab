@@ -38,6 +38,23 @@ What it showed, and what the next set must fix:
 - **Misled and on the path read 0.** Scoring rules 0.2 match a decoy or a hop of the chain by its service name, while every
   method names components as `kind:name`. The board leaves both out until the rules match both forms (open question 4).
 
+## Next: `rootplant-dev-v3` (planned, not made)
+
+A larger development set, sized for the board. Proposed:
+
+| | `dev-v2` | `dev-v3`, proposed |
+| --- | --- | --- |
+| Flows per bundle | 200 and 800 | 400, and 800 for a part, to keep the effect of size in view |
+| Seeds per fault type and template | 1 clean (two sizes) and 1 noisy | 3 clean at 400, 1 noisy at 400, 1 clean at 800 |
+| Cases with a cause | 216 | 288 at 400 flows, 72 at 800: 360 in all, about ±5 points near 35 % |
+| Negative controls | 18 | 72: 12 of each arm per template, about ±12 points on false alarms |
+| Decoys | the templates' defaults | the same, with scoring rules that count them (open question 4) |
+| Made by | Rootplant `v2.0.0` | the release that brings the new scoring rules, if they change |
+
+Steps, each with the owner's yes: the scoring question first; then the commands written into a manifest and the set made;
+the owner uploads it to Hugging Face; then the board is run on it. With 64 cores and the cases split over processes,
+`dowhy-gcm` and `econml-dml` take about an hour each on 432 cases.
+
 ## Open questions
 
 1. **Where.** Decided for now: in this repository (`results/`) and on GitHub Pages (`docs/board.html`). The card of the dataset on
