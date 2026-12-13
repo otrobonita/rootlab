@@ -24,7 +24,7 @@ const figures = () => ({
 
 const publicCard = () => ({
   scorecard_version: '0.1',
-  scoring_version: '0.2',
+  scoring_version: '0.3',
   answer_version: '0.1',
   tool: { name: 'example-tool', version: '1.0' },
   adapter: null,

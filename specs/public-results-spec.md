@@ -63,7 +63,7 @@ the owner uploads it to Hugging Face; then the board is run on it. With 64 cores
    platform is published, its terms are checked for a clause against publishing benchmarks.
 3. **When a set is retired.** A set whose answers are widely known stops measuring. Held-out sets exist for that; how often a new
    one is made is open.
-4. **Matching a decoy and a hop of the chain.** Scoring rules 0.2 put `service` and `decoy_id` of a decoy, and `agent`, `step`
+4. **Matching a decoy and a hop of the chain.** Decided in scoring rules 0.3, as proposed below. Scoring rules 0.2 put `service` and `decoy_id` of a decoy, and `agent`, `step`
    and `service` of a hop, in their sets, but compare a suspect's name whole. A suspect `agent:kyc_agent` matches neither.
    Proposed for scoring rules 0.3: match the part after the colon too, as for the cause. It changes `misled`, `on_the_path` and
    `other`, not AC@1, AC@3 or MRR, and needs its own change and changelog line under *Formats and rules*.

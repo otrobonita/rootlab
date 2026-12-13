@@ -9,7 +9,7 @@ Score root-cause answers by public rules, and compare scorecards side by side.
 | Owner | Jesper Karlsson (aka Otrobonita) |
 | Licence | Apache License 2.0 |
 | Repository | `https://github.com/otrobonita/rootlab` |
-| Normative upstream | [`schema/bundle-format.md`](../schema/bundle-format.md) (0.2), [`schema/answer.schema.json`](../schema/answer.schema.json) (0.1), [`schema/scoring.md`](../schema/scoring.md) (0.2), [`rootplant/specs/cli-conventions.md`](../rootplant/specs/cli-conventions.md) (`CLI-001..053`), [`design-system/`](../design-system/) |
+| Normative upstream | [`schema/bundle-format.md`](../schema/bundle-format.md) (0.2), [`schema/answer.schema.json`](../schema/answer.schema.json) (0.1), [`schema/scoring.md`](../schema/scoring.md) (0.3), [`rootplant/specs/cli-conventions.md`](../rootplant/specs/cli-conventions.md) (`CLI-001..053`), [`design-system/`](../design-system/) |
 | Expands | [`rootproof-scorer-spec.md`](rootproof-scorer-spec.md) (`SC-*`), [`adapters-spec.md`](adapters-spec.md) (`AD-*`), [`rootproof-app-spec.md`](rootproof-app-spec.md) (`RF-*`) |
 | Plan | [`rootproof/2-tech-plan.md`](rootproof/2-tech-plan.md), [`rootproof/3-tasks.md`](rootproof/3-tasks.md), [`rootproof/4-evaluation-plan.md`](rootproof/4-evaluation-plan.md) |
 
@@ -160,7 +160,7 @@ Rootproof uses two schemas:
   "required": ["scorecard_version", "scoring_version", "answer_version", "tool", "scorer", "bundles_provenance", "dataset", "totals"],
   "properties": {
     "scorecard_version": { "const": "0.1" },
-    "scoring_version": { "const": "0.2" },
+    "scoring_version": { "const": "0.3" },
     "answer_version": { "const": "0.1" },
     "tool": { "$ref": "#/$defs/Named" },
     "adapter": { "anyOf": [{ "$ref": "#/$defs/Named" }, { "type": "null" }] },
@@ -357,7 +357,7 @@ versions only. The command refuses `--held-out` together with `--unseen`.
 
 ## 5. How the scorer scores (phase A)
 
-`src/core/scorer.ts` applies `scoring.md` 0.2 (`SC-001`, `SC-004`). Where this section and `scoring.md` differ, `scoring.md`
+`src/core/scorer.ts` applies `scoring.md` 0.3 (`SC-001`, `SC-004`). Where this section and `scoring.md` differ, `scoring.md`
 holds and this section is a mistake.
 
 1. **Bundles first (`SC-003`).** For every bundle archive: read `manifest.json`; every entry but the manifest MUST be listed in

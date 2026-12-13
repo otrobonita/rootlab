@@ -112,6 +112,21 @@ export function nameSets(key: GroundTruth): Map<string, NameSet> {
   return sets;
 }
 
+/**
+ * The set of one suspect's name (scoring.md section 3). The whole name first; a name in no set, with a colon, by the part after
+ * its first colon, which may be in the cause service, path or decoy set but not the cause set: the cause is matched by its own
+ * kind or by its bare name only.
+ */
+export function nameSet(sets: Map<string, NameSet>, component: string): NameSet | 'other' {
+  const name = normaliseName(component);
+  const whole = sets.get(name);
+  if (whole !== undefined) return whole;
+  const colon = name.indexOf(':');
+  if (colon < 0) return 'other';
+  const bare = sets.get(name.slice(colon + 1));
+  return bare === undefined || bare === 'cause' ? 'other' : bare;
+}
+
 /** Rank, service rank and first suspect of one answer to a bundle with a cause (scoring.md section 4). */
 export function rankAnswer(
   sets: Map<string, NameSet>,
@@ -119,7 +134,7 @@ export function rankAnswer(
 ): { rank: number | null; service_rank: number | null; first_suspect: FirstSuspect } {
   if (answer === null || answer.status === 'error') return { rank: null, service_rank: null, first_suspect: 'error' };
   if (answer.status === 'nothing_found') return { rank: null, service_rank: null, first_suspect: 'nothing_found' };
-  const classes = answer.suspects.map((s) => sets.get(normaliseName(s.component)) ?? 'other');
+  const classes = answer.suspects.map((s) => nameSet(sets, s.component));
   const rank = classes.indexOf('cause');
   const serviceRank = classes.findIndex((c) => c === 'cause' || c === 'cause_service');
   return {
@@ -397,7 +412,7 @@ export function score(input: ScoreInput): ScoreResult {
 
   const scorecard: Scorecard = {
     scorecard_version: '0.1',
-    scoring_version: '0.2',
+    scoring_version: '0.3',
     answer_version: '0.1',
     tool: named(first.tool),
     adapter: first.adapter ? named(first.adapter) : null,

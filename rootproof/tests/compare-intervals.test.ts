@@ -75,7 +75,7 @@ describe('compare', () => {
   it('RF-001, RF-012: refuses another scoring_version or another set, and says which differs', () => {
     const a = scorecard({ name: 'tool-a', version: '1.0' });
     const other = structuredClone(a);
-    (other as { scoring_version: string }).scoring_version = '0.3';
+    (other as { scoring_version: string }).scoring_version = '0.2';
     let err = refused(() => compare([{ file: 'a.json', value: a }, { file: 'b.json', value: other }], validators));
     expect(err.code).toBe('incompatible_scorecards');
     expect(err.message).toContain('scoring_version');

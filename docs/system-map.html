@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-13',
-  commit: 'after v2.1.0, the reference board',
+  commit: 'after v2.1.0, the reference board and scoring rules 0.3',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -144,7 +144,7 @@ const MAP = {
 
       { id: 'mid', kind: 'col', children: [
         { id: 'contracts', title: 'Shared contracts', note: 'normative', children: [
-          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison, table', '<code>scoring.md</code> 0.2, <code>tabular.md</code> 0.1, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
+          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison, table', '<code>scoring.md</code> 0.3, <code>tabular.md</code> 0.1, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
           { id: 'bundle', title: 'A bundle', sub: 'one <code>.zip</code>, one case', items: ['Traces, logs and metrics as OTLP JSON Lines', '<code>ground-truth.json</code>: the answer key', '<code>scenario.yaml</code>, <code>manifest.json</code> with every SHA-256', 'A set: many bundles and an <code>index.json</code>'] },
           { id: 'design', title: 'design-system/', items: ['<code>tokens.css</code>, <code>field-unit.css</code>: the Field Unit look', 'Shared by Rootplant and Rootproof'] },
         ] },
@@ -218,7 +218,7 @@ const MAP = {
       ['rootlab help', 'The same as <code>--help</code>'],
     ] },
     { title: 'Formats and their versions', note: 'A version lives in the data, never in a tag, so a file says what it is without Git.', cols: ['Format', 'Version', 'Schema'], rows: [
-      ['Scoring rules', '0.2', '<code>scoring.md</code>; below 1.0 a rule may still change'],
+      ['Scoring rules', '0.3', '<code>scoring.md</code>; below 1.0 a rule may still change'],
       ['Answer', '0.1', '<code>answer.schema.json</code>'],
       ['Scorecard', '0.1', '<code>scorecard.schema.json</code>'],
       ['Comparison', '0.1', '<code>comparison.schema.json</code>'],

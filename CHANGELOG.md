@@ -13,6 +13,14 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **Changed: the scoring rules, `scoring_version` 0.3** (`schema/scoring.md` section 3). A suspect's name with a colon that is in
+  no set whole, such as `agent:kyc_agent`, is looked up by the part after the colon too, in the cause service, path and decoy sets
+  but not the cause set. Before, a tool that names components with their kind was never counted as misled or on the path. AC@1,
+  AC@3 and MRR do not change; service AC, on the path, misled and other may. `scorecard.schema.json` and
+  `comparison.schema.json` now require `"0.3"`, and a scorecard of 0.2 is not compared with one of 0.3.
+
 ### Tools
 
 - **New: the reference board for `rootplant-dev-v2`** (`results/`, `docs/board.html`). Scorecards of the reference baseline,
