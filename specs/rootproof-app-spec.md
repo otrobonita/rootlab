@@ -29,7 +29,11 @@ a scorecard, and it scores nothing by rules of its own.
 
 ## Open questions
 
-1. **Naming other libraries.** Decided: a tool is named as a product under evaluation, open-source or commercial (`AGENTS.md`,
-   "Tools are named as what is evaluated"). A result for a product is published only when the product's terms allow it.
-2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. They may be two views of one
-   app.
+1. **Naming other libraries.** Decided: a tool is named as what is evaluated, open-source or commercial (`AGENTS.md`,
+   "Tools are named as what is evaluated"). A result for a platform is published only when the platform's terms allow it.
+2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. Proposed: one site with
+   Rootplant, Rootgarden and Rootproof as three views, each with an entry of its own (`/plant`, `/garden`, `/proof`) and one
+   core: reading archives within the limits, the schemas, the workers that keep the key apart, the design system and the
+   security headers. A set then moves from Rootplant to Rootproof inside the browser, `RF-007` becomes a change of view, and
+   Rootgarden still opens any OpenTelemetry file at its own entry. Rootplant is at `rootplant.vercel.app` today, so the site
+   would move there or to an address shared by all three ([ui-spec.md](ui-spec.md)).

@@ -22,6 +22,7 @@ It covers the interfaces around the parts, not the views inside them. The views 
 | **fixed sample** | A small set chosen once from a published set, by a seed, always the same bundles. |
 | **adapter registry** | `adapters/registry.json`: every way to answer a blind folder that Rootlab knows, with what each needs. |
 | **target registry** | The places a generated set can be sent from Rootplant ([analysis-targets.md](../rootplant/specs/analysis-targets.md)). |
+| **platform** | An observability platform, hosted or run on the user's computer, such as Langfuse, Grafana or Datadog ([adapters-spec.md](adapters-spec.md), *Platform adapters*). |
 | **heavy method** | A method that takes seconds a case or more: today `dowhy-gcm`, `econml-dml` and `causallearn-pc`. |
 
 ## Decided
@@ -68,7 +69,7 @@ A set that the user marks held out is treated as held out everywhere.
 | UI-011 | The baseline MUST always run and MUST NOT be turned off (`locked`). Every other score is read beside it. |
 | UI-012 | A user's choice of methods MUST be kept in the place itself only (browser storage, a notebook's form), never sent. |
 | UI-013 | Each method MUST say beside its switch what it needs (`requirements`, `needs_configuration`) and how long it takes a case, measured on the published set. |
-| UI-014 | A method that runs a command of the user's, asks a service, or loads a plugin (`cli-command`, `http-service`, `--plugin`) MUST NOT be offered on the server. |
+| UI-014 | A method that runs a command of the user's, asks a service, loads a plugin, or sends to a platform (`cli-command`, `http-service`, `--plugin`, kind `platform`) MUST NOT be offered on the server. |
 
 ### The fixed sample
 
@@ -95,7 +96,19 @@ A set that the user marks held out is treated as held out everywhere.
 | UI-041 | A target other than Rootproof MUST get the traces only, plus the outcome to explain when it is to answer (analysis-targets.md §1). |
 | UI-042 | Rootproof as a target MUST get the whole bundle and MUST stay in the user's browser, because it hides the key before any method sees the case. |
 | UI-043 | A user MAY add a target of their own (a name, a kind, an address), kept in the browser only. A target off the computer MUST need a choice of its own, as `--allow-remote` does. |
-| UI-044 | The target registry MUST ship with neutral kinds only (OTLP, HTTP, download). It MUST NOT ship with a target that names a company or a product. |
+| UI-044 | The target registry MUST ship with neutral kinds only (OTLP, HTTP, download). It MUST NOT ship with a target that names a company or a brand. |
+
+### Platforms as add-ons
+
+| ID | Requirement |
+| --- | --- |
+| UI-070 | Platforms MUST be listed from the registry entries of kind `platform`, in a group of their own, each off until the user turns it on and points it at their own platform (an address and keys). |
+| UI-071 | A platform MUST be offered on the command line and in a notebook only, never in the browser app or on the server, because it needs the user's keys. |
+| UI-072 | The keys MUST be given where the platform runs: environment variables on the command line, the notebook's own store of secrets. They MUST NOT be typed into the browser, stored by Rootlab or sent to the Rootlab server. |
+| UI-073 | Before the first case goes to a platform, the interface MUST say what goes (the traces and the outcome to explain), to which address, and whether it leaves the computer. An address on loopback is offered first. |
+| UI-074 | A scorecard made with a platform MUST be marked private, and MUST NOT go on the reference board unless the user publishes it and the platform's terms allow it (AD-016), which the interface shows beside the platform. |
+| UI-075 | A method on top of a platform MUST be shown under the method's name, with the platform beside it ("on Langfuse"), as AD-017 writes it. |
+| UI-076 | A held-out folder MUST go to a platform on loopback only (AD-013, UI-001). |
 
 ### The server
 
@@ -137,7 +150,9 @@ and publishes the scorecards. The server and the Rootproof app show them. Nothin
 - [vision.md](vision.md) and [next-steps.md](next-steps.md): "without a server" becomes "without a server for anything private".
 - [analysis-targets.md](../rootplant/specs/analysis-targets.md): Rootproof comes back as a target, in the browser only (UI-042),
   and the targets come from a registry (UI-040). Not built.
-- `adapters/registry.json` may need a field that says where an entry may run (UI-014); see the open questions.
+- `adapters/registry.json` may need a field that says where an entry may run (UI-014); see the open questions. The first
+  platform adapter adds the fields of AD-016 and a new `registry_version`.
+- The kind `product` in `adapters/registry.schema.json` is now `platform`. No entry used it.
 
 ## Open questions
 
@@ -146,7 +161,8 @@ and publishes the scorecards. The server and the Rootproof app show them. Nothin
 2. **Light methods in the browser.** `baro-scipy` could be written again in TypeScript, or run in Pyodide. The first is small
    and fast; the second keeps one implementation.
 3. **How Rootplant hands a set to Rootproof.** Both are static sites. A link cannot carry a bundle of megabytes; a shared origin,
-   a window message or a file the user drops are the choices.
+   a window message or a file the user drops are the choices. Proposed: one site with Rootplant, Rootgarden and Rootproof as
+   three views (`rootproof-app-spec.md`, open question 2), so that a set moves between them inside the browser.
 4. **A domain of its own.** The direct address of the Space is enough to start. A domain needs a custom domain on Hugging Face or
    a relay in front of it.
 5. **When the queue is worth it.** UI-050 runs nothing on request. The queue is built when people ask for heavy methods on own
