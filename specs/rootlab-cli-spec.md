@@ -1,6 +1,6 @@
 # The `rootlab` command
 
-One command for all of Rootlab. Draft 0.1, 2026-12-13. Not built.
+One command for all of Rootlab. Draft 0.2, 2026-12-13. Built in `cli/`; not yet published on npm.
 
 ## What it is for
 
@@ -27,6 +27,8 @@ By the owner, 2026-12-13:
 3. **Installed from npm** first. It still needs Node.js 22.12 or later; programs that need nothing installed come later, if at all
    (see the open questions).
 4. **The owner publishes** the package. Nothing here is published by a build.
+5. **The package is named `rootlab`,** without a scope: `npm install -g rootlab`, `npx rootlab list`. It was free on npm on
+   2026-12-13; the scope `@rootlab` belongs to an unrelated project.
 
 ## Verbs
 
@@ -91,25 +93,27 @@ that.
 | ID | Requirement |
 | --- | --- |
 | RLC-040 | `rootplant.mjs` and `rootproof.mjs` MUST stay in the releases, and `npm run rootplant` and `npm run rootproof` in a checkout, until v3.0.0. They work as before. |
-| RLC-041 | From the release that brings `rootlab`, the two old commands MUST print one line on standard error that names the `rootlab` verb to use instead, and nothing with `--quiet` or `--json`. |
+| RLC-041 | From the release that brings `rootlab`, the two old commands MUST print one line on standard error that names the `rootlab` verb to use instead, after a command that did its work. Nothing after an error, which stays one line (`CLI-032`), and nothing with `--quiet` or `--json`. |
 
-## What changes when it is built
+## What changed, and what waits for npm
 
-- `cli-conventions.md` `CLI-001` says the generator and an analysis share no code, package or binary. It becomes: they share no
-  code, and may ship in one package only behind a dispatcher that runs each in a process of its own (RLC-020..022).
-- The README, the front page, `llms.txt`, the system map and the help of both parts name `rootlab` verbs.
+Changed with the command:
+
+- `cli-conventions.md` `CLI-001`: the generator and an analysis share no code, and may ship in one package only behind a
+  dispatcher that runs each in a process of its own (RLC-020..022).
+- The system map and `CHANGELOG.md` name `rootlab`.
+
+Waits until the package is on npm, so that no page tells a reader to install what is not there yet:
+
+- The README, the front page and `llms.txt` name `rootlab` verbs, with `npm install -g rootlab`.
 - `adapters/registry.json` runs the baseline as `rootlab baseline` when the package is installed, and keeps the path in a
   checkout.
-- `CHANGELOG.md` gets a line, since a command is added.
 
 ## Open questions
 
-1. **The package name.** `rootlab`, `rootlab-cli`, `rootl` and `rootcli` were all free on npm on 2026-12-13. `rootlab` gives
-   `npm install -g rootlab` and `npx rootlab list`; `rootlab-cli` gives `npx rootlab-cli list`, since `npx` runs a package by its
-   name. The command is `rootlab` either way. Proposed: `rootlab`.
-2. **`rl` on Linux.** Debian and Ubuntu have a small package, `randomize-lines`, whose command is also `rl`. Whichever is first on
+1. **`rl` on Linux.** Debian and Ubuntu have a small package, `randomize-lines`, whose command is also `rl`. Whichever is first on
    the path wins. `rootlab` always works.
-3. **Programs that need nothing installed.** One program per system (Windows, macOS, Linux), built with Node's single
+2. **Programs that need nothing installed.** One program per system (Windows, macOS, Linux), built with Node's single
    executable applications, would need no Node.js, but each is 50 to 100 MB, and unsigned programs are warned against on macOS
    and Windows. A Python package that carries them (`pip install rootlab`) would reach readers who work in Python. Not before
    readers ask for it.

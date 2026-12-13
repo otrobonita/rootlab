@@ -20,6 +20,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **New: one command, `rootlab`, also `rl`** (`cli/`, `specs/rootlab-cli-spec.md`). Every verb of both parts under one name:
+  `list`, `scenario`, `generate`, `suite`, `validate`, `schema`, `prepare`, `baseline`, `score`, `compare`, and `help`. `list`,
+  `validate` and `schema` take what both parts have. It starts Rootplant or Rootproof as a process of its own, so the two still
+  share no code. With `--json` the document says `"tool": "rootlab"` and names the `part`. The npm package `rootlab` carries it,
+  with no dependencies; the owner publishes it with a release.
 - **New: the published development set `rootplant-dev-v2`**, made with `v2.0.0` in bundle format 0.3, as a manifest in
   `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
 - **New: adapters** (`adapters/`). `run_adapter.py` runs DoWhy GCM, causal-learn PC, EconML Double ML or BARO-style SciPy tests

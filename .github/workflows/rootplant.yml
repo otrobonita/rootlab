@@ -85,6 +85,9 @@ jobs:
       - name: "Rootproof: the command as one file"
         working-directory: rootproof
         run: npm run build:cli
+      - name: "rootlab: the package, built, and its tests"
+        working-directory: cli
+        run: npm run build && npm test
       - name: History of the pull request, with sign-offs
         if: github.event_name == 'pull_request'
         working-directory: .
@@ -179,3 +182,6 @@ jobs:
         run: |
           npm run rootproof -- prepare --bundles ../rootplant/bundles --out blind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: "rootlab: the tests of the command, on the checkout, in PowerShell"
+        working-directory: cli
+        run: npm test
