@@ -33,7 +33,7 @@ function strings(value: unknown): string[] {
 
 describe('the blind folder', () => {
   it('PRF-ACC-002: no fault type, scenario name, decoy or answer-key key anywhere under the folder', () => {
-    const folder = prepareBlind(input());
+    const folder = prepareBlind(input(fixture, { projection: 'both' }));
     const forbidden = new Set<string>();
     for (const b of fixture) {
       const key = JSON.parse(decoder.decode(b.files['ground-truth.json']));
@@ -112,7 +112,19 @@ describe('the blind folder', () => {
     expect(() => prepareBlind(input([...fixture.slice(1), { ...b, bytes: changed }], { indexText: null }))).toThrow(/traces.otlp.json/);
   });
 
-  it('writes the tabular projection in phase B, not now', () => {
-    expect(() => prepareBlind(input(fixture, { projection: 'tabular' }))).toThrow(/phase B/);
+  it('writes the telemetry, the table, or both, as asked, and says which', () => {
+    const names = (projection: 'otlp' | 'tabular' | 'both') => {
+      const folder = prepareBlind(input(fixture, { projection }));
+      const query = JSON.parse(text(folder.files.find((f) => f.path.endsWith('query.json'))!.content));
+      expect([folder.index.projection, query.projection]).toEqual([projection, projection]);
+      return [...new Set(folder.files.map((f) => f.path.split('/').pop()))].sort();
+    };
+    expect(names('tabular')).toEqual(['blind-index.json', 'query.json', 'tabular.json']);
+    expect(names('both')).toEqual(['blind-index.json', 'logs.otlp.json', 'query.json', 'tabular.json', 'traces.otlp.json']);
+  });
+
+  it('refuses a bundle whose traces are not OTLP in JSON Lines when it has to make the table', () => {
+    const bad = makeBundle({ template: 'credit', fault: 'stale_cache', seed: 1, traces: 60 }, {}, 'not json\n');
+    expect(() => prepareBlind(input([bad], { indexText: null, projection: 'both' }))).toThrow(/JSON Lines/);
   });
 });

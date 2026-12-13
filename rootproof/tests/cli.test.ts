@@ -47,7 +47,7 @@ describe('rootproof', () => {
     expect(run(['list', 'metrics']).stdout).toContain('ac_at_1');
     const splits = JSON.parse(run(['list', 'splits', '--json']).stdout);
     expect(splits).toMatchObject({ tool: 'rootproof', version: '0.0.0-test', command: 'list', ok: true, kind: 'splits' });
-    expect(JSON.parse(run(['list', 'baselines', '--json']).stdout).items).toEqual([]);
+    expect(JSON.parse(run(['list', 'baselines', '--json']).stdout).items[0].name).toBe('rootproof-baseline-rank-corr');
     expect(run(['list', 'tools']).status).toBe(2);
   });
 
@@ -147,7 +147,7 @@ describe('rootproof', () => {
     const out = join(root, 'blind');
     const r = run(['prepare', '--bundles', set, '--out', out, '--json']);
     expect(r.status, r.stderr).toBe(0);
-    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, cases: 10, projection: 'otlp' });
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, cases: 10, projection: 'both' });
     const files = tree(out);
     expect(files).toContain('blind-index.json');
     for (const f of files) for (const fault of withCause.map((b) => b.spec.fault!)) expect(f).not.toContain(fault);
@@ -155,8 +155,41 @@ describe('rootproof', () => {
     const one = writeSet(join(root, 'one'), [withCause[0]!]);
     expect(run(['prepare', '--bundles', one, '--out', out, '--force']).status).toBe(0);
     expect(tree(out).filter((f) => f.startsWith('cases/')).map((f) => f.split('/')[1])).toEqual(
-      Array(2).fill(withCause[0]!.bundleId),
+      Array(3).fill(withCause[0]!.bundleId),
     );
+  });
+
+  it('answers a blind folder with the baseline, and the answers score (SC-007)', () => {
+    const blind = join(root, 'blind-b');
+    const out = join(root, 'answers-b');
+    expect(run(['prepare', '--bundles', set, '--projection', 'tabular', '--out', blind]).status).toBe(0);
+    const r = run(['baseline', '--blind', blind, '--out', out, '--json']);
+    expect(r.status, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, cases: 10, found: 8, nothing_found: 2 });
+    expect(tree(out)).toHaveLength(10);
+    const scored = run(['score', '--bundles', set, '--answers', out, '--out', join(root, 'card-baseline'), '--json']);
+    expect(scored.status, scored.stderr).toBe(0);
+    expect(JSON.parse(scored.stdout).scorecard.totals.negative_controls.all.false_alarms.count).toBe(0);
+    // an earlier run is kept unless --force is given
+    expect(run(['baseline', '--blind', blind, '--out', out]).status).toBe(2);
+    expect(run(['baseline', '--blind', blind, '--out', out, '--force']).status).toBe(0);
+  });
+
+  it('the baseline reads a blind folder with tables only, and refuses a table that was changed', () => {
+    const out = join(root, 'answers-none');
+    const bundles = run(['baseline', '--blind', set, '--out', out]);
+    expect([bundles.status, bundles.stderr]).toEqual([2, expect.stringContaining('not a blind folder')]);
+    const otlp = join(root, 'blind-otlp');
+    run(['prepare', '--bundles', set, '--projection', 'otlp', '--out', otlp]);
+    expect(run(['baseline', '--blind', otlp, '--out', out]).stderr).toContain('--projection tabular');
+    const changed = join(root, 'blind-changed-table');
+    run(['prepare', '--bundles', set, '--projection', 'tabular', '--out', changed]);
+    const path = join(changed, 'cases', fixture[0]!.bundleId, 'tabular.json');
+    const table = JSON.parse(readFileSync(path, 'utf8'));
+    table.y.pop();
+    writeFileSync(path, JSON.stringify(table));
+    expect(run(['baseline', '--blind', changed, '--out', out]).status).toBe(1);
+    expect(existsSync(out)).toBe(false);
   });
 
   it('refuses an annotated bundle in prepare unless asked', () => {

@@ -13,10 +13,19 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **New: the tabular projection, `tabular_version` 0.1** (`schema/tabular.md`, `schema/tabular.schema.json`). The traces of one
+  bundle as a table: a row per flow, the outcome, the variables of each component, and the graph seen in the telemetry.
+
 ### Tools
 
 - **New: the published development set `rootplant-dev-v2`**, made with `v2.0.0` in bundle format 0.3, as a manifest in
   `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
+- **`rootproof prepare` writes `tabular.json` too.** `--projection` takes `otlp`, `tabular` or `both`, and is `both` unless given;
+  it was `otlp`. The telemetry files are the same bytes as before.
+- **New: `rootproof baseline`** answers every case of a blind folder by Spearman's rank correlation over the components upstream
+  of the outcome, and `rootproof list baselines` names it.
 
 ## v2.0.0 — 2026-12-13
 

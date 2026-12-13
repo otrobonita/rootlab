@@ -27,12 +27,15 @@ src/
     scorer.ts          scoring.md 0.2: answers in, a scorecard out
     markdown.ts        the scorecard as Markdown
     blind.ts           the blind folder (PRF-BLD-*)
+    otlp.ts            the spans of traces.otlp.json
+    tabular.ts         the table of ../schema/tabular.md, from those spans
+    baseline.ts        the reference baseline: rank correlation over that table (SC-007)
     compare.ts         scorecards side by side, in tiers where intervals overlap (RF-011, RF-012)
   cli/
     args.ts            flags, errors and exit codes
     banner.ts          the banner above the help in a terminal with colour
-    commands.ts        the verbs: list, prepare, score, compare, validate
-    generated/         compiled validators: answer, scorecard, ground truth, bundle index
+    commands.ts        the verbs: list, prepare, baseline, score, compare, validate
+    generated/         compiled validators: answer, scorecard, comparison, table, ground truth, bundle index
 tests/                 Vitest
 ```
 

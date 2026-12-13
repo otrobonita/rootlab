@@ -4,18 +4,17 @@
  * `bundle_id`. The folders are named by `bundle_id` and the cases sorted by it, so that neither the file names nor the order
  * of `index.json` tell how the faults are grouped.
  *
- * Phase A writes the OTLP projection; the tabular projection (§3.2) comes in phase B.
+ * The table of the tabular projection (../schema/tabular.md) is made from that same telemetry and `target_outcome`.
  */
 
 import { CheckError, checkBundle, checkIndex, type ArchiveLimits, type CheckedBundle } from './archive.ts';
 import { canonicalJson } from './canonical-json.ts';
 import type { NamedBytes } from './scorer.ts';
+import { tabular } from './tabular.ts';
 import type { Validators } from './types.ts';
 
 export const BLIND_VERSION = '0.1';
 export type Projection = 'otlp' | 'tabular' | 'both';
-/** The projections this version writes. */
-export const PROJECTIONS_NOW: readonly Projection[] = ['otlp'];
 
 export class BlindError extends Error {
   readonly code: 'invalid_archive' | 'invalid_bundle';
@@ -65,9 +64,6 @@ const decoder = new TextDecoder('utf-8');
 
 /** The blind folder of a set of bundles. Every bundle is checked first (SC-003); nothing is returned when one fails. */
 export function prepareBlind(input: BlindInput): BlindFolder {
-  if (!PROJECTIONS_NOW.includes(input.projection)) {
-    throw new BlindError('invalid_bundle', `The ${input.projection} projection comes with the tabular projection, in phase B.`);
-  }
   const sorted = [...input.bundles].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   if (sorted.length === 0) throw new BlindError('invalid_bundle', 'There is no bundle to prepare.');
   const checked: CheckedBundle[] = [];
@@ -129,9 +125,20 @@ export function prepareBlind(input: BlindInput): BlindFolder {
   for (const { c, bundle } of cases) {
     const query = { blind_version: BLIND_VERSION, bundle_id: c.bundle_id, target_outcome: c.target_outcome, projection: input.projection };
     files.push({ path: `cases/${c.bundle_id}/query.json`, content: `${canonicalJson(query)}\n` });
-    for (const name of OTLP_FILES) {
-      const data = bundle.files.get(name);
-      if (data) files.push({ path: `cases/${c.bundle_id}/${name}`, content: data });
+    if (input.projection !== 'tabular') {
+      for (const name of OTLP_FILES) {
+        const data = bundle.files.get(name);
+        if (data) files.push({ path: `cases/${c.bundle_id}/${name}`, content: data });
+      }
+    }
+    if (input.projection !== 'otlp') {
+      let table;
+      try {
+        table = tabular({ bundleId: c.bundle_id, targetOutcome: c.target_outcome, traces: decoder.decode(bundle.files.get('traces.otlp.json')) });
+      } catch {
+        throw new BlindError('invalid_bundle', 'traces.otlp.json is not OTLP in JSON Lines.', bundle.file);
+      }
+      files.push({ path: `cases/${c.bundle_id}/tabular.json`, content: `${canonicalJson(table)}\n` });
     }
   }
   return { index, files };

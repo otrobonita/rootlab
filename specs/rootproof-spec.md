@@ -128,45 +128,9 @@ Products and causal libraries read different shapes of input. Products read OTLP
 ### 3.2 The tabular projection (phase B)
 
 When `--projection` is `tabular` or `both`, `prepare` turns `traces.otlp.json` into `tabular.json`, so that every library sees
-the same table. The table is part of what is measured (`adapters-spec.md`, open question 4), so it is defined here in full and
-carries its own version, `tabular_version` `"0.1"`. When phase B starts, these rules move to `schema/tabular.md` as a format of
-their own, versioned and published like the other schemas.
-
-1. **Component of a span**, the first that applies:
-   1. `gen_ai.tool.name`, as `tool:<name>`;
-   2. `gen_ai.agent.name`, as `agent:<name>`;
-   3. `service.name` of the resource;
-   4. `unknown`.
-2. **Runs and flows.** A trace is a **run** of shared state when a span of another trace links to one of its spans
-   (`bundle-format.md` section 3). Every other trace is a **flow**. Flows are sorted by the start time of their root span, then
-   by trace ID.
-3. **Own time of a span.** For a span from `t_start` to `t_end` in milliseconds
-   (`Number(BigInt(end) - BigInt(start)) / 1e6`): clip each direct child in the same trace to the span, merge the children that
-   overlap, and take `own_duration_ms = max(0, (t_end - t_start) - total of the merged children)`. A parent that waits on a slow
-   child does not take the child's time.
-4. **Columns.** One row per flow, in the order of step 2. For each component `C` that runs in a flow, or in a run that a flow
-   links to:
-   - `C.own_duration_ms` (numeric): the sum of the own time of `C`'s spans in the flow and in the runs it links to; `null` when
-     `C` did not run;
-   - `C.error` (binary): `1` when any of those spans has status code 2, `0` when `C` ran without one, `null` when it did not run;
-   - `C.present` (binary): `1` when `C` ran, else `0`;
-   - for each attribute `k` on `C`'s spans with a number or boolean value: `C.k` (numeric; `true` is 1, `false` 0);
-   - for each attribute `k` with a string value and at most 16 values over the bundle: one binary column `C.k=<value>` per
-     value (`null` when `C` did not run).
-
-   Left out: attributes whose name ends in `.id` or contains `trace_id` or `span_id`, attributes under `rootplant.`, times, and
-   strings of 16 to 64 hexadecimal digits. Columns are sorted by name. When a span sets an attribute more than once in a flow,
-   numbers are summed and a string column is `1` when any span has the value.
-5. **Outcome.** `target_outcome` is `<component>.<attribute>=<value>` or `<attribute>=<value>`. Its column gives `y`, a list of
-   `0`, `1` or `null` per flow, and `outcome_component`. The outcome's own columns are not candidates.
-6. **Graph.** Edges `[cause, effect]` between components, seen in the telemetry only:
-   - a child span of another component calls into its parent: `[child, parent]`;
-   - under one parent, a sibling that ends before another starts: `[earlier, later]`;
-   - a flow span that links to a run span of another component: `[run, flow]`.
-
-   Each edge is counted over all flows. To make the graph acyclic, the edges are sorted by count, highest first, then by cause
-   and effect as text, and each is added unless it would close a cycle. `otel_dag.edges` lists the edges kept, sorted by cause
-   then effect, with their counts.
+the same table. The table is part of what is measured (`adapters-spec.md`, open question 4), so it is a format of its own with
+its own version, `tabular_version` `"0.1"`: its rules are in [`schema/tabular.md`](../schema/tabular.md), and its schema is
+[`schema/tabular.schema.json`](../schema/tabular.schema.json).
 
 An adapter that does not use the graph writes `"prior_mode": "graph_free"` in `adapter.settings`, and one that does writes
 `"prior_mode": "otel_dag"`. Both write `"tabular_version"`.
@@ -453,12 +417,12 @@ holds and this section is a mistake.
 
 `rootproof baseline --blind <blind-dir> --out <answers-dir>`:
 
-- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "graph_free", "tabular_version": "0.1" } }`.
+- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "otel_dag", "tabular_version": "0.1" } }`.
 - **Blind:** it reads a blind folder only (`tabular.json` and `query.json`), never a bundle.
 - **Method:**
   1. Fewer than 10 flows, or an outcome with one value: `nothing_found`.
-  2. For each column of a component other than `outcome_component` with at least 10 rows where both it and `y` are set, and
-     more than one value: Spearman's ρ with ties ranked by their mean, and a two-sided p-value from
+  2. For each column of a component with a path to `outcome_component` in `otel_dag` (D-014), with at least 10 rows where both
+     it and `y` are set, and more than one value: Spearman's ρ with ties ranked by their mean, and a two-sided p-value from
      `t = ρ·√((n−2)/(1−ρ²))` with `n − 2` degrees of freedom.
   3. Benjamini-Hochberg over all columns tested; keep those with `q ≤ 0.10`.
   4. Per component, its strongest `|ρ|`; ties by smaller `q`, then by name.

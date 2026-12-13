@@ -13,11 +13,13 @@ nothing of the answer key, and writes its answers; Rootproof reads those answers
 
 ## Status
 
-Phase A of [the spec](../specs/rootproof-spec.md) is done: the `rootproof` command. What works, and is tested on golden cases
+Phase A of [the spec](../specs/rootproof-spec.md) is done: the `rootproof` command. Of phase B, the table and the baseline are
+built; the adapters are not. What works, and is tested on golden cases
 whose figures are worked out by hand ([`4-evaluation-plan.md`](../specs/rootproof/4-evaluation-plan.md)):
 
 - checking bundles against their manifests and `index.json`, with fixed limits against harmful archives;
-- the blind folder a tool reads, holding the OpenTelemetry files and the outcome to explain;
+- the blind folder a tool reads, holding the OpenTelemetry files, the same telemetry as a table
+  ([`tabular.md`](../schema/tabular.md)) and the outcome to explain;
 - scoring by [`scoring.md`](../schema/scoring.md) 0.2 into a scorecard, with a 95 % Wilson interval on every share;
 - comparing scorecards of one set in tiers, never ranking tools whose intervals overlap;
 - held-out sets, whose scorecards hold the totals only.
@@ -29,7 +31,10 @@ Not yet:
 
 - **The rules may change.** `scoring.md` is at 0.2: below 1.0 a rule or a name may still change. Every scorecard carries its
   `scoring_version`, and scorecards of different versions are never compared.
-- **No baseline, no tabular projection and no adapters** yet (phase B), and **no app** (phase C). A tool that does not write
+- **The baseline finds healthy relations too.** On a negative control whose fault was cut (`inert`), the relations between
+  variables are still there, and the baseline names them. Its gate counts the controls whose values were shuffled
+  ([D-014](../specs/rootproof/5-decisions.md)).
+- **No adapters** yet (phase B), and **no app** (phase C). A tool that does not write
   answers itself needs a small program of your own that turns its output into answers.
 
 To share what phase A is with someone who will not read the code, there is a ten-page explainer:
@@ -67,14 +72,18 @@ blind/
   cases/47e04b13d4d0/query.json
   cases/47e04b13d4d0/traces.otlp.json
   cases/47e04b13d4d0/logs.otlp.json
+  cases/47e04b13d4d0/tabular.json
   cases/504d46df22f6/...
 ```
 
 Each `query.json` names the bundle and the outcome to explain, and nothing of the answer key:
 
 ```json
-{"blind_version":"0.1","bundle_id":"47e04b13d4d0","projection":"otlp","target_outcome":"policy_agent.credit.decision=deny"}
+{"blind_version":"0.1","bundle_id":"47e04b13d4d0","projection":"both","target_outcome":"policy_agent.credit.decision=deny"}
 ```
+
+A tool that reads a table instead of traces reads `tabular.json`. `--projection otlp` or `--projection tabular` writes only one
+of them.
 
 **3. Let the tool answer.** For every case it writes one answer ([`answer.schema.json`](../schema/answer.schema.json)): the
 components it suspects, most likely first, by names it read in the telemetry. The file name is free.
@@ -137,6 +146,7 @@ them apart. `compared/comparison.json` follows [`comparison.schema.json`](../sch
 |---|---|
 | `list <metrics\|splits\|baselines>` | Lists the figures, the splits and the baselines |
 | `prepare` | Checks bundles and writes a blind folder for a tool to read |
+| `baseline` | Answers every case of a blind folder with the reference baseline |
 | `score` | Scores a folder of answers against a folder of bundles |
 | `compare` | Lays two or more scorecards of one set side by side, without ranking figures whose intervals overlap |
 | `validate` | Checks an answer, a folder of answers, a scorecard or a comparison against its schema |

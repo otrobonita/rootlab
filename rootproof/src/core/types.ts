@@ -15,6 +15,7 @@ export interface Validators {
   comparison: Validator;
   groundTruth: Validator;
   bundleIndex: Validator;
+  tabular: Validator;
 }
 
 /** `manifest.json` (bundle-format.md section 3), as far as it is used. */
