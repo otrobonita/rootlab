@@ -16,4 +16,14 @@ A manifest holds:
 | `licence` | `CC-BY-4.0` |
 | `made` | The date, as YYYY-MM-DD |
 
+A **fixed sample** of a set (`<id>-sample.json`, [`../../specs/ui-spec.md`](../../specs/ui-spec.md) UI-020..023) has the same
+fields but `made`; its `command` is the one that chose it, and it adds `sample_of` (the set it is taken from), `seed` and
+`rule`. It holds about 30
+bundles of that set, chosen by `scripts/fixed-sample.mjs` from the manifest alone; the same script copies them out of a folder
+of the whole set and checks each hash:
+
+```
+node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2-sample.json --from dev-v2 --copy-to dev-v2-sample
+```
+
 Only **development** sets are published. A set that engines are judged on is held out (see [`../held-out/`](../held-out/)).

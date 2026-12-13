@@ -33,6 +33,7 @@
 - [Rootproof](https://github.com/otrobonita/rootlab/blob/main/rootproof/README.md): every step from bundles to a scorecard
 - [Adapters](https://github.com/otrobonita/rootlab/blob/main/adapters/README.md): DoWhy, causal-learn, EconML and SciPy methods, any command, or a local service
 - [Published datasets](https://huggingface.co/collections/Otrobonita/rootlab-datasets): development sets with manifests to make them again
+- [Reference board](https://otrobonita.github.io/rootlab/board.html): the baseline and four causal libraries on `rootplant-dev-v2`, in tiers, with the runs to make them again
 - [System map](https://otrobonita.github.io/rootlab/system-map.html): every part and what moves between them
 
 ## Optional

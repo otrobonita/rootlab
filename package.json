@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "setup": "npm ci --ignore-scripts --prefix rootplant && npm ci --ignore-scripts --prefix rootproof",
-    "check:repo": "node scripts/check-repo.mjs",
+    "check:repo": "node scripts/check-repo.mjs && node scripts/board.mjs --check && node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2.json --seed 2026 --check datasets/published/dev-v2-sample.json",
     "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof && npm test --prefix cli",
     "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof && npm run build --prefix cli && npm test --prefix cli"
   }
