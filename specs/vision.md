@@ -39,8 +39,8 @@ Rootplant makes the challenges, Rootgarden shows them, and Rootproof scores and 
 - **Held-out sets stay held out.** Their bundles and answer keys are never published, and their results are totals only.
 - **Neutral.** Rootlab is upstream of every tool it can evaluate. It depends on none of them, favours none of
   them, and describes none of their insides.
-- **Local and plain.** Everything runs on the user's computer, without a server and without AI. The same input gives the
-  same bytes.
+- **Local and plain.** Everything runs without AI, and anything private on the user's computer. A server may show published
+  results and run methods on synthetic sets ([ui-spec.md](ui-spec.md)). The same input gives the same bytes.
 - **Open.** Code, formats and rules are under the Apache License 2.0; published sets under CC BY 4.0.
 
 ## What success looks like
@@ -53,7 +53,7 @@ Rootplant makes the challenges, Rootgarden shows them, and Rootproof scores and 
 ## What Rootlab is not
 
 - **Not a root-cause tool.** It measures tools; it does not compete with them.
-- **Not a hosted service.** There is no account, no upload and no server.
+- **Not a hosted service for private data.** There is no account. Held-out sets and real traces stay on the user's computer.
 - **Not a leaderboard of single numbers.** Every figure carries its count and interval, and two figures whose intervals overlap
   are not ranked.
 - **Not proof that a tool works on real traffic.** A good score on synthetic failures is necessary, not sufficient. The models

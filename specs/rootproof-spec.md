@@ -62,7 +62,8 @@ scores any tool that writes answers; a scorecard SHOULD be read beside a baselin
 
 - **A root-cause engine.** Apart from the baseline (`SC-007`), which has no parameters and is described in full, Rootproof finds
   no causes.
-- **A hosted service.** No accounts, no server, no collection of use, and no AI in Rootproof.
+- **Accounts and private data on a server.** No accounts, no collection of use, and no AI in Rootproof. A server may serve
+  published scorecards and run methods on synthetic sets ([ui-spec.md](ui-spec.md)).
 - **A trace viewer.** Spans and waterfalls are Rootgarden's. Rootproof shows figures, splits, rows and a link to Rootgarden
   (`RF-007`).
 - **Publishing a product's result against its terms.** Any product may be run and scored. A result is published only when the

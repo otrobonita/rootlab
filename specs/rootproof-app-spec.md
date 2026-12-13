@@ -21,7 +21,7 @@ a scorecard, and it scores nothing by rules of its own.
 | RF-006 | It MUST show the scorecards of one tool over its versions on the same set. |
 | RF-007 | It MUST go from a split or a row to the bundle in Rootgarden (step 3), with each tool's answer laid over it. |
 | RF-008 | For a held-out set it MUST show the totals only. |
-| RF-009 | It MUST run in the browser, without a server, and send nothing anywhere. |
+| RF-009 | It MUST run in the browser and send nothing anywhere. A server may serve the reference board beside it ([ui-spec.md](ui-spec.md) UI-050). |
 | RF-010 | Every share in a chart or a table MUST show its count (`k/n`), the share, and its 95 % Wilson interval. |
 | RF-011 | Tools whose intervals on a figure overlap MUST NOT get a rank number or a mark of winning. They are grouped in tiers: tools whose intervals overlap, directly or through another tool, share a tier, listed by name and marked as overlapping. |
 | RF-012 | It MUST refuse to lay two scorecards over each other when their `scoring_version` or `bundles_sha256` differ, and say which differs. |
