@@ -1,0 +1,301 @@
+{
+  "registry_version": "0.1",
+  "description": "The ways to answer a blind folder that Rootlab knows. An interface lists them and lets the user turn each on or off; every entry runs as `--blind <dir> --out <answers-dir>` and writes one answer per case. The baseline is always on: other scores are read beside it.",
+  "adapters": [
+    {
+      "id": "rootproof-baseline",
+      "title": "Reference baseline",
+      "description": "Spearman's rank correlation over the components upstream of the outcome. The yardstick for every other score.",
+      "kind": "builtin",
+      "runtime": "node>=22.12",
+      "command": [
+        "node",
+        "rootproof/bin/rootproof.mjs",
+        "baseline",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}"
+      ],
+      "reads": [
+        "tabular.json",
+        "query.json"
+      ],
+      "library": null,
+      "prior_mode": "otel_dag",
+      "seeded": false,
+      "requirements": null,
+      "settings": {
+        "method": "spearman_abs_max",
+        "min_flow_traces": 10,
+        "alpha_fdr": 0.1,
+        "prior_mode": "otel_dag",
+        "tabular_version": "0.1"
+      },
+      "default_enabled": true,
+      "locked": true,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": false
+    },
+    {
+      "id": "baro-scipy",
+      "title": "BARO-style tests (SciPy)",
+      "description": "Tests between flows with and without the outcome over the components upstream of it, with Benjamini-Hochberg.",
+      "kind": "library",
+      "runtime": "python>=3.11",
+      "command": [
+        "python",
+        "adapters/python/run_adapter.py",
+        "--method",
+        "baro-scipy",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}"
+      ],
+      "reads": [
+        "tabular.json",
+        "query.json"
+      ],
+      "library": "scipy",
+      "prior_mode": "otel_dag",
+      "seeded": false,
+      "requirements": "adapters/python/requirements.txt",
+      "settings": {
+        "method": "baro-scipy",
+        "tests_numeric": "ks_2samp+mannwhitneyu",
+        "combine_numeric": "bonferroni_min_of_two",
+        "tests_binary": "fisher_exact",
+        "effect": "ks_statistic",
+        "fdr": "benjamini_hochberg",
+        "alpha_fdr": 0.05,
+        "min_flow_traces": 10,
+        "scope": "ancestors_of_outcome_component",
+        "prior_mode": "otel_dag"
+      },
+      "default_enabled": true,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": false
+    },
+    {
+      "id": "causallearn-pc",
+      "title": "PC-stable (causal-learn)",
+      "description": "Learns a graph from the table alone and suspects the components linked to the outcome.",
+      "kind": "library",
+      "runtime": "python>=3.11",
+      "command": [
+        "python",
+        "adapters/python/run_adapter.py",
+        "--method",
+        "causallearn-pc",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}"
+      ],
+      "reads": [
+        "tabular.json",
+        "query.json"
+      ],
+      "library": "causal-learn",
+      "prior_mode": "graph_free",
+      "seeded": true,
+      "requirements": "adapters/python/requirements.txt",
+      "settings": {
+        "method": "causallearn-pc",
+        "algorithm": "pc",
+        "stable": true,
+        "indep_test": "fisherz",
+        "alpha": 0.05,
+        "depth": 3,
+        "uc_rule": 0,
+        "uc_priority": 2,
+        "missing": "column_mean",
+        "rank_tolerance": 0.000001,
+        "exclude": "outcome_component",
+        "suspect_edges": "into_or_unoriented",
+        "rank_by": "abs_pearson_r",
+        "min_flow_traces": 10,
+        "prior_mode": "graph_free"
+      },
+      "default_enabled": false,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": false
+    },
+    {
+      "id": "dowhy-gcm",
+      "title": "DoWhy GCM",
+      "description": "Fits a causal model over the telemetry graph and attributes the outcome to upstream components.",
+      "kind": "library",
+      "runtime": "python>=3.11",
+      "command": [
+        "python",
+        "adapters/python/run_adapter.py",
+        "--method",
+        "dowhy-gcm",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}"
+      ],
+      "reads": [
+        "tabular.json",
+        "query.json"
+      ],
+      "library": "dowhy",
+      "prior_mode": "otel_dag",
+      "seeded": true,
+      "requirements": "adapters/python/requirements.txt",
+      "settings": {
+        "method": "dowhy-gcm",
+        "model": "InvertibleStructuralCausalModel",
+        "graph": "otel_dag_latent_projection",
+        "node_per_component": "column_max_abs_pearson_r",
+        "missing": "column_mean",
+        "assign_quality": "GOOD",
+        "attribution": "intrinsic_causal_influence",
+        "attribution_func": "variance",
+        "prediction_model": "approx",
+        "num_training_samples": 2000,
+        "num_samples_randomization": 100,
+        "num_samples_baseline": 200,
+        "shapley": "PERMUTATION",
+        "num_permutations": 10,
+        "n_jobs": 1,
+        "min_share": 0.1,
+        "min_flow_traces": 10,
+        "prior_mode": "otel_dag"
+      },
+      "default_enabled": false,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": false
+    },
+    {
+      "id": "econml-dml",
+      "title": "Double ML (EconML)",
+      "description": "Estimates the effect of each upstream column on the outcome with LinearDML, controlling for the others.",
+      "kind": "library",
+      "runtime": "python>=3.11",
+      "command": [
+        "python",
+        "adapters/python/run_adapter.py",
+        "--method",
+        "econml-dml",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}"
+      ],
+      "reads": [
+        "tabular.json",
+        "query.json"
+      ],
+      "library": "econml",
+      "prior_mode": "otel_dag",
+      "seeded": true,
+      "requirements": "adapters/python/requirements.txt",
+      "settings": {
+        "method": "econml-dml",
+        "estimator": "LinearDML",
+        "scope": "ancestors_of_outcome_component",
+        "treatment": "one_column",
+        "treatment_scale": "binary_0_to_1_numeric_per_sd",
+        "controls": "columns_of_other_candidate_components",
+        "controls_cap": 30,
+        "controls_rank": "variance_after_min_max_scaling",
+        "missing_controls": "column_mean",
+        "controls_scaling": "standardised",
+        "model_y": "LassoCV(cv=3, alphas=10)",
+        "model_t_numeric": "LassoCV(cv=3, alphas=10)",
+        "model_t_binary": "LogisticRegressionCV(cv=3, Cs=5, max_iter=1000)",
+        "cv": 3,
+        "inference": "ate_inference",
+        "fdr": "benjamini_hochberg",
+        "alpha_fdr": 0.05,
+        "effect": "abs_ate",
+        "min_flow_traces": 10,
+        "prior_mode": "otel_dag"
+      },
+      "default_enabled": false,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": false
+    },
+    {
+      "id": "cli-command",
+      "title": "Any command line",
+      "description": "Runs a command of the user's, such as a vendor's command line, once per case in a folder that holds only the traces and the query.",
+      "kind": "command",
+      "runtime": "node>=22.12",
+      "command": [
+        "node",
+        "adapters/node/cli-adapter.mjs",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}",
+        "--tool-name",
+        "{tool_name}",
+        "--tool-version",
+        "{tool_version}",
+        "--",
+        "{command...}"
+      ],
+      "reads": [
+        "traces.otlp.json",
+        "query.json"
+      ],
+      "library": null,
+      "prior_mode": "raw_otlp",
+      "seeded": false,
+      "requirements": null,
+      "settings": {
+        "timeout_ms": 30000
+      },
+      "default_enabled": false,
+      "sends_off_computer": false,
+      "held_out": "allowed",
+      "needs_configuration": true
+    },
+    {
+      "id": "http-service",
+      "title": "A service over HTTP",
+      "description": "Posts each case to an address and reads the answer back. Loopback only, unless the user allows another address; never for a held-out set.",
+      "kind": "http",
+      "runtime": "node>=22.12",
+      "command": [
+        "node",
+        "adapters/node/http-adapter.mjs",
+        "--blind",
+        "{blind}",
+        "--out",
+        "{answers}",
+        "--url",
+        "{url}",
+        "--tool-name",
+        "{tool_name}",
+        "--tool-version",
+        "{tool_version}"
+      ],
+      "reads": [
+        "traces.otlp.json",
+        "query.json"
+      ],
+      "library": null,
+      "prior_mode": "raw_otlp",
+      "seeded": false,
+      "requirements": null,
+      "settings": {
+        "timeout_ms": 30000
+      },
+      "default_enabled": false,
+      "sends_off_computer": "only_with_allow_remote",
+      "held_out": "loopback_only",
+      "needs_configuration": true
+    }
+  ]
+}

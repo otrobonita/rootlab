@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/adapter-registry.schema.json",
+  "title": "Rootlab adapter registry",
+  "description": "The ways to answer a blind folder, for an interface that lets the user turn each on or off (adapters/README.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "description", "adapters"],
+  "properties": {
+    "registry_version": { "const": "0.1" },
+    "description": { "type": "string", "minLength": 1 },
+    "adapters": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Adapter" } }
+  },
+  "$defs": {
+    "Adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "kind", "runtime", "command", "reads", "library", "prior_mode", "seeded", "requirements", "settings", "default_enabled", "sends_off_computer", "held_out", "needs_configuration"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable: an interface stores the user's choice under it." },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "kind": { "enum": ["builtin", "library", "command", "http", "product"] },
+        "runtime": { "type": "string", "pattern": "^(node|python)>=[0-9]+(\\.[0-9]+)*$" },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The command from the root of the repository. {blind} and {answers} are the two folders; other {placeholders} are what the user configures."
+        },
+        "reads": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["query.json", "tabular.json", "traces.otlp.json"] } },
+        "library": { "type": ["string", "null"], "description": "The package whose version is tool.version of the answers (AD-009); null when the user brings the tool." },
+        "prior_mode": { "enum": ["otel_dag", "graph_free", "raw_otlp"] },
+        "seeded": { "type": "boolean" },
+        "requirements": { "type": ["string", "null"], "description": "The file that pins what must be installed, or null." },
+        "settings": { "type": "object", "description": "The default settings, as the answers write them." },
+        "default_enabled": { "type": "boolean" },
+        "locked": { "type": "boolean", "description": "true: the user cannot turn it off." },
+        "sends_off_computer": { "enum": [false, "only_with_allow_remote"] },
+        "held_out": { "enum": ["allowed", "loopback_only"], "description": "Whether the cases of a held-out folder may be given to it, or only to a loopback address (PRF-BLD-005)." },
+        "needs_configuration": { "type": "boolean", "description": "true: it cannot run until the user fills in its placeholders, such as a command or an address." }
+      },
+      "if": { "properties": { "sends_off_computer": { "const": "only_with_allow_remote" } } },
+      "then": { "properties": { "held_out": { "const": "loopback_only" }, "default_enabled": { "const": false } } }
+    }
+  }
+}
