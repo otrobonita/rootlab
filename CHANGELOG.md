@@ -22,6 +22,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 - **New: the published development set `rootplant-dev-v2`**, made with `v2.0.0` in bundle format 0.3, as a manifest in
   `datasets/published/dev-v2.json` and its bytes on Hugging Face. `rootplant-dev-v1` stays published, for old scores.
+- **New: adapters** (`adapters/`). `run_adapter.py` runs DoWhy GCM, causal-learn PC, EconML Double ML or BARO-style SciPy tests
+  on the table of each case, or a function of your own; `cli-adapter.mjs` runs any command and `http-adapter.mjs` asks a service
+  on loopback. Each writes one answer per case, stops a case that runs too long and marks it `error`, and goes on.
+  `adapters/registry.json` lists them all, with the baseline, for an interface that turns each on or off.
 - **`rootproof prepare` writes `tabular.json` too.** `--projection` takes `otlp`, `tabular` or `both`, and is `both` unless given;
   it was `otlp`. The telemetry files are the same bytes as before.
 - **New: `rootproof baseline`** answers every case of a blind folder by Spearman's rank correlation over the components upstream

@@ -1,13 +1,13 @@
 # Adapters
 
-Step 4 of [next-steps.md](next-steps.md). Draft.
+Step 4 of [next-steps.md](next-steps.md). The first adapters are built: [`adapters/README.md`](../adapters/README.md).
 
 ## What it is for
 
 A root-cause library does not write answers in Rootlab's format. An adapter runs one library on one bundle, gives it what a fair
 test allows, and turns what it says into an answer (`schema/answer.schema.json`) that the scorer can score.
 
-## Requirements (draft)
+## Requirements
 
 | ID | Requirement |
 | --- | --- |
@@ -23,11 +23,12 @@ test allows, and turns what it says into an answer (`schema/answer.schema.json`)
 | AD-010 | An adapter for a hosted product sends telemetry off the computer. It MUST do so only with `--allow-remote`, MUST refuse a blind folder marked `held_out` (`rootproof-spec.md`, PRF-BLD-005), and MUST read the product's keys from the environment and never write them into an answer, a setting or a log. |
 | AD-011 | It MUST send each case apart from the others, under a scope of its own in the product (an environment, a project or a tag with the `bundle_id`), so that one case's telemetry does not change another's answer. When the product refuses old times, the adapter shifts every time of a case by one offset, keeps the order and the gaps, and writes the shift in `adapter.settings`. |
 | AD-012 | It MUST write down which of the product's features and API it reads, how long it waits for a finding, and how a finding becomes a suspect (AD-004). No finding within the wait is `nothing_found`; telemetry that was not taken in is `error`. |
+| AD-013 | Every adapter MUST have an entry in `adapters/registry.json`, valid against `adapters/registry.schema.json`, with a stable `id`, its command, what it reads, its `prior_mode` and default settings, whether it is on by default, and what it may send off the computer. An entry that can send a case off the computer MUST be off by default and loopback only for a held-out folder. |
 
 ## Open questions
 
-1. **Which libraries first.** The first adapters should cover libraries whose licence allows running them and publishing the result.
-   A library under a licence that does not allow it may still be run privately.
+1. **Which libraries first.** Decided: DoWhy, causal-learn, EconML and SciPy, all under MIT or BSD licences that allow running
+   them and publishing the result. A library under a licence that does not allow it may still be run privately.
 2. **Where adapters live.** Decided: in `adapters/` of this repository, one folder each (`AGENTS.md`).
 3. **Languages.** Many libraries are in Python. An adapter is then a Python program, run apart from the scorer, which only reads
    its answers.

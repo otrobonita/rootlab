@@ -91,13 +91,16 @@ history check pass. A pull request for phase A is opened, reviewed and merged be
     with ties, the t p-value and Benjamini-Hochberg against figures worked by hand; answers valid against the schema.
   - Check: `npm run verify:fast`
 
-- [ ] **Task 9. Adapters (`AD-001..012`)**
-  - Scope: `adapters/README.md`, `adapters/node/{cli-adapter,http-adapter}.mjs`,
-    `adapters/python/{requirements.txt,run_adapter.py,tests/test_adapters.py}`, `rootproof/tests/external-adapters.test.ts`.
-  - [ ] Failing tests first: a time-out stops the child and writes `error` (PRF-ACC-009); the HTTP adapter refuses an address
+- [x] **Task 9. Adapters (`AD-001..013`)**
+  - Scope: `adapters/README.md`, `adapters/node/{cli-adapter,http-adapter,common}.mjs`,
+    `adapters/python/{requirements.txt,run_adapter.py,tests/test_adapters.py}`, `adapters/registry{,.schema}.json`,
+    `rootproof/tests/{external-adapters,adapter-registry}.test.ts`.
+  - [x] Failing tests first: a time-out stops the child and writes `error` (PRF-ACC-009); the HTTP adapter refuses an address
     that is not loopback without `--allow-remote`, and any such address for a held-out folder (PRF-ACC-010); the Python methods
     write valid answers with a fixed seed, `prior_mode` and `tabular_version`.
-  - [ ] No adapter imports `rootproof/src/core/scorer.ts`.
+  - [x] No adapter imports `rootproof/src/core/scorer.ts`, nor anything else of `rootproof/src`.
+  - [x] Added by the owner: a fourth method, `econml-dml`, and a registry that an interface reads to turn each adapter on
+    or off (AD-013).
   - Check: `npm run verify:fast`, and `pytest ../adapters/python/tests` with Python 3.11+ and the packages, or the reason it
     was skipped.
 

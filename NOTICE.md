@@ -6,6 +6,7 @@ Rootlab is © 2026 Jesper Karlsson (aka Otrobonita) and is licensed under the Ap
 |---|---|---|
 | `schema/` | Apache-2.0 | [schema/NOTICE](schema/NOTICE) |
 | `rootplant/` | Apache-2.0 | [rootplant/NOTICE.md](rootplant/NOTICE.md) lists every package that the built app bundles, with its own licence |
+| `adapters/` | Apache-2.0 | none bundled. The Python adapter's packages are installed by the user from `adapters/python/requirements.txt`, each under its own licence: DoWhy, EconML, causal-learn, jsonschema and pytest MIT; NumPy, SciPy, pandas, NetworkX and scikit-learn BSD-3-Clause |
 | `datasets/` | The manifests are Apache-2.0. The published datasets are CC BY 4.0, stated on each dataset card. | none |
 
 The two typefaces of the Rootplant app are under the SIL Open Font License 1.1 and keep that licence. Their text travels with
