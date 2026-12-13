@@ -130,7 +130,7 @@ export interface Row {
 /** A scorecard (scorecard.schema.json 0.1). */
 export interface Scorecard {
   scorecard_version: '0.1';
-  scoring_version: '0.2';
+  scoring_version: '0.3';
   answer_version: '0.1';
   tool: Named;
   adapter: Named | null;

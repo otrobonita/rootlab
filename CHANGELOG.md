@@ -13,12 +13,22 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **Changed: the scoring rules, `scoring_version` 0.3** (`schema/scoring.md` section 3). A suspect's name with a colon that is in
+  no set whole, such as `agent:kyc_agent`, is looked up by the part after the colon too, in the cause service, path and decoy sets
+  but not the cause set. Before, a tool that names components with their kind was never counted as misled or on the path. AC@1,
+  AC@3 and MRR do not change; service AC, on the path, misled and other may. `scorecard.schema.json` and
+  `comparison.schema.json` now require `"0.3"`, and a scorecard of 0.2 is not compared with one of 0.3.
+
 ### Tools
 
 - **New: the reference board for `rootplant-dev-v2`** (`results/`, `docs/board.html`). Scorecards of the reference baseline,
   BARO-style SciPy tests, causal-learn PC, DoWhy GCM and EconML Double ML on the whole set and on its fixed sample, a comparison
   in tiers for each, and the commands to make every one again. `scripts/board.mjs` makes the page from `results/`, and
   `npm run verify` fails when the two disagree.
+- **New: "What it shows" on the board**, sentences made from the scorecards alone: which methods share the top tier, where
+  one method's interval lies above every other's, and which fault types no method finds.
 - **New: the fixed sample `rootplant-dev-v2-sample`**, 30 bundles of `rootplant-dev-v2` chosen by the seed 2026
   (`datasets/published/dev-v2-sample.json`). `scripts/fixed-sample.mjs` chooses a sample from a manifest alone, and copies it
   out of a folder of the whole set with each hash checked.

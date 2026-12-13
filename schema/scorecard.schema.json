@@ -8,7 +8,7 @@
   "required": ["scorecard_version", "scoring_version", "answer_version", "tool", "scorer", "bundles_provenance", "dataset", "totals"],
   "properties": {
     "scorecard_version": { "const": "0.1" },
-    "scoring_version": { "const": "0.2" },
+    "scoring_version": { "const": "0.3" },
     "answer_version": { "const": "0.1" },
     "tool": { "$ref": "#/$defs/Named" },
     "adapter": { "anyOf": [{ "$ref": "#/$defs/Named" }, { "type": "null" }] },

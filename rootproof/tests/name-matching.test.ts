@@ -50,6 +50,19 @@ describe('names', () => {
     expect(rankAnswer(nameSets(key), found('risk_model_canary', 'x'))).toEqual({ rank: null, service_rank: null, first_suspect: 'decoy' });
   });
 
+  it('looks a name with a kind up by its bare part too, in every set but the cause (0.3)', () => {
+    const sets = nameSets(key);
+    expect(rankAnswer(sets, found('agent:kyc_agent'))).toEqual({ rank: null, service_rank: 1, first_suspect: 'cause_service' });
+    expect(rankAnswer(sets, found('agent:policy_agent')).first_suspect).toBe('path');
+    expect(rankAnswer(sets, found('agent:risk_agent')).first_suspect).toBe('decoy');
+    expect(rankAnswer(sets, found('agent:sanctions_list_sync', 'tool:sanctions_list_sync'))).toEqual({
+      rank: 2,
+      service_rank: 2,
+      first_suspect: 'other',
+    });
+    expect(rankAnswer(sets, found('agent:nobody')).first_suspect).toBe('other');
+  });
+
   it('gives the status as the first suspect when there is none', () => {
     expect(rankAnswer(nameSets(key), { status: 'nothing_found', suspects: [] }).first_suspect).toBe('nothing_found');
     expect(rankAnswer(nameSets(key), { status: 'error', suspects: [] }).first_suspect).toBe('error');

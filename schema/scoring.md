@@ -1,6 +1,6 @@
 # Scoring an answer against a bundle
 
-Version 0.2 of the rules. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
+Version 0.3 of the rules. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
 
 A tool that looks for causes reads a bundle and answers. This document says how that answer is written down
 (`answer.schema.json`) and how it is scored against the bundle's answer key (`ground-truth.json`, `bundle-format.md`), so that
@@ -66,7 +66,12 @@ From the answer key the scorer takes these names, each normalised:
 | **Path** | For each hop of `chain`: its `agent`, `step` and `service` |
 | **Decoy** | For each item of `decoys`: its `service` and its `decoy_id` |
 
-A name in more than one set belongs to the first set of this order: cause, cause service, path, decoy. A name in no set is
+A name in more than one set belongs to the first set of this order: cause, cause service, path, decoy.
+
+A suspect's name is looked up whole first. A name in no set that holds a colon, such as `agent:kyc_agent`, is looked up again by
+the part after its first colon (`kyc_agent`): there it can be in the cause service, path or decoy set, but not in the cause set,
+because the cause is matched only by its origin, with its own kind, or by its bare name. So `agent:kyc_agent` matches the service
+`kyc-agent`, while `agent:sanctions_list_sync` does not match the origin `tool:sanctions_list_sync`. A name found in neither way is
 **other**.
 
 The cause is the planted origin, not the service it ran in, because a service may hold the cause and the first step of the path
@@ -131,7 +136,7 @@ Every split says its `n`. A split with few bundles is shown, not hidden: its int
 
 The scorer writes one scorecard as JSON and the same figures as Markdown. It holds:
 
-- `scoring_version` (`"0.2"`) and `answer_version`;
+- `scoring_version` (`"0.3"`) and `answer_version`;
 - the tool: `tool.name`, `tool.version` and `tool.settings`, and the adapter that ran it (`adapter`) when there is one;
 - the scorer: its name and version;
 - what made the bundles: the Rootplant versions in their manifests, and `version` and `args` of `index.json` when there is one;
@@ -160,10 +165,16 @@ list of answers that do not fit. The name of a held-out set MUST NOT name a faul
 
 ## 8. Against what
 
-A figure alone says little. A scorecard SHOULD be read beside a baseline scored by these rules on the same bundles. Version 0.2
+A figure alone says little. A scorecard SHOULD be read beside a baseline scored by these rules on the same bundles. Version 0.3
 does not define a baseline.
 
 ## 9. Versions
 
 `scoring_version` and `answer_version` are in the data, because whoever reads a scorecard later has no repository to ask. Below 1.0
 a rule or a name may still change, and a scorecard is compared only with one of the same `scoring_version`.
+
+- **0.3**: a suspect's name with a colon that is in no set whole is looked up by the part after the colon too, in every set but
+  the cause (section 3). Before, `agent:kyc_agent` never matched a service, a hop or a decoy, so misled and on the path read 0
+  for a tool that names components with their kind. AC@1, AC@3 and MRR do not change; service AC, on the path, misled and other
+  may.
+- **0.2**: the first version published.

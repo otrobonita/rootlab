@@ -9,7 +9,7 @@
   "properties": {
     "comparison_version": { "const": "0.1" },
     "scoring_version": {
-      "const": "0.2",
+      "const": "0.3",
       "description": "The version of scoring.md every scorecard compared was scored by. Scorecards of different versions are never compared."
     },
     "bundles_sha256": {
