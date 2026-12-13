@@ -13,6 +13,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.0.0 — 2026-12-13
+
+Vendor-neutral traces: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.0.0).
+
 ### Formats and rules
 
 - **Schema ids under the app's own host.** The `$id` of every schema in `schema/`, and the `$schema` of the taxonomy, is now

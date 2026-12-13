@@ -96,7 +96,7 @@ version beside it, so name the release tag or the commit you used, and for a dat
   author = {Karlsson, Jesper},
   title  = {Rootlab: open tools for testing root-cause analysis on AI agent traces},
   url    = {https://github.com/otrobonita/rootlab},
-  note   = {Release v1.1.0}
+  note   = {Release v2.0.0}
 }
 ```
 
