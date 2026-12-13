@@ -27,6 +27,8 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   BARO-style SciPy tests, causal-learn PC, DoWhy GCM and EconML Double ML on the whole set and on its fixed sample, a comparison
   in tiers for each, and the commands to make every one again. `scripts/board.mjs` makes the page from `results/`, and
   `npm run verify` fails when the two disagree.
+- **New: "What it shows" on the board**, sentences made from the scorecards alone: which methods share the top tier, where
+  one method's interval lies above every other's, and which fault types no method finds.
 - **New: the fixed sample `rootplant-dev-v2-sample`**, 30 bundles of `rootplant-dev-v2` chosen by the seed 2026
   (`datasets/published/dev-v2-sample.json`). `scripts/fixed-sample.mjs` chooses a sample from a manifest alone, and copies it
   out of a folder of the whole set with each hash checked.

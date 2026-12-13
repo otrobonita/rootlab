@@ -26,6 +26,65 @@ function share(s) {
   return `<td class="num"><b>${pct(s.share)} %</b><br><small>${s.count}/${s.total}, ${pct(s.wilson_95[0])}–${pct(s.wilson_95[1])}</small></td>`;
 }
 
+// What a split is called in a sentence
+const SPLIT_TEXT = {
+  by_fault_type: (k) => `the fault type <code>${esc(k)}</code>`,
+  by_path_length: (k) => `a cause ${esc(k)} ${k === '1' ? 'step' : 'steps'} from the outcome`,
+  by_noise: (k) => `${esc(k)} telemetry`,
+  by_size: (k) => `${esc(k)} flows a bundle`,
+  by_template: (k) => `the <code>${esc(k)}</code> template`,
+};
+
+// One method stands apart only where its interval lies wholly above, or below, every other's
+function apart(rows, pick) {
+  const xs = rows.map((r) => ({ r, s: pick(r.card) })).filter((x) => x.s && x.s.total > 0);
+  if (xs.length < 2) return null;
+  xs.sort((a, b) => b.s.count - a.s.count);
+  const [top, ...rest] = xs;
+  return rest.every((x) => top.s.wilson_95[0] > x.s.wilson_95[1]) ? top : null;
+}
+
+// "What it shows", made from the scorecards alone, so that it cannot say more than they do
+function summary(rows, tiersAc1, scoringVersion, scope) {
+  const name = (r) => esc(titleOf(r.id));
+  const top = tiersAc1[0].labels.map((l) => rows.find((r) => r.label === l)).filter(Boolean);
+  const baseline = rows.find((r) => r.id === 'rootproof-baseline');
+  const lines = [];
+  lines.push(
+    top.length > 1
+      ? `Over ${scope}, ${top.map(name).join(', ').replace(/, ([^,]*)$/, ' and $1')} share the top tier of AC@1: none is shown to find the cause more often than another.${baseline && top.includes(baseline) ? ' No method is shown to do better than the reference baseline.' : ''}`
+      : `Over ${scope}, ${name(top[0])} alone is in the top tier of AC@1.`,
+  );
+  const splits = rows[0].card.splits;
+  const standOut = [];
+  const none = [];
+  for (const [split, text] of Object.entries(SPLIT_TEXT)) {
+    for (const key of Object.keys(splits[split] ?? {})) {
+      const pick = (card) => card.splits[split]?.[key]?.with_cause?.ac_at_1;
+      const n = pick(rows[0].card)?.total ?? 0;
+      if (n === 0) continue;
+      const won = apart(rows, pick);
+      if (won) standOut.push(`${text(key)}: ${name(won.r)} ${won.s.count} of ${n}, every other method at most ${Math.max(...rows.filter((r) => r !== won.r).map((r) => pick(r.card)?.count ?? 0))}`);
+      if ((split === 'by_fault_type' || split === 'by_path_length') && rows.every((r) => (pick(r.card)?.count ?? 0) === 0)) {
+        none.push(split === 'by_fault_type' ? `<code>${esc(key)}</code>` : `a cause ${esc(key)} steps away`);
+      }
+    }
+  }
+  const misled = scoringVersion === '0.2' ? null : apart(rows, (card) => card.totals.with_cause.misled);
+  const items = [
+    ...(standOut.length ? [`<li>Where one method stands apart, its interval above every other's:<ul>${standOut.map((t) => `<li>${t}</li>`).join('')}</ul></li>`] : []),
+    ...(none.length ? [`<li>Found by no method in any case: ${none.join(', ')}.</li>`] : []),
+    ...(misled ? [`<li>${name(misled.r)} names a decoy first in ${misled.s.count} of ${misled.s.total} cases, more often than any other method.</li>`] : []),
+  ];
+  if (!standOut.length) items.unshift('<li>No method stands apart in any split: every interval overlaps another.</li>');
+  return `<h3>What it shows</h3>
+<p>${lines.join(' ')}</p>
+<ul>
+${items.join('\n')}
+</ul>
+<p><small>Made from the scorecards below by <code>scripts/board.mjs</code>. These are synthetic traces with a cause planted on purpose: the figures say how a method does on this set, not how a product does in production. A split has few cases, so only a difference whose intervals do not touch is named.</small></p>`;
+}
+
 function setSection(set) {
   const dir = path.join(results, set.id);
   const comparison = read(path.join(dir, 'comparison.json'));
@@ -72,6 +131,7 @@ function setSection(set) {
   <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/${esc(set.id)}.json"><code>datasets/published/${esc(set.id)}.json</code></a>, bytes on <a href="${esc(set.huggingface)}">Hugging Face</a></dd>
 </dl>
 ${set.warning ? `<p class="note">${set.warning}</p>` : ''}
+${summary(rows, tiersAc1, comparison.scoring_version, set.scope)}
 <div class="wide"><table>
 <thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
 <tbody>
@@ -90,11 +150,13 @@ const SETS = [
   {
     id: 'dev-v2',
     title: 'The whole set: rootplant-dev-v2',
+    scope: 'the whole set',
     about: '234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause.',
   },
   {
     id: 'dev-v2-sample',
     title: 'The fixed sample: rootplant-dev-v2-sample',
+    scope: 'the sample',
     about: '30 bundles of <code>rootplant-dev-v2</code>, chosen by the published seed 2026 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a minute, to try a method before the whole set.',
     warning: 'The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.',
   },
