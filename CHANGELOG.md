@@ -7,19 +7,28 @@ person who runs the commands. A release is a tag `vX.Y.Z` of the whole repositor
 Each release has two parts. **Formats and rules** comes first, because a change there can change what a tool must write or what
 a score means: the bundle format, the answer format, the scoring rules, the scorecard and the comparison, each with its own
 version inside the data. **Tools** is everything else. A change that makes an older file or an older score unusable is marked
-**Breaking**.
+**Breaking**, and needs a major release, with one exception: while a format's own version is below 1.0 (the scoring rules, the
+scorecard, the comparison, the tabular projection), a change to it may come in a minor release. It is still marked
+**Breaking**, and says what to do with the older files.
 
 A change that touches a file in `schema/`, a command or a release file adds a line under *Unreleased* in the same pull request.
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.2.0 — 2026-12-14
+
+Decoys counted, and a reference board: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.2.0).
+
 ### Formats and rules
 
-- **Changed: the scoring rules, `scoring_version` 0.3** (`schema/scoring.md` section 3). A suspect's name with a colon that is in
+- **Breaking, below 1.0: the scoring rules, `scoring_version` 0.3** (`schema/scoring.md` section 3). A suspect's name with a colon that is in
   no set whole, such as `agent:kyc_agent`, is looked up by the part after the colon too, in the cause service, path and decoy sets
   but not the cause set. Before, a tool that names components with their kind was never counted as misled or on the path. AC@1,
   AC@3 and MRR do not change; service AC, on the path, misled and other may. `scorecard.schema.json` and
-  `comparison.schema.json` now require `"0.3"`, and a scorecard of 0.2 is not compared with one of 0.3.
+  `comparison.schema.json` now require `"0.3"`, and a scorecard of 0.2 is not compared with one of 0.3. To move a scorecard of
+  0.2, score its answers again: answers and bundles are unchanged.
 
 ### Tools
 
