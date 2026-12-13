@@ -73,7 +73,7 @@ function setSection(set) {
 </dl>
 ${set.warning ? `<p class="note">${set.warning}</p>` : ''}
 <div class="wide"><table>
-<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1</th><th class="num">AC@3</th><th class="num">MRR</th><th class="num">Nothing found</th><th class="num">Error</th><th class="num">False alarms</th></tr></thead>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
 <tbody>
 ${body}
 </tbody>
@@ -155,6 +155,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <b>AC@3</b>: the origin is among its first three suspects.</li>
   <li><b>MRR</b>, mean reciprocal rank: the mean of one over the origin's place in the method's list. First place gives 1,
   second 0.5, fourth 0.25, and an origin not named gives 0.</li>
+  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: nothing found, error and false alarms. On a negative
+  control no suspect is the right answer, so it is counted there as no false alarm.</li>
   <li><b>Nothing found</b>: the method named no suspect. <b>Error</b>: the method failed or ran out of time on the case.</li>
   <li><b>Misled</b> (the first suspect is a decoy) and <b>on the path</b> are left out. Scoring rules 0.2 match a decoy or a
   step of the chain by its service name only, and the methods name components as <code>agent:name</code>, so both read 0
