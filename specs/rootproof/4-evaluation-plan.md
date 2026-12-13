@@ -69,9 +69,9 @@ Script in a `reason` drawn as text in the app is PRF-ACC-011 in phase C.
 
 The two baseline gates do not contradict each other: the micro-fixture is fixed and must give `nothing_found`; on 234 bundles
 some false alarms are expected at a false discovery rate of 0.10, and 0.15 is the ceiling. Only the `shuffled` controls count:
-an `inert` control keeps the healthy relations between variables, which a correlation finds, and should (D-014). The
-development set is made by the commands and seeds of `rootplant-dev-v1`, which today's `prepare` refuses because it has no
-`bundle_id` in its manifest.
+an `inert` control keeps the healthy relations between variables, which a correlation finds, and should (D-014). `rootplant-dev-v1` cannot be used: today's `prepare` refuses it because
+its manifests have no `bundle_id`. `rootplant-dev-v2` has one. Its two folders, `clean/` and `noisy/`, are scored as one set,
+with one `index.json` that lists the bundles of both, so that the arm of each negative control is known.
 
 ## 6. Decision, at the end of each phase
 
