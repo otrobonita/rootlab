@@ -17,7 +17,7 @@ The words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119. Re
 app keep their IDs in their own specs (`SC-*`, `AD-*`, `RF-*`); this file adds `PRF-*` for what they share: the blind folder,
 the tabular projection, the scorecard schema, the command line and security. IDs are never reused.
 
-Rootproof is public and part of Rootlab. Tools are named as products under evaluation (`AGENTS.md`, "Tools are named as what is
+Rootproof is public and part of Rootlab. Tools are named as what is evaluated (`AGENTS.md`, "Tools are named as what is
 evaluated").
 
 ---
@@ -25,7 +25,7 @@ evaluated").
 ## 1. The work
 
 - **Problem.** Tools that look for root causes in agent and microservice telemetry, whether causal libraries (DoWhy,
-  causal-learn, BARO) or observability products (Datadog, Grafana, Langfuse), are evaluated with inputs that do not
+  causal-learn, BARO) or observability platforms (Datadog, Grafana, Langfuse), are evaluated with inputs that do not
   match, scripts of their own, averages without intervals, and no check of false alarms when nothing is wrong.
 - **Outcome.** A local package (`rootproof/`) and adapters that run apart from it (`adapters/`) that:
   1. prepare a **blind folder** from a set of Rootplant bundles, which holds the telemetry and the outcome to explain and
@@ -33,7 +33,7 @@ evaluated").
   2. score answers (`answer.schema.json`) by `scoring.md` into a **scorecard** that is the same bytes everywhere, as JSON valid
      against `scorecard.schema.json` and as Markdown (§4, §5);
   3. compare scorecards of one set, without ranking figures whose intervals overlap (§7, §8);
-  4. later, run a reference baseline and adapters for libraries and products (§6), and show it all in a browser app (§8).
+  4. later, run a reference baseline and adapters for libraries and platforms (§6), and show it all in a browser app (§8).
 
 ### 1.1 Three phases
 
@@ -56,17 +56,18 @@ scores any tool that writes answers; a scorecard SHOULD be read beside a baselin
 | `rootplant/` | Makes bundles and `index.json` | Scores answers or runs a tool |
 | Rootgarden (planned) | Shows a bundle's traces, its answer key on request, and answers laid over them | Owns scoring rules or compares tools |
 | `rootproof/` | The blind folder, the scorer, the baseline, the comparison, the command and the app | Runs a tool in the scorer's process (`SC-005`), imports Rootplant's generator (`SC-010`) or a tool's code, or scores by a rule not in `scoring.md` (`SC-001`, `RF-001`) |
-| `adapters/` | Programs that read a blind folder, run one library or product, and write answers | Read `ground-truth.json`, `scenario.yaml`, `index.json`, `manifest.json` or a file name that tells the fault (`CLI-003`, `AD-001`) |
+| `adapters/` | Programs that read a blind folder, run one library or platform, and write answers | Read `ground-truth.json`, `scenario.yaml`, `index.json`, `manifest.json` or a file name that tells the fault (`CLI-003`, `AD-001`) |
 
 ### 1.3 Not in scope
 
 - **A root-cause engine.** Apart from the baseline (`SC-007`), which has no parameters and is described in full, Rootproof finds
   no causes.
-- **A hosted service.** No accounts, no server, no collection of use, and no AI in Rootproof.
+- **Accounts and private data on a server.** No accounts, no collection of use, and no AI in Rootproof. A server may serve
+  published scorecards and run methods on synthetic sets ([ui-spec.md](ui-spec.md)).
 - **A trace viewer.** Spans and waterfalls are Rootgarden's. Rootproof shows figures, splits, rows and a link to Rootgarden
   (`RF-007`).
-- **Publishing a product's result against its terms.** Any product may be run and scored. A result is published only when the
-  product's terms allow it (`AGENTS.md`).
+- **Publishing a platform's result against its terms.** Any platform may be run and scored. A result is published only when the
+  platform's terms allow it (`AGENTS.md`).
 
 ---
 
@@ -96,7 +97,7 @@ times, so a ratio limit would refuse real bundles; a count of the bytes that com
 
 ## 3. The blind folder
 
-Products and causal libraries read different shapes of input. Products read OTLP JSON Lines (`traces.otlp.json`,
+Platforms and causal libraries read different shapes of input. Platforms read OTLP JSON Lines (`traces.otlp.json`,
 `logs.otlp.json`, `metrics.otlp.json`). Libraries read a table of variables per case, an outcome, and sometimes a graph.
 `rootproof prepare` writes both from the same bundles, and nothing else (`CLI-003`, `AD-001`).
 
@@ -444,7 +445,7 @@ has an entry in `adapters/registry.json` (AD-013), which an interface reads to l
 | `adapters/python/run_adapter.py --plugin <file.py>:<fn>` | Python 3.11+ | `tabular.json` or `traces.otlp.json` | A function `fn(case_dir, query) -> dict` of the user's (for example EconML or another PyWhy library); its answer is validated | the user's |
 | `adapters/node/cli-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Any command, such as a vendor's command line, once per case in a folder of its own, with `--timeout-ms` (`AD-003`) | `raw_otlp` |
 | `adapters/node/http-adapter.mjs` | Node.js 22+ | `traces.otlp.json`, `query.json` | Posts `{ bundle_id, target_outcome, traces_otlp_jsonl }` to an address on loopback (`--allow-remote` for any other) and validates the answer that comes back | `raw_otlp` |
-| `adapters/<product>/` | Node.js 22+ | `traces.otlp.json`, `query.json` | A hosted product, such as Datadog, Grafana or Langfuse: sends the case to the product's OTLP intake, reads its findings from its API, and maps them to suspects (`AD-010..012`) | `raw_otlp` |
+| `adapters/platforms/<name>/` | Node.js 22+ | `traces.otlp.json`, `query.json` | An observability platform, hosted or on this computer, such as Langfuse, Grafana or Datadog: sends the case to the platform's OTLP intake, reads its findings from its API, and maps them to suspects (`AD-010..012`) | `raw_otlp` |
 
 ---
 

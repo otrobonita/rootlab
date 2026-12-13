@@ -109,8 +109,8 @@ The baseline meets its gate on `rootplant-dev-v2`: 0 of 9 false alarms on the `s
 three in 127; it raises an alarm on all 9 `inert` controls, as D-014 expects.
 
 **End of phase B:** PRF-ACC-009..010 pass; the baseline meets the gate of [`4-evaluation-plan.md`](4-evaluation-plan.md) on
-`rootplant-dev-v2`. Adapters for hosted products (Datadog, Grafana, Langfuse) are tasks of their own after phase B, each once
-the product's terms are read (`AD-010..012`).
+`rootplant-dev-v2`. Adapters for observability platforms (Langfuse, Grafana, Datadog) are tasks of their own after phase B,
+by the rules of `AD-010..020`.
 
 ---
 

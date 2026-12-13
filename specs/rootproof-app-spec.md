@@ -21,7 +21,7 @@ a scorecard, and it scores nothing by rules of its own.
 | RF-006 | It MUST show the scorecards of one tool over its versions on the same set. |
 | RF-007 | It MUST go from a split or a row to the bundle in Rootgarden (step 3), with each tool's answer laid over it. |
 | RF-008 | For a held-out set it MUST show the totals only. |
-| RF-009 | It MUST run in the browser, without a server, and send nothing anywhere. |
+| RF-009 | It MUST run in the browser and send nothing anywhere. A server may serve the reference board beside it ([ui-spec.md](ui-spec.md) UI-050). |
 | RF-010 | Every share in a chart or a table MUST show its count (`k/n`), the share, and its 95 % Wilson interval. |
 | RF-011 | Tools whose intervals on a figure overlap MUST NOT get a rank number or a mark of winning. They are grouped in tiers: tools whose intervals overlap, directly or through another tool, share a tier, listed by name and marked as overlapping. |
 | RF-012 | It MUST refuse to lay two scorecards over each other when their `scoring_version` or `bundles_sha256` differ, and say which differs. |
@@ -29,7 +29,11 @@ a scorecard, and it scores nothing by rules of its own.
 
 ## Open questions
 
-1. **Naming other libraries.** Decided: a tool is named as a product under evaluation, open-source or commercial (`AGENTS.md`,
-   "Tools are named as what is evaluated"). A result for a product is published only when the product's terms allow it.
-2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. They may be two views of one
-   app.
+1. **Naming other libraries.** Decided: a tool is named as what is evaluated, open-source or commercial (`AGENTS.md`,
+   "Tools are named as what is evaluated"). A result for a platform is published only when the platform's terms allow it.
+2. **One app with Rootgarden or two.** Rootproof and Rootgarden read the same bundles and answers. Proposed: one site with
+   Rootplant, Rootgarden and Rootproof as three views, each with an entry of its own (`/plant`, `/garden`, `/proof`) and one
+   core: reading archives within the limits, the schemas, the workers that keep the key apart, the design system and the
+   security headers. A set then moves from Rootplant to Rootproof inside the browser, `RF-007` becomes a change of view, and
+   Rootgarden still opens any OpenTelemetry file at its own entry. Rootplant is at `rootplant.vercel.app` today, so the site
+   would move there or to an address shared by all three ([ui-spec.md](ui-spec.md)).

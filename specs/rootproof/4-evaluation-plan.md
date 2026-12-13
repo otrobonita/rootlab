@@ -50,7 +50,7 @@ Script in a `reason` drawn as text in the app is PRF-ACC-011 in phase C.
 - **`rootplant-dev-v2`:** 234 bundles on Hugging Face (CC-BY-4.0), pinned by the SHA-256 manifest
   [`datasets/published/dev-v2.json`](../../datasets/published/dev-v2.json). For scoring the baseline and the adapters end to end.
 - **Held-out sets** stay off Git and off every server (`datasets/held-out/`). They are not used to build, test or tune
-  anything (`AD-007`), and never given to an adapter for a hosted product (`AD-010`).
+  anything (`AD-007`), and never given to an adapter for a hosted platform (`AD-010`).
 
 ## 5. Gates
 

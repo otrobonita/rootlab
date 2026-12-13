@@ -15,7 +15,7 @@ Keywords MUST, MUST NOT, SHOULD and MAY follow RFC 2119. IDs are `CLI-<NNN>` and
 
 ## 1. Two tools, one style
 
-`rootplant` makes data: a scenario goes in, a bundle comes out. An analysis engine (such as a causal discovery library or an observability product's root-cause feature) answers: traces and an outcome go in, a finding comes out. They are two separate tools. Each is useful alone.
+`rootplant` makes data: a scenario goes in, a bundle comes out. An analysis engine (such as a causal discovery library or an observability platform's root-cause feature) answers: traces and an outcome go in, a finding comes out. They are two separate tools. Each is useful alone.
 
 | ID | Rule |
 |---|---|

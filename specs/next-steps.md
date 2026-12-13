@@ -27,7 +27,7 @@ Rootproof against them.
 | 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Phase A done: the command; baseline next |
 | 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md) | Draft |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |
-| 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md) | Draft |
+| 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md), [ui-spec.md](ui-spec.md) | Draft |
 | 6 | **Public results** | Versioned sets with baseline scorecards and the exact runs to make them again | [public-results-spec.md](public-results-spec.md) | Draft |
 | 7 | **Real traces** | Traces from real systems with a cause that people reviewed, licensed and safe to share | [real-traces-spec.md](real-traces-spec.md) | Draft |
 
@@ -58,6 +58,7 @@ learns the key learns the benchmark, not root-cause analysis.
 
 ## Rules for every step
 
-- Everything runs on the reader's computer, without a server and without AI, like Rootplant.
+- Everything runs without AI, and anything private on the reader's computer. A server may show published results and run
+  methods on synthetic sets ([ui-spec.md](ui-spec.md)).
 - Rootlab imports nothing from any tool it evaluates and describes nothing of how one works inside (`AGENTS.md`).
 - A held-out set never shows more than its totals (`datasets/held-out/`).
