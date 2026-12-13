@@ -1,0 +1,29 @@
+{
+  "name": "rootlab",
+  "version": "0.0.0",
+  "description": "One command for Rootlab: make OpenTelemetry traces of AI agents with a planted root cause, hide the answer key, and score root-cause analysis by public rules.",
+  "license": "Apache-2.0",
+  "author": "Jesper Karlsson (aka Otrobonita)",
+  "homepage": "https://otrobonita.github.io/rootlab/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/otrobonita/rootlab.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/otrobonita/rootlab/issues",
+  "keywords": ["root-cause-analysis", "opentelemetry", "benchmark", "ai-agents", "observability", "traces"],
+  "type": "module",
+  "bin": {
+    "rootlab": "bin/rootlab.mjs",
+    "rl": "bin/rootlab.mjs"
+  },
+  "files": ["bin", "dist", "README.md"],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/rootlab.test.mjs",
+    "prepublishOnly": "node scripts/build.mjs --release && node --test tests/rootlab.test.mjs"
+  }
+}

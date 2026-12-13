@@ -94,4 +94,12 @@ export async function runShell({ version, load, close = async () => {} }) {
   // how long the work took is told on standard error only, so the result stays the same bytes each time (CLI-023)
   if (written > 0 && !quiet) process.stderr.write(`rootplant: wrote ${written} ${written === 1 ? 'file' : 'files'} in ${((Date.now() - started) / 1000).toFixed(1)} s\n`);
   process.exitCode = output.exitCode;
+  // When the command did its work, one line that names the rootlab verb to use instead (specs/rootlab-cli-spec.md RLC-041).
+  // Not after an error, which stays one line (CLI-032), not when rootlab started this process, and not with --quiet, --json,
+  // --help or --version.
+  const verb = process.argv[2];
+  const plain = !['--quiet', '--json', '--help', '-h', '--version'].some((f) => process.argv.includes(f));
+  if (output.exitCode === 0 && plain && verb !== undefined && !verb.startsWith('-') && process.env.ROOTLAB_DISPATCH !== '1') {
+    process.stderr.write(`rootplant: "rootlab ${verb}" does the same; rootplant.mjs goes away in v3.0.0.\n`);
+  }
 }

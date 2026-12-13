@@ -8,7 +8,7 @@
   "scripts": {
     "setup": "npm ci --ignore-scripts --prefix rootplant && npm ci --ignore-scripts --prefix rootproof",
     "check:repo": "node scripts/check-repo.mjs",
-    "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof",
-    "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof"
+    "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof && npm test --prefix cli",
+    "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof && npm run build --prefix cli && npm test --prefix cli"
   }
 }

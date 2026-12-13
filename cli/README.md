@@ -1,0 +1,47 @@
+# rootlab
+
+One command for [Rootlab](https://github.com/otrobonita/rootlab): open tools for testing root-cause analysis on AI agent
+traces. Make OpenTelemetry traces with a planted root cause, hide the answer key, let a tool answer, and score the answers by
+public rules. `rl` is the same command.
+
+```
+npm install -g rootlab
+rootlab list faults
+rootlab suite --templates credit --faults stale_cache --seeds 31,32 --sizes 200 --out set1
+rootlab prepare --bundles set1 --out blind
+rootlab baseline --blind blind --out answers
+rootlab score --bundles set1 --answers answers --out card
+```
+
+It needs Node.js 22.12 or later, and nothing else: no dependencies, no install scripts, no network.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `list <kind>` | What can be chosen or read: templates, faults, presets, decoys, signals, annotations, realism, formats, arms; metrics, splits, baselines |
+| `scenario` | Prints the scenario the flags give, as YAML |
+| `generate` | Makes one bundle, validated, with its answer key |
+| `suite` | Makes a folder of bundles, negative controls and an index |
+| `validate <path>` | Checks a bundle, a bundle folder, an answer, a folder of answers, a scorecard or a comparison |
+| `schema <name>` | Prints a published JSON Schema |
+| `prepare` | Writes the blind folder a tool reads |
+| `baseline` | Answers every case of a blind folder with the reference baseline |
+| `score` | Scores answers against bundles and writes a scorecard |
+| `compare` | Compares scorecards of one set, in tiers, without rank |
+| `help [command]` | The same as `--help` |
+
+`rootlab <command> --help` lists the flags of a command, with an example.
+
+## How it is built
+
+`rootlab` is a thin dispatcher. It starts the part that owns a command, Rootplant (which makes bundles and their answer key)
+or Rootproof (which scores), as a process of its own. The two parts share no code, so the scorer can never read the
+generator, and bundles made by any program can be scored. The spec is
+[specs/rootlab-cli-spec.md](https://github.com/otrobonita/rootlab/blob/main/specs/rootlab-cli-spec.md).
+
+From a checkout of the repository, `node cli/bin/rootlab.mjs` runs the same command on the source.
+
+## Licence
+
+Apache-2.0. Maintained by Jesper Karlsson (aka Otrobonita).

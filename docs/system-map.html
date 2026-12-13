@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-13',
-  commit: 'after v2.0.0, adapters',
+  commit: 'after v2.0.0, the rootlab command',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -125,7 +125,7 @@ const MAP = {
       { id: 'left', kind: 'col', children: [
         { id: 'whoz', title: 'People', children: [
           { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.vercel.app</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
-          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootplant.mjs</code>, one file from a release, or a checkout', '<code>rootproof.mjs</code> the same way, from <code>v1.1.0</code> on', 'Scripts and CI pipelines, with <code>--json</code>'] },
+          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootlab</code>, also <code>rl</code>, from npm: one command for both parts', '<code>rootplant.mjs</code> and <code>rootproof.mjs</code>, one file each from a release, until <code>v3.0.0</code>', 'Scripts and CI pipelines, with <code>--json</code>'] },
         ] },
         { id: 'toolz', title: 'Under test', children: [
           { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or platform', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
@@ -184,7 +184,7 @@ const MAP = {
 
   flows: [
     { n: 1,  from: 'people',    to: 'rp-ui',     kind: 'people',  label: 'Design', detail: 'A person sets a scenario in the app: industry, fault, size, seed.' },
-    { n: 2,  from: 'cli',       to: 'rp-cli',    kind: 'people',  label: 'Commands', detail: '<code>rootplant generate</code> or <code>suite</code> with the same scenario flags.' },
+    { n: 2,  from: 'cli',       to: 'rp-cli',    kind: 'people',  label: 'Commands', detail: '<code>rootlab generate</code> or <code>suite</code> with the same scenario flags; <code>rootlab</code> starts Rootplant in a process of its own.' },
     { n: 3,  from: 'rp-ui',     to: 'rp-worker', kind: 'bundle',  label: 'Generate', detail: 'The worker builds and validates the bundle; the page stays responsive.' },
     { n: 4,  from: 'rp-core@right', to: 'bundle@left', kind: 'bundle', label: 'Bundle', detail: 'One <code>.zip</code> per case; the same scenario and seed give the same bytes.' },
     { n: 5,  from: 'rp-send@bottom', to: 'ord@left', kind: 'bundle', label: 'Traces only', detail: 'Send gives a trace gateway the traces as OTLP/JSON; the key stays in the page.' },
@@ -204,19 +204,18 @@ const MAP = {
   ],
 
   registers: [
-    { title: 'Commands', note: 'Every verb takes <code>--json</code>. Exit 0: done. Exit 1: the input was read and a check failed. Exit 2: a wrong flag or input before any work.', cols: ['Command', 'What it does'], rows: [
-      ['rootplant list', 'Templates, fault types, industries, formats'],
-      ['rootplant scenario', 'Writes a scenario from flags'],
-      ['rootplant generate', 'One bundle; <code>--twin</code> adds the counterfactual run'],
-      ['rootplant suite', 'Many bundles: templates × faults × seeds × sizes'],
-      ['rootplant validate', 'Levels 1 and 2 on zips or a folder'],
-      ['rootplant schema', 'Prints a published schema'],
-      ['rootproof list', 'Metrics, splits, baselines'],
-      ['rootproof prepare', 'Bundles in, a blind folder out'],
-      ['rootproof baseline', 'A blind folder in, the answers of the reference baseline out'],
-      ['rootproof score', 'Bundles and answers in, a scorecard out'],
-      ['rootproof compare', 'Scorecards in, tiers out'],
-      ['rootproof validate', 'Answers, scorecards and comparisons against their schemas'],
+    { title: 'Commands', note: '<code>rootlab</code>, also <code>rl</code>, starts Rootplant or Rootproof as a process of its own; <code>rootplant.mjs</code> and <code>rootproof.mjs</code> stay until <code>v3.0.0</code>. Every verb takes <code>--json</code>. Exit 0: done. Exit 1: the input was read and a check failed. Exit 2: a wrong flag or input before any work.', cols: ['Command', 'What it does'], rows: [
+      ['rootlab list', 'Templates, fault types, formats; metrics, splits, baselines'],
+      ['rootlab scenario', 'Writes a scenario from flags'],
+      ['rootlab generate', 'One bundle; <code>--twin</code> adds the counterfactual run'],
+      ['rootlab suite', 'Many bundles: templates × faults × seeds × sizes'],
+      ['rootlab validate', 'Bundles at levels 1 and 2; answers, scorecards, comparisons by schema'],
+      ['rootlab schema', 'Prints a published schema'],
+      ['rootlab prepare', 'Bundles in, a blind folder out'],
+      ['rootlab baseline', 'A blind folder in, the answers of the reference baseline out'],
+      ['rootlab score', 'Bundles and answers in, a scorecard out'],
+      ['rootlab compare', 'Scorecards in, tiers out'],
+      ['rootlab help', 'The same as <code>--help</code>'],
     ] },
     { title: 'Formats and their versions', note: 'A version lives in the data, never in a tag, so a file says what it is without Git.', cols: ['Format', 'Version', 'Schema'], rows: [
       ['Scoring rules', '0.2', '<code>scoring.md</code>; below 1.0 a rule may still change'],
@@ -245,7 +244,8 @@ const MAP = {
     ] },
     { title: 'Versions and releases', cols: ['What', 'How'], rows: [
       ['A release', 'A signed tag <code>vX.Y.Z</code> on <code>main</code>, placed by the owner; a release of all of Rootlab'],
-      ['A version', 'From Git: the release tag, or the short commit id; nothing typed by hand'],
+      ['A version', 'From Git: the release tag, or the short commit id; nothing typed by hand, but the npm package\'s, which must equal the tag'],
+      ['On npm', '<code>rootlab</code>, published by the owner from a clean checkout of the tag; the same two files as the release'],
       ['In a bundle', 'Rootplant\'s version in the manifest, the bundle id and the file name'],
       ['In a scorecard', '<code>scorer.version</code>, and the generator versions of the set'],
       ['v1.0.0', '2026-12-07: Rootplant, before Rootproof'],
@@ -258,6 +258,7 @@ const MAP = {
       ['specs/next-steps.md', 'The seven steps and where each stands'],
       ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
       ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
+      ['specs/rootlab-cli-spec.md', 'The <code>rootlab</code> command and its npm package'],
       ['specs/rootproof/5-decisions.md', 'Rules decided outside the spec while building'],
       ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],
       ['examples/python/first-scorecard.ipynb', 'From bundles to a scorecard in Python: an example, not an adapter and not a result'],

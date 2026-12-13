@@ -19,7 +19,7 @@ Keywords MUST, MUST NOT, SHOULD and MAY follow RFC 2119. IDs are `CLI-<NNN>` and
 
 | ID | Rule |
 |---|---|
-| CLI-001 | The two tools MUST NOT share code, a package or a binary. What they share is this page. |
+| CLI-001 | The two tools MUST NOT share code. They MAY ship in one package only behind a dispatcher that imports neither and starts each in a process of its own (`specs/rootlab-cli-spec.md` RLC-020..022). What they share is this page. |
 | CLI-002 | The only thing that passes between them is files in the formats of §6. Neither tool calls the other. |
 | CLI-003 | **The answer key stays on one side.** A command that analyses MUST read only telemetry (`traces.otlp.json`, and logs and metrics where present). It MUST NOT open `ground-truth.json`, `scenario.yaml`, `manifest.json` or an index file, and MUST NOT use the name of a file as input to the analysis. Only a command whose purpose is scoring MAY read the answer key, and its help text MUST say that it does. |
 
