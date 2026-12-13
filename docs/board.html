@@ -53,12 +53,12 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <b>AC@3</b>: the origin is among its first three suspects.</li>
   <li><b>MRR</b>, mean reciprocal rank: the mean of one over the origin's place in the method's list. First place gives 1,
   second 0.5, fourth 0.25, and an origin not named gives 0.</li>
-  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: nothing found, error and false alarms. On a negative
+  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: misled, nothing found, error and false alarms. On a negative
   control no suspect is the right answer, so it is counted there as no false alarm.</li>
   <li><b>Nothing found</b>: the method named no suspect. <b>Error</b>: the method failed or ran out of time on the case.</li>
-  <li><b>Misled</b> (the first suspect is a decoy) and <b>on the path</b> are left out. Scoring rules 0.2 match a decoy or a
-  step of the chain by its service name only, and the methods name components as <code>agent:name</code>, so both read 0
-  whatever a method does. The cause is matched in both forms, so AC@1, AC@3 and MRR are right.</li>
+  <li><b>On the path</b>: the first suspect is a step of the chain between the cause and the outcome, not the cause itself.
+  Near, but not it; it has no arrow, because it says where a method looks, not how well. <b>Misled</b>: the first suspect is a
+  decoy, a component made to look wrong on purpose in the same window, that did not cause the outcome.</li>
   <li><b>False alarms</b> count the negative controls, which have no cause, where the method still named a suspect.</li>
   <li>Small text is the count and the 95 % Wilson interval: the range the true share most likely lies in, given how few cases
   there are. It stays right when cases are few or a share is near 0 or 100 %. Methods whose intervals of AC@1 overlap share a <b>tier</b>: none
@@ -73,7 +73,7 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 <dl class="facts">
   <dt>Set</dt><dd><code>rootplant-dev-v2</code>, public, 234 bundles, made by Rootplant 2.0.0</dd>
   <dt>Hash of the set</dt><dd><code>2cbfa703086879c3cebc6648b8cf9fb874c229b624d88981519fc6eb8b4b2a69</code></dd>
-  <dt>Scored by</dt><dd>Rootproof 2.1.0, scoring rules 0.2</dd>
+  <dt>Scored by</dt><dd>Rootproof 2.2.0, scoring rules 0.3</dd>
   <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/dev-v2.json"><code>datasets/published/dev-v2.json</code></a>, bytes on <a href="https://huggingface.co/datasets/Otrobonita/rootplant-dev-v2">Hugging Face</a></dd>
 </dl>
 
@@ -82,10 +82,11 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 <ul>
 <li>Where one method stands apart, its interval above every other's:<ul><li>the fault type <code>prompt_injection</code>: DoWhy GCM 9 of 9, every other method at most 0</li><li>the fault type <code>tool_timeout</code>: DoWhy GCM 9 of 9, every other method at most 0</li><li>a cause 3 steps from the outcome: DoWhy GCM 19 of 27, every other method at most 0</li></ul></li>
 <li>Found by no method in any case: <code>crossed_fields</code>, <code>paired_trigger</code>, <code>poisoned_data</code>, <code>slow_dependency</code>, <code>stand_in</code>, a cause 4 steps away.</li>
+<li>Double ML (EconML) names a decoy first in 59 of 216 cases, more often than any other method.</li>
 </ul>
 <p><small>Made from the scorecards below by <code>scripts/board.mjs</code>. These are synthetic traces with a cause planted on purpose: the figures say how a method does on this set, not how a product does in production. A split has few cases, so only a difference whose intervals do not touch is named.</small></p>
 <div class="wide"><table>
-<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">On the path</th><th class="num">Misled <span title="lower is better">↓</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
 <tbody>
 <tr>
   <td><b>BARO-style tests (SciPy)</b><br><small><code>baro-scipy</code> · scipy 1.15.3</small></td>
@@ -93,6 +94,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>35.2 %</b><br><small>76/216, 29.1–41.8</small></td>
   <td class="num"><b>61.6 %</b><br><small>133/216, 54.9–67.8</small></td>
   <td class="num">0.516</td>
+  <td class="num"><b>32.4 %</b><br><small>70/216, 26.5–38.9</small></td>
+  <td class="num"><b>0.9 %</b><br><small>2/216, 0.3–3.3</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>50.0 %</b><br><small>9/18, 29.0–71.0</small></td>
@@ -103,6 +106,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>48.1 %</b><br><small>104/216, 41.6–54.8</small></td>
   <td class="num"><b>59.3 %</b><br><small>128/216, 52.6–65.6</small></td>
   <td class="num">0.535</td>
+  <td class="num"><b>12.0 %</b><br><small>26/216, 8.3–17.1</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>0.9 %</b><br><small>2/216, 0.3–3.3</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>55.6 %</b><br><small>10/18, 33.7–75.4</small></td>
@@ -113,6 +118,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>34.7 %</b><br><small>75/216, 28.7–41.3</small></td>
   <td class="num"><b>58.8 %</b><br><small>127/216, 52.1–65.1</small></td>
   <td class="num">0.506</td>
+  <td class="num"><b>32.9 %</b><br><small>71/216, 27.0–39.4</small></td>
+  <td class="num"><b>0.9 %</b><br><small>2/216, 0.3–3.3</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>50.0 %</b><br><small>9/18, 29.0–71.0</small></td>
@@ -123,6 +130,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>13.9 %</b><br><small>30/216, 9.9–19.1</small></td>
   <td class="num"><b>29.6 %</b><br><small>64/216, 23.9–36.0</small></td>
   <td class="num">0.211</td>
+  <td class="num"><b>6.5 %</b><br><small>14/216, 3.9–10.6</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>1.4 %</b><br><small>3/216, 0.5–4.0</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>100.0 %</b><br><small>18/18, 82.4–100.0</small></td>
@@ -133,6 +142,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>20.4 %</b><br><small>44/216, 15.5–26.2</small></td>
   <td class="num"><b>46.3 %</b><br><small>100/216, 39.8–52.9</small></td>
   <td class="num">0.385</td>
+  <td class="num"><b>25.9 %</b><br><small>56/216, 20.5–32.1</small></td>
+  <td class="num"><b>27.3 %</b><br><small>59/216, 21.8–33.6</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/216, 0.0–1.8</small></td>
   <td class="num"><b>88.9 %</b><br><small>16/18, 67.2–96.9</small></td>
@@ -153,7 +164,7 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 <dl class="facts">
   <dt>Set</dt><dd><code>rootplant-dev-v2-sample</code>, public, 30 bundles, made by Rootplant 2.0.0</dd>
   <dt>Hash of the set</dt><dd><code>e31c714dcf54199aace1584bed52df949a19ab5d0a539029a5bae7406dc23789</code></dd>
-  <dt>Scored by</dt><dd>Rootproof 2.1.0, scoring rules 0.2</dd>
+  <dt>Scored by</dt><dd>Rootproof 2.2.0, scoring rules 0.3</dd>
   <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/dev-v2-sample.json"><code>datasets/published/dev-v2-sample.json</code></a>, bytes on <a href="https://huggingface.co/datasets/Otrobonita/rootplant-dev-v2">Hugging Face</a></dd>
 </dl>
 <p class="note">The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.</p>
@@ -162,10 +173,11 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 <ul>
 <li>No method stands apart in any split: every interval overlaps another.</li>
 <li>Found by no method in any case: <code>handoff_race</code>, <code>paired_trigger</code>, <code>partial_refresh</code>, <code>stand_in</code>, a cause 4 steps away, a cause 5 steps away.</li>
+<li>Double ML (EconML) names a decoy first in 8 of 24 cases, more often than any other method.</li>
 </ul>
 <p><small>Made from the scorecards below by <code>scripts/board.mjs</code>. These are synthetic traces with a cause planted on purpose: the figures say how a method does on this set, not how a product does in production. A split has few cases, so only a difference whose intervals do not touch is named.</small></p>
 <div class="wide"><table>
-<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">On the path</th><th class="num">Misled <span title="lower is better">↓</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
 <tbody>
 <tr>
   <td><b>BARO-style tests (SciPy)</b><br><small><code>baro-scipy</code> · scipy 1.15.3</small></td>
@@ -173,6 +185,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>37.5 %</b><br><small>9/24, 21.2–57.3</small></td>
   <td class="num"><b>62.5 %</b><br><small>15/24, 42.7–78.8</small></td>
   <td class="num">0.526</td>
+  <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>
@@ -185,6 +199,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num">0.229</td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>100.0 %</b><br><small>6/6, 61.0–100.0</small></td>
 </tr>
 <tr>
@@ -193,6 +209,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>62.5 %</b><br><small>15/24, 42.7–78.8</small></td>
   <td class="num"><b>75.0 %</b><br><small>18/24, 55.1–88.0</small></td>
   <td class="num">0.681</td>
+  <td class="num"><b>8.3 %</b><br><small>2/24, 2.3–25.9</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>
@@ -203,6 +221,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
   <td class="num"><b>50.0 %</b><br><small>12/24, 31.4–68.6</small></td>
   <td class="num">0.428</td>
+  <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
+  <td class="num"><b>33.3 %</b><br><small>8/24, 18.0–53.3</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>83.3 %</b><br><small>5/6, 43.6–97.0</small></td>
@@ -213,6 +233,8 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <td class="num"><b>37.5 %</b><br><small>9/24, 21.2–57.3</small></td>
   <td class="num"><b>58.3 %</b><br><small>14/24, 38.8–75.5</small></td>
   <td class="num">0.513</td>
+  <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
   <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>

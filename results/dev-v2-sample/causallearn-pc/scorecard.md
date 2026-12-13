@@ -9,8 +9,8 @@
 | Hash of the set | `e31c714dcf54199aace1584bed52df949a19ab5d0a539029a5bae7406dc23789` |
 | Made by Rootplant | 2.0.0 |
 | Index | none |
-| Rules | scoring.md 0.2, answer format 0.1, scorecard 0.1 |
-| Scorer | rootproof 2.1.0 |
+| Rules | scoring.md 0.3, answer format 0.1, scorecard 0.1 |
+| Scorer | rootproof 2.2.0 |
 
 The scorer assumes a fair test: the tool read the telemetry and the outcome to explain, and nothing else of the answer key.
 
@@ -24,8 +24,8 @@ With a cause, n = 24:
 | AC@3 | 0.2500 (6 of 24) [0.1200, 0.4490] |
 | MRR | 0.2292 |
 | Service AC@1 | 0.2083 (5 of 24) [0.0924, 0.4047] |
-| Service AC@3 | 0.2500 (6 of 24) [0.1200, 0.4490] |
-| Service MRR | 0.2292 |
+| Service AC@3 | 0.3750 (9 of 24) [0.2116, 0.5729] |
+| Service MRR | 0.2847 |
 | On the path | 0.0000 (0 of 24) [0.0000, 0.1380] |
 | Misled | 0.0000 (0 of 24) [0.0000, 0.1380] |
 | Other | 0.7917 (19 of 24) [0.5953, 0.9076] |
@@ -113,10 +113,10 @@ None.
 | rootplant-credit-negative-shuffled-200-2026-498910270c33.zip | 498910270c33 | negative_control | inert | – | – | other |
 | rootplant-credit-policy\_misconfig-200-2027-15cf935cf64b.zip | 15cf935cf64b | with_cause | – | – | – | other |
 | rootplant-credit-reversed\_grades-200-2027-7410a6b873f2.zip | 7410a6b873f2 | with_cause | – | – | – | other |
-| rootplant-credit-stale\_cache-200-2026-17e2336687e9.zip | 17e2336687e9 | with_cause | – | – | – | other |
+| rootplant-credit-stale\_cache-200-2026-17e2336687e9.zip | 17e2336687e9 | with_cause | – | – | 2 | other |
 | rootplant-credit-stand\_in-200-2027-84c981888499.zip | 84c981888499 | with_cause | – | – | – | other |
 | rootplant-healthcare-hot\_swap-200-2027-a35ea383d26e.zip | a35ea383d26e | with_cause | – | – | – | other |
-| rootplant-healthcare-model\_drift-200-2026-fac0d0eaf2f0.zip | fac0d0eaf2f0 | with_cause | – | – | – | other |
+| rootplant-healthcare-model\_drift-200-2026-fac0d0eaf2f0.zip | fac0d0eaf2f0 | with_cause | – | – | 3 | other |
 | rootplant-healthcare-negative-inert-200-2026-052ff4c7500f.zip | 052ff4c7500f | negative_control | inert | – | – | other |
 | rootplant-healthcare-negative-shuffled-200-2026-4b2a49aa62b5.zip | 4b2a49aa62b5 | negative_control | inert | – | – | other |
 | rootplant-healthcare-paired\_trigger-200-2027-e76b115e6e71.zip | e76b115e6e71 | with_cause | – | – | – | other |
@@ -129,7 +129,7 @@ None.
 | rootplant-logistics-complement\_ratio-200-2026-c2a7534e60bd.zip | c2a7534e60bd | with_cause | – | – | – | other |
 | rootplant-logistics-contract\_mismatch-800-2026-871c7e36f218.zip | 871c7e36f218 | with_cause | – | 1 | 1 | cause |
 | rootplant-logistics-handoff\_race-200-2027-e02153403786.zip | e02153403786 | with_cause | – | – | – | other |
-| rootplant-logistics-model\_drift-200-2026-99a6e65151ec.zip | 99a6e65151ec | with_cause | – | – | – | other |
+| rootplant-logistics-model\_drift-200-2026-99a6e65151ec.zip | 99a6e65151ec | with_cause | – | – | 2 | other |
 | rootplant-logistics-negative-inert-200-2026-4e548ce352cc.zip | 4e548ce352cc | negative_control | inert | – | – | other |
 | rootplant-logistics-negative-shuffled-200-2027-d3dfebc98d85.zip | d3dfebc98d85 | negative_control | inert | – | – | other |
 | rootplant-logistics-policy\_misconfig-800-2026-c93c6bda499f.zip | c93c6bda499f | with_cause | – | – | – | other |

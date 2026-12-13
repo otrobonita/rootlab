@@ -13,7 +13,8 @@ Each folder has one sub-folder per method, named by its id in [`../adapters/regi
 settings of the registry, which each scorecard names under `tool.settings`. None was tuned on this set (PR-009). The page,
 [`../docs/board.html`](../docs/board.html), is made from these files by `node scripts/board.mjs`.
 
-Made on 2026-12-13 with Rootlab `v2.1.0` (Rootproof 2.1.0, scoring rules 0.2), Node.js 24 and Python 3.12 on Windows x64, with
+The answers were made on 2026-12-13 with Rootlab `v2.1.0`, and scored on 2026-12-14 with `v2.2.0` (Rootproof 2.2.0, scoring rules
+0.3), Node.js 24 and Python 3.12 on Windows x64, with
 the packages pinned in [`../adapters/python/requirements.txt`](../adapters/python/requirements.txt).
 
 ## Make it again

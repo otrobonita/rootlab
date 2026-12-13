@@ -15,7 +15,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **Changed: the reference board is scored by scoring rules 0.3** (`results/`, `docs/board.html`), with `rootlab` 2.2.0 from npm
+  on the same answers. Misled and on the path are shown again. AC@1, AC@3 and MRR are the same to the case.
 
 ## v2.2.0 — 2026-12-14
 

@@ -9,8 +9,8 @@
 | Hash of the set | `2cbfa703086879c3cebc6648b8cf9fb874c229b624d88981519fc6eb8b4b2a69` |
 | Made by Rootplant | 2.0.0 |
 | Index | none |
-| Rules | scoring.md 0.2, answer format 0.1, scorecard 0.1 |
-| Scorer | rootproof 2.1.0 |
+| Rules | scoring.md 0.3, answer format 0.1, scorecard 0.1 |
+| Scorer | rootproof 2.2.0 |
 
 The scorer assumes a fair test: the tool read the telemetry and the outcome to explain, and nothing else of the answer key.
 
@@ -23,12 +23,12 @@ With a cause, n = 216:
 | AC@1 | 0.1389 (30 of 216) [0.0991, 0.1913] |
 | AC@3 | 0.2963 (64 of 216) [0.2394, 0.3603] |
 | MRR | 0.2114 |
-| Service AC@1 | 0.1389 (30 of 216) [0.0991, 0.1913] |
-| Service AC@3 | 0.2963 (64 of 216) [0.2394, 0.3603] |
-| Service MRR | 0.2114 |
-| On the path | 0.0000 (0 of 216) [0.0000, 0.0175] |
+| Service AC@1 | 0.1759 (38 of 216) [0.1309, 0.2322] |
+| Service AC@3 | 0.3704 (80 of 216) [0.3088, 0.4365] |
+| Service MRR | 0.2662 |
+| On the path | 0.0648 (14 of 216) [0.0390, 0.1058] |
 | Misled | 0.0000 (0 of 216) [0.0000, 0.0175] |
-| Other | 0.8472 (183 of 216) [0.7932, 0.8891] |
+| Other | 0.7454 (161 of 216) [0.6833, 0.7988] |
 | Nothing found | 0.0139 (3 of 216) [0.0047, 0.0400] |
 | Error | 0.0000 (0 of 216) [0.0000, 0.0175] |
 
@@ -125,8 +125,8 @@ None.
 | rootplant-credit-contract\_mismatch-200-2027-cd9843fd4a9b.zip | cd9843fd4a9b | with_cause | – | 2 | 2 | other |
 | rootplant-credit-contract\_mismatch-800-2026-b6978ecb3872.zip | b6978ecb3872 | with_cause | – | 1 | 1 | cause |
 | rootplant-credit-crossed\_fields-200-2026-757e6d8289cb.zip | 757e6d8289cb | with_cause | – | – | – | other |
-| rootplant-credit-crossed\_fields-200-2027-1cb4fa332eb6.zip | 1cb4fa332eb6 | with_cause | – | – | – | other |
-| rootplant-credit-crossed\_fields-800-2026-4ceaf377e77e.zip | 4ceaf377e77e | with_cause | – | – | – | other |
+| rootplant-credit-crossed\_fields-200-2027-1cb4fa332eb6.zip | 1cb4fa332eb6 | with_cause | – | – | – | path |
+| rootplant-credit-crossed\_fields-800-2026-4ceaf377e77e.zip | 4ceaf377e77e | with_cause | – | – | – | path |
 | rootplant-credit-duplicate\_effect-200-2026-47ae123e9a76.zip | 47ae123e9a76 | with_cause | – | – | – | other |
 | rootplant-credit-duplicate\_effect-200-2027-71981e1fa081.zip | 71981e1fa081 | with_cause | – | – | – | other |
 | rootplant-credit-duplicate\_effect-800-2026-6147621a99bb.zip | 6147621a99bb | with_cause | – | 1 | 1 | cause |
@@ -142,9 +142,9 @@ None.
 | rootplant-credit-misrouted\_call-200-2026-b71cbedf75da.zip | b71cbedf75da | with_cause | – | 2 | 2 | other |
 | rootplant-credit-misrouted\_call-200-2027-9c3ab9804fb3.zip | 9c3ab9804fb3 | with_cause | – | – | – | other |
 | rootplant-credit-misrouted\_call-800-2026-344bd086e729.zip | 344bd086e729 | with_cause | – | 1 | 1 | cause |
-| rootplant-credit-model\_drift-200-2026-b7406fc3aa20.zip | b7406fc3aa20 | with_cause | – | – | – | other |
+| rootplant-credit-model\_drift-200-2026-b7406fc3aa20.zip | b7406fc3aa20 | with_cause | – | – | 2 | other |
 | rootplant-credit-model\_drift-200-2027-6b64db8dd26f.zip | 6b64db8dd26f | with_cause | – | – | – | other |
-| rootplant-credit-model\_drift-800-2026-a94ba5b901b6.zip | a94ba5b901b6 | with_cause | – | – | – | other |
+| rootplant-credit-model\_drift-800-2026-a94ba5b901b6.zip | a94ba5b901b6 | with_cause | – | – | 2 | other |
 | rootplant-credit-negative-inert-200-2026-6b2f3990b5a2.zip | 6b2f3990b5a2 | negative_control | inert | – | – | other |
 | rootplant-credit-negative-inert-200-2027-4f60cf96e91f.zip | 4f60cf96e91f | negative_control | inert | – | – | other |
 | rootplant-credit-negative-inert-800-2026-a653c8f90280.zip | a653c8f90280 | negative_control | inert | – | – | other |
@@ -157,7 +157,7 @@ None.
 | rootplant-credit-partial\_refresh-200-2026-6e9869d18bc1.zip | 6e9869d18bc1 | with_cause | – | – | – | other |
 | rootplant-credit-partial\_refresh-200-2027-b0cbc2a1230e.zip | b0cbc2a1230e | with_cause | – | – | – | other |
 | rootplant-credit-partial\_refresh-800-2026-f5667175a0b3.zip | f5667175a0b3 | with_cause | – | – | – | other |
-| rootplant-credit-poisoned\_data-200-2026-a99291a6e70f.zip | a99291a6e70f | with_cause | – | – | – | other |
+| rootplant-credit-poisoned\_data-200-2026-a99291a6e70f.zip | a99291a6e70f | with_cause | – | – | – | path |
 | rootplant-credit-poisoned\_data-200-2027-e95ece0f68b0.zip | e95ece0f68b0 | with_cause | – | – | – | other |
 | rootplant-credit-poisoned\_data-800-2026-e27c8798967e.zip | e27c8798967e | with_cause | – | – | – | other |
 | rootplant-credit-policy\_misconfig-200-2026-1ac05c1e44b4.zip | 1ac05c1e44b4 | with_cause | – | 1 | 1 | cause |
@@ -169,9 +169,9 @@ None.
 | rootplant-credit-renamed\_setting-200-2026-d29da5676875.zip | d29da5676875 | with_cause | – | – | – | other |
 | rootplant-credit-renamed\_setting-200-2027-4c5e7886dd72.zip | 4c5e7886dd72 | with_cause | – | – | – | other |
 | rootplant-credit-renamed\_setting-800-2026-f17ac99cd99e.zip | f17ac99cd99e | with_cause | – | 2 | 2 | other |
-| rootplant-credit-reversed\_grades-200-2026-cc36d032e29d.zip | cc36d032e29d | with_cause | – | – | – | other |
+| rootplant-credit-reversed\_grades-200-2026-cc36d032e29d.zip | cc36d032e29d | with_cause | – | – | 1 | cause_service |
 | rootplant-credit-reversed\_grades-200-2027-7410a6b873f2.zip | 7410a6b873f2 | with_cause | – | – | – | other |
-| rootplant-credit-reversed\_grades-800-2026-817e4aff4efe.zip | 817e4aff4efe | with_cause | – | – | – | other |
+| rootplant-credit-reversed\_grades-800-2026-817e4aff4efe.zip | 817e4aff4efe | with_cause | – | – | 2 | other |
 | rootplant-credit-short\_circuit-200-2026-59f086726a36.zip | 59f086726a36 | with_cause | – | 3 | 3 | other |
 | rootplant-credit-short\_circuit-200-2027-1d2384cc1117.zip | 1d2384cc1117 | with_cause | – | – | – | other |
 | rootplant-credit-short\_circuit-800-2026-2aeda857b28d.zip | 2aeda857b28d | with_cause | – | 2 | 2 | other |
@@ -181,9 +181,9 @@ None.
 | rootplant-credit-slow\_dependency-200-2026-b2ae8162da2f.zip | b2ae8162da2f | with_cause | – | – | – | other |
 | rootplant-credit-slow\_dependency-200-2027-ed98ecdc3c74.zip | ed98ecdc3c74 | with_cause | – | – | – | other |
 | rootplant-credit-slow\_dependency-800-2026-cd6e01336cc6.zip | cd6e01336cc6 | with_cause | – | – | – | other |
-| rootplant-credit-stale\_cache-200-2026-17e2336687e9.zip | 17e2336687e9 | with_cause | – | – | – | other |
+| rootplant-credit-stale\_cache-200-2026-17e2336687e9.zip | 17e2336687e9 | with_cause | – | – | 2 | other |
 | rootplant-credit-stale\_cache-200-2027-4629a30ebab7.zip | 4629a30ebab7 | with_cause | – | – | – | other |
-| rootplant-credit-stale\_cache-800-2026-330e18a3df7e.zip | 330e18a3df7e | with_cause | – | – | – | other |
+| rootplant-credit-stale\_cache-800-2026-330e18a3df7e.zip | 330e18a3df7e | with_cause | – | – | 1 | cause_service |
 | rootplant-credit-stand\_in-200-2026-b35ae4ef3ede.zip | b35ae4ef3ede | with_cause | – | – | – | other |
 | rootplant-credit-stand\_in-200-2027-84c981888499.zip | 84c981888499 | with_cause | – | – | – | other |
 | rootplant-credit-stand\_in-800-2026-97bac1c5f44e.zip | 97bac1c5f44e | with_cause | – | – | – | other |
@@ -204,7 +204,7 @@ None.
 | rootplant-healthcare-contract\_mismatch-800-2026-38adc071dc44.zip | 38adc071dc44 | with_cause | – | 1 | 1 | cause |
 | rootplant-healthcare-crossed\_fields-200-2026-bc1ab6bc690e.zip | bc1ab6bc690e | with_cause | – | – | – | other |
 | rootplant-healthcare-crossed\_fields-200-2027-0a1b409431b4.zip | 0a1b409431b4 | with_cause | – | – | – | other |
-| rootplant-healthcare-crossed\_fields-800-2026-c09f5afe5393.zip | c09f5afe5393 | with_cause | – | – | – | other |
+| rootplant-healthcare-crossed\_fields-800-2026-c09f5afe5393.zip | c09f5afe5393 | with_cause | – | – | – | path |
 | rootplant-healthcare-duplicate\_effect-200-2026-8bc28cab408d.zip | 8bc28cab408d | with_cause | – | 1 | 1 | cause |
 | rootplant-healthcare-duplicate\_effect-200-2027-4535e8314081.zip | 4535e8314081 | with_cause | – | – | – | other |
 | rootplant-healthcare-duplicate\_effect-800-2026-1b74fb5101ed.zip | 1b74fb5101ed | with_cause | – | – | – | other |
@@ -220,9 +220,9 @@ None.
 | rootplant-healthcare-misrouted\_call-200-2026-df82805a99a2.zip | df82805a99a2 | with_cause | – | 1 | 1 | cause |
 | rootplant-healthcare-misrouted\_call-200-2027-c5fcaca4df6c.zip | c5fcaca4df6c | with_cause | – | 3 | 3 | other |
 | rootplant-healthcare-misrouted\_call-800-2026-9f5bd2ca3442.zip | 9f5bd2ca3442 | with_cause | – | 1 | 1 | cause |
-| rootplant-healthcare-model\_drift-200-2026-fac0d0eaf2f0.zip | fac0d0eaf2f0 | with_cause | – | – | – | other |
+| rootplant-healthcare-model\_drift-200-2026-fac0d0eaf2f0.zip | fac0d0eaf2f0 | with_cause | – | – | 3 | other |
 | rootplant-healthcare-model\_drift-200-2027-fc839ecc91e0.zip | fc839ecc91e0 | with_cause | – | – | – | other |
-| rootplant-healthcare-model\_drift-800-2026-97e443a28244.zip | 97e443a28244 | with_cause | – | – | – | other |
+| rootplant-healthcare-model\_drift-800-2026-97e443a28244.zip | 97e443a28244 | with_cause | – | – | 2 | other |
 | rootplant-healthcare-negative-inert-200-2026-052ff4c7500f.zip | 052ff4c7500f | negative_control | inert | – | – | other |
 | rootplant-healthcare-negative-inert-200-2027-89797207b2ab.zip | 89797207b2ab | negative_control | inert | – | – | other |
 | rootplant-healthcare-negative-inert-800-2026-c8718b5aefe8.zip | c8718b5aefe8 | negative_control | inert | – | – | other |
@@ -235,7 +235,7 @@ None.
 | rootplant-healthcare-partial\_refresh-200-2026-79ea9f08d9ad.zip | 79ea9f08d9ad | with_cause | – | – | – | other |
 | rootplant-healthcare-partial\_refresh-200-2027-796c0a1643c2.zip | 796c0a1643c2 | with_cause | – | – | – | other |
 | rootplant-healthcare-partial\_refresh-800-2026-0e1aa538252f.zip | 0e1aa538252f | with_cause | – | – | – | other |
-| rootplant-healthcare-poisoned\_data-200-2026-a28922eb6f85.zip | a28922eb6f85 | with_cause | – | – | – | other |
+| rootplant-healthcare-poisoned\_data-200-2026-a28922eb6f85.zip | a28922eb6f85 | with_cause | – | – | – | path |
 | rootplant-healthcare-poisoned\_data-200-2027-d51151c1f1fd.zip | d51151c1f1fd | with_cause | – | – | – | other |
 | rootplant-healthcare-poisoned\_data-800-2026-14c7dd30d0d7.zip | 14c7dd30d0d7 | with_cause | – | – | – | other |
 | rootplant-healthcare-policy\_misconfig-200-2026-229cab689449.zip | 229cab689449 | with_cause | – | 1 | 1 | cause |
@@ -249,7 +249,7 @@ None.
 | rootplant-healthcare-renamed\_setting-800-2026-b6a05aaeda8c.zip | b6a05aaeda8c | with_cause | – | 2 | 2 | other |
 | rootplant-healthcare-reversed\_grades-200-2026-b69e642429a0.zip | b69e642429a0 | with_cause | – | – | – | other |
 | rootplant-healthcare-reversed\_grades-200-2027-d395a0cb2bd0.zip | d395a0cb2bd0 | with_cause | – | – | – | other |
-| rootplant-healthcare-reversed\_grades-800-2026-430f627f8ca9.zip | 430f627f8ca9 | with_cause | – | – | – | other |
+| rootplant-healthcare-reversed\_grades-800-2026-430f627f8ca9.zip | 430f627f8ca9 | with_cause | – | – | 1 | cause_service |
 | rootplant-healthcare-short\_circuit-200-2026-fae106ebaad8.zip | fae106ebaad8 | with_cause | – | – | – | other |
 | rootplant-healthcare-short\_circuit-200-2027-5fb2dd4c6b76.zip | 5fb2dd4c6b76 | with_cause | – | – | – | other |
 | rootplant-healthcare-short\_circuit-800-2026-5a5268e2490a.zip | 5a5268e2490a | with_cause | – | 2 | 2 | other |
@@ -259,15 +259,15 @@ None.
 | rootplant-healthcare-slow\_dependency-200-2026-9b01943b3b36.zip | 9b01943b3b36 | with_cause | – | – | – | other |
 | rootplant-healthcare-slow\_dependency-200-2027-f7f125abbefd.zip | f7f125abbefd | with_cause | – | – | – | other |
 | rootplant-healthcare-slow\_dependency-800-2026-429f5866f42e.zip | 429f5866f42e | with_cause | – | – | – | other |
-| rootplant-healthcare-stale\_cache-200-2026-59d57e1f38c8.zip | 59d57e1f38c8 | with_cause | – | – | – | other |
+| rootplant-healthcare-stale\_cache-200-2026-59d57e1f38c8.zip | 59d57e1f38c8 | with_cause | – | – | 1 | cause_service |
 | rootplant-healthcare-stale\_cache-200-2027-bdc2c8918bcc.zip | bdc2c8918bcc | with_cause | – | – | – | other |
-| rootplant-healthcare-stale\_cache-800-2026-774ae64a76b9.zip | 774ae64a76b9 | with_cause | – | – | – | other |
+| rootplant-healthcare-stale\_cache-800-2026-774ae64a76b9.zip | 774ae64a76b9 | with_cause | – | – | 2 | other |
 | rootplant-healthcare-stand\_in-200-2026-f309ea822c41.zip | f309ea822c41 | with_cause | – | – | – | other |
 | rootplant-healthcare-stand\_in-200-2027-b5753dbe833d.zip | b5753dbe833d | with_cause | – | – | – | other |
 | rootplant-healthcare-stand\_in-800-2026-5be79bbeb565.zip | 5be79bbeb565 | with_cause | – | – | – | other |
-| rootplant-healthcare-tool\_timeout-200-2026-af560a7a8641.zip | af560a7a8641 | with_cause | – | – | – | other |
+| rootplant-healthcare-tool\_timeout-200-2026-af560a7a8641.zip | af560a7a8641 | with_cause | – | – | – | path |
 | rootplant-healthcare-tool\_timeout-200-2027-7067ab5b4695.zip | 7067ab5b4695 | with_cause | – | – | – | other |
-| rootplant-healthcare-tool\_timeout-800-2026-2ad48f027fc2.zip | 2ad48f027fc2 | with_cause | – | 3 | 3 | other |
+| rootplant-healthcare-tool\_timeout-800-2026-2ad48f027fc2.zip | 2ad48f027fc2 | with_cause | – | 3 | 3 | path |
 | rootplant-logistics-clipped\_answer-200-2026-782e8bcddb54.zip | 782e8bcddb54 | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-clipped\_answer-200-2027-469d9ef48f0f.zip | 469d9ef48f0f | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-clipped\_answer-800-2026-293ad8a919c6.zip | 293ad8a919c6 | with_cause | – | 2 | 2 | other |
@@ -280,15 +280,15 @@ None.
 | rootplant-logistics-contract\_mismatch-200-2026-f9ac8479631f.zip | f9ac8479631f | with_cause | – | 1 | 1 | cause |
 | rootplant-logistics-contract\_mismatch-200-2027-86885b7a17d5.zip | 86885b7a17d5 | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-contract\_mismatch-800-2026-871c7e36f218.zip | 871c7e36f218 | with_cause | – | 1 | 1 | cause |
-| rootplant-logistics-crossed\_fields-200-2026-1f90b72df9b1.zip | 1f90b72df9b1 | with_cause | – | – | – | other |
-| rootplant-logistics-crossed\_fields-200-2027-8740a83063ab.zip | 8740a83063ab | with_cause | – | – | – | other |
+| rootplant-logistics-crossed\_fields-200-2026-1f90b72df9b1.zip | 1f90b72df9b1 | with_cause | – | – | – | path |
+| rootplant-logistics-crossed\_fields-200-2027-8740a83063ab.zip | 8740a83063ab | with_cause | – | – | – | path |
 | rootplant-logistics-crossed\_fields-800-2026-5f10ee071f51.zip | 5f10ee071f51 | with_cause | – | – | – | other |
 | rootplant-logistics-duplicate\_effect-200-2026-08fb16327b4b.zip | 08fb16327b4b | with_cause | – | – | – | other |
 | rootplant-logistics-duplicate\_effect-200-2027-6cc8fb38c83d.zip | 6cc8fb38c83d | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-duplicate\_effect-800-2026-aa5aebef61f2.zip | aa5aebef61f2 | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-handoff\_race-200-2026-302808a0b955.zip | 302808a0b955 | with_cause | – | – | – | other |
 | rootplant-logistics-handoff\_race-200-2027-e02153403786.zip | e02153403786 | with_cause | – | – | – | other |
-| rootplant-logistics-handoff\_race-800-2026-389cf35bc264.zip | 389cf35bc264 | with_cause | – | – | – | other |
+| rootplant-logistics-handoff\_race-800-2026-389cf35bc264.zip | 389cf35bc264 | with_cause | – | – | – | path |
 | rootplant-logistics-hot\_swap-200-2026-707315c818f9.zip | 707315c818f9 | with_cause | – | 1 | 1 | cause |
 | rootplant-logistics-hot\_swap-200-2027-a2250a630d80.zip | a2250a630d80 | with_cause | – | 1 | 1 | cause |
 | rootplant-logistics-hot\_swap-800-2026-59c9770101b5.zip | 59c9770101b5 | with_cause | – | – | – | other |
@@ -298,9 +298,9 @@ None.
 | rootplant-logistics-misrouted\_call-200-2026-ee3181496067.zip | ee3181496067 | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-misrouted\_call-200-2027-a90fe0e3d66c.zip | a90fe0e3d66c | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-misrouted\_call-800-2026-834e6799d70f.zip | 834e6799d70f | with_cause | – | 1 | 1 | cause |
-| rootplant-logistics-model\_drift-200-2026-99a6e65151ec.zip | 99a6e65151ec | with_cause | – | – | – | other |
+| rootplant-logistics-model\_drift-200-2026-99a6e65151ec.zip | 99a6e65151ec | with_cause | – | – | 2 | other |
 | rootplant-logistics-model\_drift-200-2027-fcd37eba4aa0.zip | fcd37eba4aa0 | with_cause | – | – | – | other |
-| rootplant-logistics-model\_drift-800-2026-35bd52306295.zip | 35bd52306295 | with_cause | – | – | – | other |
+| rootplant-logistics-model\_drift-800-2026-35bd52306295.zip | 35bd52306295 | with_cause | – | – | 1 | cause_service |
 | rootplant-logistics-negative-inert-200-2026-4e548ce352cc.zip | 4e548ce352cc | negative_control | inert | – | – | other |
 | rootplant-logistics-negative-inert-200-2027-1086d243a00e.zip | 1086d243a00e | negative_control | inert | – | – | other |
 | rootplant-logistics-negative-inert-800-2026-662d884e5d6f.zip | 662d884e5d6f | negative_control | inert | – | – | other |
@@ -313,9 +313,9 @@ None.
 | rootplant-logistics-partial\_refresh-200-2026-35cfdd5e0517.zip | 35cfdd5e0517 | with_cause | – | – | – | nothing_found |
 | rootplant-logistics-partial\_refresh-200-2027-1c5fd17ef80f.zip | 1c5fd17ef80f | with_cause | – | – | – | other |
 | rootplant-logistics-partial\_refresh-800-2026-7831bb4b8638.zip | 7831bb4b8638 | with_cause | – | – | – | other |
-| rootplant-logistics-poisoned\_data-200-2026-ef1411818f31.zip | ef1411818f31 | with_cause | – | – | – | other |
+| rootplant-logistics-poisoned\_data-200-2026-ef1411818f31.zip | ef1411818f31 | with_cause | – | – | – | path |
 | rootplant-logistics-poisoned\_data-200-2027-2dfa4f8da14b.zip | 2dfa4f8da14b | with_cause | – | – | – | other |
-| rootplant-logistics-poisoned\_data-800-2026-978227a86704.zip | 978227a86704 | with_cause | – | – | – | other |
+| rootplant-logistics-poisoned\_data-800-2026-978227a86704.zip | 978227a86704 | with_cause | – | – | – | path |
 | rootplant-logistics-policy\_misconfig-200-2026-4a01a3492b9e.zip | 4a01a3492b9e | with_cause | – | – | – | other |
 | rootplant-logistics-policy\_misconfig-200-2027-2539739a42b4.zip | 2539739a42b4 | with_cause | – | – | – | other |
 | rootplant-logistics-policy\_misconfig-800-2026-c93c6bda499f.zip | c93c6bda499f | with_cause | – | – | – | other |
@@ -325,9 +325,9 @@ None.
 | rootplant-logistics-renamed\_setting-200-2026-9cdb3b2a8baf.zip | 9cdb3b2a8baf | with_cause | – | – | – | nothing_found |
 | rootplant-logistics-renamed\_setting-200-2027-3964adb48567.zip | 3964adb48567 | with_cause | – | – | – | other |
 | rootplant-logistics-renamed\_setting-800-2026-0cc5e879c8df.zip | 0cc5e879c8df | with_cause | – | – | – | other |
-| rootplant-logistics-reversed\_grades-200-2026-500134447ac6.zip | 500134447ac6 | with_cause | – | – | – | other |
+| rootplant-logistics-reversed\_grades-200-2026-500134447ac6.zip | 500134447ac6 | with_cause | – | – | 1 | cause_service |
 | rootplant-logistics-reversed\_grades-200-2027-e1574d90c5ce.zip | e1574d90c5ce | with_cause | – | – | – | other |
-| rootplant-logistics-reversed\_grades-800-2026-a1b3dc421988.zip | a1b3dc421988 | with_cause | – | – | – | other |
+| rootplant-logistics-reversed\_grades-800-2026-a1b3dc421988.zip | a1b3dc421988 | with_cause | – | – | 1 | cause_service |
 | rootplant-logistics-short\_circuit-200-2026-7920e3227b85.zip | 7920e3227b85 | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-short\_circuit-200-2027-aa40b2bee10b.zip | aa40b2bee10b | with_cause | – | 2 | 2 | other |
 | rootplant-logistics-short\_circuit-800-2026-73789b37be82.zip | 73789b37be82 | with_cause | – | 1 | 1 | cause |
@@ -337,12 +337,12 @@ None.
 | rootplant-logistics-slow\_dependency-200-2026-64f25b7f812a.zip | 64f25b7f812a | with_cause | – | – | – | other |
 | rootplant-logistics-slow\_dependency-200-2027-0afbc038d03e.zip | 0afbc038d03e | with_cause | – | – | – | other |
 | rootplant-logistics-slow\_dependency-800-2026-f34cc5b45cb8.zip | f34cc5b45cb8 | with_cause | – | – | – | other |
-| rootplant-logistics-stale\_cache-200-2026-90edd9aef585.zip | 90edd9aef585 | with_cause | – | – | – | other |
+| rootplant-logistics-stale\_cache-200-2026-90edd9aef585.zip | 90edd9aef585 | with_cause | – | – | 1 | cause_service |
 | rootplant-logistics-stale\_cache-200-2027-a81d78fd91c2.zip | a81d78fd91c2 | with_cause | – | – | – | other |
 | rootplant-logistics-stale\_cache-800-2026-2b2c189b10f4.zip | 2b2c189b10f4 | with_cause | – | – | – | other |
 | rootplant-logistics-stand\_in-200-2026-eba55d966314.zip | eba55d966314 | with_cause | – | – | – | other |
-| rootplant-logistics-stand\_in-200-2027-0882d63007ce.zip | 0882d63007ce | with_cause | – | – | – | other |
+| rootplant-logistics-stand\_in-200-2027-0882d63007ce.zip | 0882d63007ce | with_cause | – | – | – | path |
 | rootplant-logistics-stand\_in-800-2026-56fef28ecc69.zip | 56fef28ecc69 | with_cause | – | – | – | other |
 | rootplant-logistics-tool\_timeout-200-2026-dd3376dbd33d.zip | dd3376dbd33d | with_cause | – | – | – | other |
 | rootplant-logistics-tool\_timeout-200-2027-b163f383873f.zip | b163f383873f | with_cause | – | – | – | other |
-| rootplant-logistics-tool\_timeout-800-2026-dd6dd96b40c9.zip | dd6dd96b40c9 | with_cause | – | – | – | other |
+| rootplant-logistics-tool\_timeout-800-2026-dd6dd96b40c9.zip | dd6dd96b40c9 | with_cause | – | – | – | path |
