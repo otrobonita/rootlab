@@ -24,7 +24,7 @@ run.
 
 ## The board for `rootplant-dev-v2`
 
-Published on 2026-12-13 with Rootlab `v2.1.0`: the reference baseline, `baro-scipy`, `causallearn-pc`, `dowhy-gcm` and
+Published on 2026-12-13 with Rootlab `v2.1.0`, and scored again on 2026-12-14 with `v2.2.0` (scoring rules 0.3): the reference baseline, `baro-scipy`, `causallearn-pc`, `dowhy-gcm` and
 `econml-dml`, on the whole set (234 bundles) and on its fixed sample (30 bundles, seed 2026). The page is
 [`docs/board.html`](../docs/board.html), at `https://otrobonita.github.io/rootlab/board.html`.
 
@@ -35,8 +35,9 @@ What it showed, and what the next set must fix:
   methods 10 points apart need about 350 to 400 cases each to fall in different tiers.
 - **Too few negative controls.** 18 give false alarms an interval of about ±23 points.
 - **Size matters.** Most methods find the cause more often with 800 flows than with 200 (the baseline 28 % against 49 %).
-- **Misled and on the path read 0.** Scoring rules 0.2 match a decoy or a hop of the chain by its service name, while every
-  method names components as `kind:name`. The board leaves both out until the rules match both forms (open question 4).
+- **Misled and on the path read 0 under scoring rules 0.2.** They matched a decoy or a hop of the chain by its service name,
+  while every method names components as `kind:name`. Scoring rules 0.3 match both forms (open question 4), and the board shows
+  both again: `econml-dml` names a decoy first in 59 of 216 cases, the others in 2 or fewer.
 
 ## Next: `rootplant-dev-v3` (planned, not made)
 

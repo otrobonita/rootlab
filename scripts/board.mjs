@@ -112,6 +112,8 @@ function setSection(set) {
   ${share(w.ac_at_1)}
   ${share(w.ac_at_3)}
   <td class="num">${w.mrr === null ? '–' : w.mrr.toFixed(3)}</td>
+  ${share(w.on_the_path)}
+  ${share(w.misled)}
   ${share(w.nothing_found)}
   ${share(w.error)}
   ${share(neg.false_alarms)}
@@ -133,7 +135,7 @@ function setSection(set) {
 ${set.warning ? `<p class="note">${set.warning}</p>` : ''}
 ${summary(rows, tiersAc1, comparison.scoring_version, set.scope)}
 <div class="wide"><table>
-<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">On the path</th><th class="num">Misled <span title="lower is better">↓</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
 <tbody>
 ${body}
 </tbody>
@@ -217,12 +219,12 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <b>AC@3</b>: the origin is among its first three suspects.</li>
   <li><b>MRR</b>, mean reciprocal rank: the mean of one over the origin's place in the method's list. First place gives 1,
   second 0.5, fourth 0.25, and an origin not named gives 0.</li>
-  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: nothing found, error and false alarms. On a negative
+  <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: misled, nothing found, error and false alarms. On a negative
   control no suspect is the right answer, so it is counted there as no false alarm.</li>
   <li><b>Nothing found</b>: the method named no suspect. <b>Error</b>: the method failed or ran out of time on the case.</li>
-  <li><b>Misled</b> (the first suspect is a decoy) and <b>on the path</b> are left out. Scoring rules 0.2 match a decoy or a
-  step of the chain by its service name only, and the methods name components as <code>agent:name</code>, so both read 0
-  whatever a method does. The cause is matched in both forms, so AC@1, AC@3 and MRR are right.</li>
+  <li><b>On the path</b>: the first suspect is a step of the chain between the cause and the outcome, not the cause itself.
+  Near, but not it; it has no arrow, because it says where a method looks, not how well. <b>Misled</b>: the first suspect is a
+  decoy, a component made to look wrong on purpose in the same window, that did not cause the outcome.</li>
   <li><b>False alarms</b> count the negative controls, which have no cause, where the method still named a suspect.</li>
   <li>Small text is the count and the 95 % Wilson interval: the range the true share most likely lies in, given how few cases
   there are. It stays right when cases are few or a share is near 0 or 100 %. Methods whose intervals of AC@1 overlap share a <b>tier</b>: none
