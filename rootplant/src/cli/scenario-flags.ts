@@ -40,7 +40,6 @@ export const SCENARIO_FLAGS: FlagTable = {
   decoys: { kind: 'string', value: '<id,id|none>', help: 'Decoys to plant. See "list decoys".' },
   'benign-errors': { kind: 'string', value: '<0..1>', help: 'Share of spans with a harmless error.' },
   realism: { kind: 'string', value: '<key=n,..|none>', help: `Real-world noise, each 0 to 1: ${REALISM_KEYS.join(', ')}.` },
-  'ordinance-profile': { kind: 'string', value: '<on|off>', help: 'Write the ordinance.* attributes.' },
   name: { kind: 'string', value: '<slug>', help: 'Scenario name, used in the bundle\'s file name.' },
   set: { kind: 'list', value: '<pointer>=<json>', help: 'Any other field: a JSON Pointer (its first / may be left out) and a JSON value. May be repeated.' },
 };
@@ -48,6 +47,8 @@ export const SCENARIO_FLAGS: FlagTable = {
 export interface ScenarioIo {
   /** The text of a file the caller named. Throws a `CliError` when it is missing or cannot be read. */
   readFile: (path: string) => string;
+  /** A warning about the input that does not stop the command, such as a field that a newer format ignores (RP-SCN-061). */
+  note?: (message: string) => void;
   /** The clock, for `--time-anchor now` only. */
   now?: () => Date;
 }
@@ -97,6 +98,7 @@ function startScenario(flags: ParsedArgs['flags'], io: ScenarioIo): { scenario: 
   if (file !== undefined) {
     const { scenario, findings } = parseScenarioYaml(io.readFile(file));
     if (!scenario) throw invalid(findings, file);
+    for (const f of findings) if (f.severity === 'warning') io.note?.(`${file}: ${f.ruleId} ${f.message}`);
     return { scenario, source: file };
   }
   const template = oneOf('template', text(flags, 'template') ?? 'credit', installedTemplates());
@@ -202,8 +204,6 @@ export function scenarioFromFlags(flags: ParsedArgs['flags'], io: ScenarioIo): S
     if (next) scenario.realism = next;
     else delete scenario.realism;
   }
-  const ordinance = given('ordinance-profile');
-  if (ordinance !== undefined) scenario.ordinance_profile = oneOf('value of --ordinance-profile', ordinance, ['on', 'off'] as const) === 'on';
   if (given('name') !== undefined) scenario.name = given('name')!;
   for (const pair of (flags.set as string[] | undefined) ?? []) scenario = setPointer(scenario, pair);
 

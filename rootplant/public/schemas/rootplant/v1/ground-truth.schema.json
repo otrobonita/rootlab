@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json",
   "title": "Rootplant Ground-Truth Answer Key",
   "description": "Span- and hop-level causal ground truth required by Rootplant Draft 0.4 (RP-GT-001..008, L2-001..003), plus an optional answer key over variable families.",
   "type": "object",
@@ -148,7 +148,7 @@
     },
     "variable_answer_key": {
       "$ref": "#/$defs/VariableAnswerKey",
-      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of ordinance_profile (RP-GT-008)."
+      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of the annotation mode (RP-GT-008)."
     },
     "inert": {
       "type": "boolean",

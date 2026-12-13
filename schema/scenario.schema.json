@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/scenario.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/scenario.schema.json",
   "title": "Rootplant Scenario Specification",
   "description": "Validates a Rootplant scenario.yaml (or JSON equivalent) parameterizing a locked industry template (Draft 0.4: RP-SCN-001..040).",
   "type": "object",
@@ -295,11 +295,6 @@
       ],
       "default": "blind",
       "description": "Telemetry annotation mode (RP-SCN-018, RP-GEN-040..041)."
-    },
-    "ordinance_profile": {
-      "type": "boolean",
-      "default": false,
-      "description": "When true, also emits the ordinance.* attributes that the Ordinance platform uses for EU AI Act Art. 12 record-keeping; when false (default), emits vendor-neutral OTel with zero ordinance.* keys (RP-SCN-022, RP-GEN-023)."
     },
     "time_anchor": {
       "type": "string",

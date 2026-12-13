@@ -73,10 +73,11 @@ const VERBS: Record<string, Verb> = {
       if (positionals.length > 0) throw new CliError('usage', `"scenario" takes flags only; got "${positionals[0]}".`);
       const out = flags.out as string | undefined;
       if (out !== undefined && !flags.force && io.exists(out)) throw new CliError('exists', `${out} exists. Give --force to write over it.`);
-      const scenario = scenarioFromFlags(flags, io);
+      const notes: string[] = [];
+      const scenario = scenarioFromFlags(flags, { ...io, note: (m) => notes.push(`warning: ${m}`) });
       const yaml = serializeScenarioYaml(scenario);
-      if (out === undefined) return { plain: yaml, json: { scenario } };
-      return { plain: `${out}\n`, json: { file: baseName(out), scenario }, files: [{ path: out, content: yaml }] };
+      if (out === undefined) return { plain: yaml, json: { scenario }, notes };
+      return { plain: `${out}\n`, json: { file: baseName(out), scenario }, files: [{ path: out, content: yaml }], notes };
     },
   },
   generate: {

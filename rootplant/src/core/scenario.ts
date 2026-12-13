@@ -51,7 +51,7 @@ export function pointerToSection(pointer: string): SectionId {
   if (pointer.startsWith('/seed')) return 'seed';
   if (pointer.startsWith('/signals')) return 'signals';
   if (pointer.startsWith('/models')) return 'models';
-  if (pointer.startsWith('/ordinance_profile') || pointer.startsWith('/generation')) return 'ordinance_profile';
+  if (pointer.startsWith('/generation')) return 'generation';
   return 'patch';
 }
 
@@ -130,7 +130,7 @@ export function validateScenario(
 
   // RP-SCN-058: a legacy generation draws the outcome first, so a causal model of its own cannot be used with it
   if (scn.generation === 'legacy' && scn.causal_model) {
-    findings.push({ ruleId: 'RP-SCN-058', profile: 'scenario', profileVersion: '0.1', severity: 'error', location: { file: 'scenario.yaml', pointer: '/generation' }, message: 'A legacy generation cannot use a causal model. Remove one of them.', section: 'ordinance_profile' });
+    findings.push({ ruleId: 'RP-SCN-058', profile: 'scenario', profileVersion: '0.1', severity: 'error', location: { file: 'scenario.yaml', pointer: '/generation' }, message: 'A legacy generation cannot use a causal model. Remove one of them.', section: 'generation' });
   }
 
   // RP-SCN-052, RP-SCN-055, RP-SCN-056: a causal model
@@ -431,6 +431,9 @@ export function serializeScenarioYaml(scenario: Scenario): string {
   return stringifyYaml(scenario, { lineWidth: 100 });
 }
 
+/** The scenario field of a profile that format 0.3 removed. A loaded scenario that still has it is read by RP-SCN-061. */
+export const REMOVED_PROFILE_FIELD = 'ordinance_profile';
+
 export function parseScenarioYaml(yamlText: string): {
   scenario: Scenario | null;
   findings: ValidationFinding[];
@@ -455,11 +458,30 @@ export function parseScenarioYaml(yamlText: string): {
     };
   }
 
+  // A field that format 0.3 removed (RP-SCN-061): v1.1.0 wrote it into every scenario, so a saved file still has it
+  const removedFieldFindings: ValidationFinding[] = [];
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && REMOVED_PROFILE_FIELD in parsed) {
+    const obj = parsed as Record<string, unknown>;
+    const on = obj[REMOVED_PROFILE_FIELD] === true;
+    removedFieldFindings.push({
+      ruleId: 'RP-SCN-061',
+      profile: 'scenario',
+      profileVersion: '0.1',
+      severity: on ? 'error' : 'warning',
+      location: { file: 'scenario.yaml', pointer: `/${REMOVED_PROFILE_FIELD}` },
+      message: on
+        ? `${REMOVED_PROFILE_FIELD}: true asks for a profile that was removed in format 0.3. Remove the line.`
+        : `${REMOVED_PROFILE_FIELD} was removed in format 0.3 and is ignored. Remove the line.`,
+      section: 'patch',
+    });
+    if (on) return { scenario: null, findings: removedFieldFindings };
+    delete obj[REMOVED_PROFILE_FIELD];
+  }
+
   // Fill defaults from schema if omitted in compact YAML
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     const obj = parsed as Record<string, unknown>;
     if (obj.history === undefined) obj.history = [];
-    if (obj.ordinance_profile === undefined) obj.ordinance_profile = false;
     if (obj.annotation_mode === undefined) obj.annotation_mode = 'blind';
     if (obj.semconv_version === undefined) obj.semconv_version = '1.37.0';
     if (obj.signals === undefined) obj.signals = ['traces', 'logs'];
@@ -468,7 +490,7 @@ export function parseScenarioYaml(yamlText: string): {
     if (obj.seed === undefined) obj.seed = 4217;
   }
 
-  const findings = validateScenario(parsed);
+  const findings = [...removedFieldFindings, ...validateScenario(parsed)];
   const hasError = findings.some((f) => f.severity === 'error');
   return {
     scenario: hasError ? null : (structuredClone(parsed) as Scenario),

@@ -73,7 +73,7 @@ flowchart LR
 1. **Byte-level determinism (`RP-GEN-001`, `RP-ARC-007`).** `generateBundle` never reads wall-clock time or `Math.random()`. All timestamps derive from `scenario.time_anchor`, `manifest.generated_at` equals `time_anchor + size.window`, ZIP entry modification times are pinned, and each trace/aspect draws from an isolated `Xoshiro128StarStar.fromSeedAndLabel(seed, label)` stream.
 2. **Trace-shape blindness (`RP-GEN-032`, `RP-GEN-037`, `RP-GEN-038`).** Optional child spans and model choices are drawn on an independent per-trace PRNG stream before `isAffected` is evaluated. Recurring sync traces link to their predecessor run (`k -> k - 1`) and every flow trace links to the latest sync run (plus root-span mirror), whether affected or healthy, so link topology and span-name sets never leak the fault while preserving graph reachability from `root_cause` (`L2-003`).
 3. **Causal durability without events (`RP-GEN-030`, `RP-GEN-031`).** Every root cause, hop, and symptom is carried in attributes, duration, or span status; stripping all `span.events[]` leaves every causal signal intact.
-4. **Mountable, with no outside coupling (`RP-ARC-002`, `RP-ARC-005`).** Rootplant imports nothing outside this repository, and the panel mounts with `mountRootplant()` or `<rootplant-panel>` without global page state. Turning `ordinance_profile` off emits plain OpenTelemetry with zero `ordinance.*` keys (`L2-012`).
+4. **Mountable, with no outside coupling (`RP-ARC-002`, `RP-ARC-005`).** Rootplant imports nothing outside this repository, and the panel mounts with `mountRootplant()` or `<rootplant-panel>` without global page state. The telemetry is plain OpenTelemetry with the GenAI semantic conventions.
 
 ## Data and ports
 

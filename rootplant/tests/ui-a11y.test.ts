@@ -31,7 +31,7 @@ const ALL_SECTIONS: SectionId[] = [
   'seed',
   'signals',
   'models',
-  'ordinance_profile',
+  'generation',
   'plant_eject',
 ];
 
@@ -445,11 +445,11 @@ describe('Rootplant UI, Keyboard, Mobile & WCAG 2.1 Level A Acceptance Suite (AC
     decoysSwitch.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     expect(app.getScenario().noise.decoys).toBe(4);
 
-    const ordinanceSwitch = host.querySelector<HTMLButtonElement>(
-      '[role="switch"][data-focus-key="Ordinance profile"]',
+    const noiseSwitch = host.querySelector<HTMLButtonElement>(
+      '[role="switch"][data-focus-key="Real-world noise"]',
     )!;
-    ordinanceSwitch.click();
-    expect(app.getScenario().ordinance_profile).toBe(true);
+    noiseSwitch.click();
+    expect(app.getScenario().realism).toBeDefined();
 
     const seedInput = host.querySelector<HTMLInputElement>(
       'input[aria-label="Scenario PRNG seed"]',

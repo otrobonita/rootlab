@@ -7,7 +7,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
 ## 1. Draft 0.4 Ground-Truth Architecture (`RP-GT-001` through `RP-GT-008`)
 
 1. **Published `$id` Namespace (`RP-SCH-001`)**:
-   - Uses `https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json`.
+   - Uses `https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json`.
 2. **Structured Signal Carriers (`RP-GT-001..003`, `RP-GEN-030..031`)**:
    - Every `root_cause`, `chain[]` hop, and `symptoms[]` entry records its telemetry witness in `$defs/SignalCarrier` (`attributes`, `duration_ms`, and/or `status_code`), so that the causal signal survives when `span.events[]` are stripped (`Acceptance Criterion #15`). `root_cause.event_name` is `string | null` (`RP-GT-001`).
 3. **Top-Level `target_outcome` (`RP-GT-006`)**:
@@ -17,7 +17,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
    - For in-trace faults (`tool_timeout`, `prompt_injection`, `slow_dependency`, `context_bleed`, `duplicate_effect`, `handoff_race`, `lossy_handoff`, `contract_mismatch`, `misrouted_call`, `crossed_fields`, `short_circuit`, `stand_in`, `silent_refusal`, `complement_ratio`, `clipped_answer`), `root_cause` points to the origin span of the first affected flow trace. For `slow_dependency` its signal is `duration_ms` with `status_code` 1 and no attributes; for `context_bleed` it is the four intake attributes, with the values of the flow trace before; for `duplicate_effect` it is the ratio and the margin the capacity step reported, with `duration_ms` and `status_code` 1; for `handoff_race` it is the verified budget, the mismatch ratio and the source of the verification step, with `status_code` 1, and `timestamp_unix_nano` is the start of that step; for `lossy_handoff` it is the two attributes the screening step does carry, with `status_code` 1 (the attribute that is absent is named in `description`); for `contract_mismatch` it is the score and the grade the risk step reported, with `status_code` 1; for `misrouted_call` it is the verification attribute and the screening flag the screening step reported, with `status_code` 1 (the resource attribute that tells where the call was served is named in `description`); for `crossed_fields` it is the budget and the load the intake step reported, with `status_code` 1; for `short_circuit` it is the score and the grade the risk step reported, with `duration_ms` and `status_code` 1; for `stand_in` it is the score and the count of open lines the record step reported, with `status_code` 1; for `silent_refusal` it is the score and the grade the risk step reported, with `duration_ms` and `status_code` 1 (the finish reason of the model's call, which not every trace has a span for, is named in `description`); for `complement_ratio` it is the ratio and the margin the capacity step reported, with `status_code` 1; for `clipped_answer` it is the score and the grade the risk step reported, with `status_code` 1 (the finish reason and the output tokens of the model's call, which not every trace has a span for, are named in `description`).
    - Whenever `affected_trace_ids` contains **2 or more** flow traces, JSON Schema `if`/`then` requires `affected_traces[]`, listing each affected flow trace's `origin_span_id` (the in-trace span that read the poisoned sync state via `Span.Link`), `hop_span_ids`, and `symptom_span_id` (`RP-GT-007`).
 5. **Optional `variable_answer_key` (`RP-GT-008`)**:
-   - Optional variable-family DAG projection (`target_outcome`, `variables`, `edges`, `noise`, `randomized`, `hidden`, `aliases`) for a scorer that checks discovered edges, independent of `ordinance_profile`.
+   - Optional variable-family DAG projection (`target_outcome`, `variables`, `edges`, `noise`, `randomized`, `hidden`, `aliases`) for a scorer that checks discovered edges, independent of the annotation mode.
 
 ---
 
@@ -26,7 +26,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/ground-truth.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/ground-truth.schema.json",
   "title": "Rootplant Ground-Truth Answer Key",
   "description": "Span- and hop-level causal ground truth required by Rootplant Draft 0.4 (RP-GT-001..008, L2-001..003), plus an optional answer key over variable families.",
   "type": "object",
@@ -170,7 +170,7 @@ This document publishes the formal **JSON Schema (Draft 2020-12)** for `ground-t
     },
     "variable_answer_key": {
       "$ref": "#/$defs/VariableAnswerKey",
-      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of ordinance_profile (RP-GT-008)."
+      "description": "Optional variable-family causal graph projection, for a scorer that checks the edges an engine discovers; independent of the annotation mode (RP-GT-008)."
     }
   },
   "$defs": {

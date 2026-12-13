@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/answer.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/answer.schema.json",
   "title": "Rootlab Answer",
   "description": "What a tool under test answers about one bundle: the components it suspects, most likely first, or that it found nothing. Scored against the bundle's answer key by the rules in scoring.md.",
   "type": "object",

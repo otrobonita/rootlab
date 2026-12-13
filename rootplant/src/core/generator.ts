@@ -835,14 +835,12 @@ function runGenerationPass(
         [semconv.keys.operationName, semconv.operations.invokeAgent],
         [semconv.keys.agentId, ex.agentId],
         [semconv.keys.agentName, ex.agentId],
-        scenario.ordinance_profile ? ['ordinance.agent.id', ex.agentId] : ['_', undefined],
       ]);
 
       const toolAttrPairs: Array<[string, string | number | boolean | string[] | undefined]> = [
         [semconv.keys.operationName, semconv.operations.executeTool],
         [semconv.keys.toolName, ex.syncId],
         ...(semconv.keys.toolType ? [[semconv.keys.toolType, 'batch_job'] as [string, string]] : []),
-        scenario.ordinance_profile ? ['ordinance.agent.id', ex.agentId] : ['_', undefined],
       ];
       for (const [k, v] of Object.entries(ex.attributes)) {
         toolAttrPairs.push([k, v]);
@@ -850,13 +848,12 @@ function runGenerationPass(
 
       // Annotated mode causal evidence on root-cause sync span (RP-GEN-041, L2-005)
       if (ex.isFaultRoot && scenario.annotation_mode === 'annotated') {
-        const ns = scenario.ordinance_profile ? 'ordinance' : 'rootplant';
         const firstHopMech: CausalMechanism = faultDef.chain[0]?.mechanism ?? 'data';
         toolAttrPairs.push(
-          [`${ns}.causal.profile_version`, '0.1'],
-          [`${ns}.causal.role`, cmNoEffect ? 'decoy' : 'root_cause'],
-          [`${ns}.causal.hop_index`, 0],
-          [`${ns}.causal.mechanism`, firstHopMech],
+          ['rootplant.causal.profile_version', '0.1'],
+          ['rootplant.causal.role', cmNoEffect ? 'decoy' : 'root_cause'],
+          ['rootplant.causal.hop_index', 0],
+          ['rootplant.causal.mechanism', firstHopMech],
         );
       }
 
@@ -986,15 +983,14 @@ function runGenerationPass(
           dMeta?.why_not_causal ?? 'Thresholds are unchanged, so no decision changes.',
       });
       if (scenario.annotation_mode === 'annotated') {
-        const ns = scenario.ordinance_profile ? 'ordinance' : 'rootplant';
         const syncTrace = allBuiltTraces.find((t) => t.traceId === benignSync.traceId);
         const toolSpan = syncTrace?.spans.find((s) => s.span.spanId === benignSync.toolSpanId);
         if (toolSpan) {
           toolSpan.span.attributes.push(
             ...buildAttributes([
-              [`${ns}.causal.profile_version`, '0.1'],
-              [`${ns}.causal.role`, 'decoy'],
-              [`${ns}.causal.mechanism`, 'config'],
+              ['rootplant.causal.profile_version', '0.1'],
+              ['rootplant.causal.role', 'decoy'],
+              ['rootplant.causal.mechanism', 'config'],
             ]),
           );
         }
@@ -1006,13 +1002,12 @@ function runGenerationPass(
     const feedExecs = syncExecutionsByFlow.get(dom.syncFeedId) ?? [];
     const tagAsDecoy = (ex: SyncExecution) => {
       if (scenario.annotation_mode !== 'annotated') return;
-      const ns = scenario.ordinance_profile ? 'ordinance' : 'rootplant';
       const span = allBuiltTraces.find((t) => t.traceId === ex.traceId)?.spans.find((s) => s.span.spanId === ex.toolSpanId);
       span?.span.attributes.push(
         ...buildAttributes([
-          [`${ns}.causal.profile_version`, '0.1'],
-          [`${ns}.causal.role`, 'decoy'],
-          [`${ns}.causal.mechanism`, 'data'],
+          ['rootplant.causal.profile_version', '0.1'],
+          ['rootplant.causal.role', 'decoy'],
+          ['rootplant.causal.mechanism', 'data'],
         ]),
       );
     };
@@ -1133,8 +1128,9 @@ function runGenerationPass(
     };
 
     const appIdHex64 = idPrng.nextHex(64, usedIds);
-    const ordinanceUnitHex64 = idPrng.nextHex(64, usedIds);
-    const ordinanceInputHex64 = idPrng.nextHex(64, usedIds);
+    // Two ids that are no longer written are still drawn, so the ids that follow stay the same as before format 0.3
+    idPrng.nextHex(64, usedIds);
+    idPrng.nextHex(64, usedIds);
 
     // -----------------------------------------------------------------------
     // 4a. Trace-Shape Selection: 100% independent of `isAffected` (RP-GEN-037)
@@ -1633,17 +1629,16 @@ function runGenerationPass(
       if (scenario.annotation_mode !== 'annotated') return;
       const tag = causalTags.get(spanId);
       if (!tag) return;
-      const ns = scenario.ordinance_profile ? 'ordinance' : 'rootplant';
       pairs.push(
-        [`${ns}.causal.profile_version`, '0.1'],
-        [`${ns}.causal.role`, tag.role],
-        [`${ns}.causal.mechanism`, tag.mechanism],
+        ['rootplant.causal.profile_version', '0.1'],
+        ['rootplant.causal.role', tag.role],
+        ['rootplant.causal.mechanism', tag.mechanism],
       );
       if (tag.hopIndex !== undefined) {
-        pairs.push([`${ns}.causal.hop_index`, tag.hopIndex]);
+        pairs.push(['rootplant.causal.hop_index', tag.hopIndex]);
       }
       if (tag.upstreamSpanId) {
-        pairs.push([`${ns}.causal.upstream_span_id`, tag.upstreamSpanId]);
+        pairs.push(['rootplant.causal.upstream_span_id', tag.upstreamSpanId]);
       }
     };
 
@@ -1675,15 +1670,7 @@ function runGenerationPass(
         [semconv.keys.operationName, semconv.operations.invokeAgent],
         [semconv.keys.agentId, params.agentId],
         [semconv.keys.agentName, params.agentId],
-        scenario.ordinance_profile ? ['ordinance.agent.id', params.agentId] : ['_', undefined],
       ];
-      if (params.isRoot && scenario.ordinance_profile) {
-        pairs.push(
-          ['ordinance.unit.id', ordinanceUnitHex64],
-          ['ordinance.input.id', ordinanceInputHex64],
-          ['ordinance.record.complete', 1],
-        );
-      }
       pairs.push(...params.domainPairs);
       appendAnnotatedAttrs(params.spanId, pairs);
 
@@ -1738,7 +1725,6 @@ function runGenerationPass(
         [semconv.keys.operationName, semconv.operations.executeTool],
         [semconv.keys.toolName, params.toolId],
         ...(semconv.keys.toolType ? [[semconv.keys.toolType, toolKind] as [string, string]] : []),
-        scenario.ordinance_profile ? ['ordinance.agent.id', params.agentId] : ['_', undefined],
         ...params.domainPairs,
       ];
       appendAnnotatedAttrs(params.spanId, pairs);
@@ -2068,7 +2054,6 @@ function runGenerationPass(
         [semconv.keys.providerName, dom.providerName],
         [semconv.keys.agentId, s6Agent],
         [semconv.keys.agentName, s6Agent],
-        scenario.ordinance_profile ? ['ordinance.agent.id', s6Agent] : ['_', undefined],
         [semconv.keys.requestModel, chosenModelId],
         [semconv.keys.responseModel, chosenModelId],
         [semconv.keys.inputTokens, inTokens],
@@ -2794,7 +2779,6 @@ description: `${s4Agent} starts ${earlyHandoffMs} ms after ${s3Agent}, ${Number(
         const logTimeNano = (BigInt(bs.span.startTimeUnixNano) + BigInt(bs.span.endTimeUnixNano)) / 2n;
         const logAttrs: Array<[string, string | number | boolean | string[] | undefined]> = [
           [semconv.keys.operationName, String(bs.rawAttrs[semconv.keys.operationName] ?? 'invoke_agent')],
-          scenario.ordinance_profile ? ['ordinance.agent.id', bs.agentId] : ['_', undefined],
           ['event.domain', dom.prefix],
         ];
         const bodyToken = isErr ? `${bs.stepId}_error` : `${bs.stepId}_completed`;
@@ -3407,7 +3391,7 @@ export function generateBundle(
   }
 
   const manifest: BundleManifest = {
-    manifest_version: '0.2',
+    manifest_version: '0.3',
     rootplant_version: options.rootplantVersion ?? generatorVersion,
     generator_version: generatorVersion,
     bundle_name: bundleName,
@@ -3418,7 +3402,6 @@ export function generateBundle(
     seed,
     semconv_version: scenario.semconv_version,
     annotation_mode: scenario.annotation_mode,
-    ordinance_profile: scenario.ordinance_profile,
     // Never the clock: the end of the window, so the same scenario gives the same manifest in the page and the CLI
     generated_at: options.generatedAt ?? new Date(Date.parse(scenario.time_anchor) + parseIsoDurationMs(scenario.size.window)).toISOString(),
     schema_versions: {

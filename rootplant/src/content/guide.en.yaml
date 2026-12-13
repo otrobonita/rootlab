@@ -98,8 +98,9 @@ sections:
     title: Validation lights
     paragraphs:
       - >
-        L1 checks that the files are valid OpenTelemetry. L2 checks that Ordinance
-        can read them. A lit light means the check passed. An off light means
+        L1 checks that the files are valid OpenTelemetry. L2 checks the bundle as
+        a test: the answer key fits the traces, a blind bundle does not give the
+        cause away, and nothing holds content or personal data. A lit light means the check passed. An off light means
         there is a finding. Open its help to see what to fix.
       - >
         You can also upload a zip, json or yaml file to check it without

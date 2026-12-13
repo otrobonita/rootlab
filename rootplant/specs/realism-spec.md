@@ -35,7 +35,7 @@ follows the scenario file (RP-OUT-001).
 | --- | --- |
 | RP-SCN-060 | `realism` MAY hold `error_propagation`, `dropped_links`, `dropped_attributes`, `retries`, `slow_first_token` and `truncated_output`, each a number from 0 to 1. Any other key is an error. |
 | RP-GEN-070 | `dropped_links`: a link from a flow to a run of shared state is lost with this share, for the whole flow at once: the reading step and the root that mirrors it (RP-GEN-032) both lack it. |
-| RP-GEN-071 | `dropped_attributes`: the organisation's own attributes on flow spans are left out with this share. Keys that an SDK or a semantic convention sets (`gen_ai.*`, `service.*`, `error.*` and the like), the profile's identifiers (`ordinance.*`) and the outcome the question is about are kept. |
+| RP-GEN-071 | `dropped_attributes`: the organisation's own attributes on flow spans are left out with this share. Keys that an SDK or a semantic convention sets (`gen_ai.*`, `service.*`, `error.*` and the like) and the outcome the question is about are kept. |
 | RP-GEN-072 | `retries`: a tool call times out once with this share and is tried again. The first try is a new span with `error.type` = `timeout` and status error, in the first third of the call's time; the second try is the call as it was, in the rest. Both sit inside the parent. |
 | RP-GEN-073 | `slow_first_token`: once this or `truncated_output` is set, every model call carries `gen_ai.server.time_to_first_token` in seconds, 0.2 to 1.2 when healthy and 4 to 14 for this share. |
 | RP-GEN-074 | `truncated_output`: a model answer that ended with `stop` ends with `length` with this share. A refusal (`content_filter`) is left as it is. |

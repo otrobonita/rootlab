@@ -1,12 +1,12 @@
 /**
- * The bundle's own allowlist for the analysis platform's edge gate (RP-OUT-002 addition): `edge.yaml` and `actions.yaml`,
- * derived from the template's attribute catalog, so a Rootplant dataset arrives in the platform with every causal
+ * The bundle's own allowlist for a trace gateway's edge gate (RP-OUT-002 addition): `edge.yaml` and `actions.yaml`,
+ * derived from the template's attribute catalog, so a Rootplant dataset arrives behind the gateway with every causal
  * signal intact. A gate of this kind drops every attribute key it is not told about, and a generic allowlist knows
  * nothing of `credit.*` or `logistics.*`.
  *
  * Catalog type → gate rule: `int` / `double` / `bool` → allow; `enum[a, b]` and a literal value → vocab;
- * `string` → allow (version strings are one token); `hex64` → pseudonym. `ordinance.*` and `gen_ai.*` are allowed by
- * the platform's contract and need no entry, except the ids, which are pseudonymised like the template's own.
+ * `string` → allow (version strings are one token); `hex64` → pseudonym. `gen_ai.*` keys are the semantic conventions'
+ * own and need no entry.
  * `links: keep` carries the sync → flow link the cross-trace hop depends on. Output is deterministic (sorted).
  */
 
@@ -18,7 +18,6 @@ export interface EdgeAllowlist {
   pseudonym: string[];
 }
 
-const CONTRACT_PSEUDONYMS = ['ordinance.unit.id', 'ordinance.input.id', 'ordinance.decision.id'];
 const NUMERIC = new Set(['int', 'double', 'bool']);
 
 function catalog(template: TemplateDefinition): Record<string, string> {
@@ -39,7 +38,7 @@ function catalog(template: TemplateDefinition): Record<string, string> {
 export function buildAllowlist(template: TemplateDefinition, model?: CausalModel): EdgeAllowlist {
   const allow = new Set<string>();
   const vocab: Record<string, Set<string>> = {};
-  const pseudonym = new Set<string>(CONTRACT_PSEUDONYMS);
+  const pseudonym = new Set<string>();
   for (const [key, kind] of Object.entries(catalog(template))) {
     const m = /^enum\[(.*)\]$/.exec(kind);
     if (m) {
@@ -115,5 +114,5 @@ export function renderActionsYaml(template: TemplateDefinition): string {
 export function uncoveredKeys(template: TemplateDefinition, keys: Iterable<string>, model?: CausalModel): string[] {
   const a = buildAllowlist(template, model);
   const covered = new Set([...a.allow, ...Object.keys(a.vocab), ...a.pseudonym]);
-  return [...new Set(keys)].filter((k) => !covered.has(k) && !k.startsWith('ordinance.') && !k.startsWith('gen_ai.')).sort();
+  return [...new Set(keys)].filter((k) => !covered.has(k) && !k.startsWith('gen_ai.')).sort();
 }

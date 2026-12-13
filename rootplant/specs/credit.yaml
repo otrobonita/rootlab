@@ -376,4 +376,3 @@ default_patch:
   propagation_delay: { min: PT1M, max: PT15M }
   noise: { benign_errors: 0.03, decoys: 2, decoy_ids: [ risk_model_canary, kyc_latency_spike ] }
   size: { agents: 8, traces: 400, window: PT12H }
-  ordinance_profile: false

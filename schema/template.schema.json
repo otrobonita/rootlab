@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/template.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/template.schema.json",
   "title": "Rootplant Template",
   "description": "A Rootplant industry template: its story (agents, flow, syncs, faults, decoys) and its domain, the parameter set that the generator uses for it (RP-TPL-001..003).",
   "type": "object",

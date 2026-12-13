@@ -127,7 +127,7 @@ an agent that reads it into its context pays for every token. So:
 
 | File | Description |
 |---|---|
-| `traces.otlp.json` | Single-line OTLP/JSON Lines (`ExportTraceServiceRequest` per line), ready for OpenTelemetry Collector `otlpjsonfile` receiver, Jaeger, Langfuse, or `ordinance ingest` |
+| `traces.otlp.json` | Single-line OTLP/JSON Lines (`ExportTraceServiceRequest` per line), ready for the OpenTelemetry Collector `otlpjsonfile` receiver, Jaeger or Langfuse |
 | `logs.otlp.json` | Correlated structured OTLP/JSON Lines (`ExportLogsServiceRequest` per line), when `logs` signal is enabled |
 | `metrics.otlp.json` | Aggregated step/operation histograms (`ExportMetricsServiceRequest` per line) with span exemplars, when `metrics` signal is enabled |
 | `ground-truth.json` | Causal answer key (`root_cause`, ordered `chain` hops, `symptoms`, `decoys` with `why_not_causal`, `affected_traces`, and `variable_answer_key`) |

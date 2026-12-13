@@ -74,7 +74,7 @@ describe('Send targets (RP-UX-070)', () => {
     // and so is a target that was removed later: the gateway takes over, with the gateway address that was saved beside it
     storage.setItem(
       ANALYSIS_SETTINGS_STORAGE_KEY,
-      JSON.stringify({ target: 'ordinance', endpoints: { gateway: 'http://localhost:5001', ordinance: 'http://127.0.0.1:8766' } }),
+      JSON.stringify({ target: 'removed', endpoints: { gateway: 'http://localhost:5001', removed: 'http://127.0.0.1:8766' } }),
     );
     expect(readAnalysisSettings(storage)).toEqual({ target: 'gateway', endpoints: { gateway: 'http://localhost:5001' } });
   });

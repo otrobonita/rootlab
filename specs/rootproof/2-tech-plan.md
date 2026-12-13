@@ -6,8 +6,8 @@ Implements [`../rootproof-spec.md`](../rootproof-spec.md) by the rules of [`../.
 ## 1. What is there
 
 - **Contracts read:**
-  - [`schema/bundle-format.md`](../../schema/bundle-format.md) (0.2): `manifest.json`, `bundle_id`, flows and runs of shared
-    state linked by span links, the `ordinance.*` attributes.
+  - [`schema/bundle-format.md`](../../schema/bundle-format.md) (0.3): `manifest.json`, `bundle_id`, flows and runs of shared
+    state linked by span links.
   - [`schema/ground-truth.schema.json`](../../schema/ground-truth.schema.json): `root_cause`, `chain`, `symptoms`, `decoys`,
     `affected_trace_ids`, `inert`.
   - [`schema/answer.schema.json`](../../schema/answer.schema.json) (0.1) and [`schema/scoring.md`](../../schema/scoring.md)

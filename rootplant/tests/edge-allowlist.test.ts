@@ -5,7 +5,7 @@ import { causalModelOf } from '../src/core/fault-catalogue.ts';
 import { generateBundle } from '../src/core/generator.ts';
 import { createDefaultScenario, mustGetTemplate } from '../src/core/templates.ts';
 
-// The bundle ships its own allowlist for the platform's edge gate. Every attribute the ground truth's signals carry
+// The bundle ships its own allowlist for a trace gateway's edge gate. Every attribute the ground truth's signals carry
 // (root cause, hops, symptoms, decoys) must be covered, or the gate drops the very signal the dataset exists for.
 
 describe('edge.yaml and actions.yaml in the bundle', () => {
@@ -36,7 +36,7 @@ describe('edge.yaml and actions.yaml in the bundle', () => {
       expect(doc.version).toBe(1);
       expect(doc.ids).toBe('hmac');
       expect(doc.links).toBe('keep');
-      expect(doc.pseudonym).toEqual(expect.arrayContaining(['ordinance.unit.id', 'ordinance.input.id']));
+      expect(doc.pseudonym).toEqual(buildAllowlist(template).pseudonym);
       const a = buildAllowlist(template);
       expect(doc.allow).toEqual(a.allow);
       expect(Object.keys(doc.vocab).sort()).toEqual(Object.keys(a.vocab));

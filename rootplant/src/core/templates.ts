@@ -113,7 +113,7 @@ export function createDefaultScenario(templateId: TemplateId = 'credit', seed = 
   const tpl = mustGetTemplate(templateId);
   const dp = tpl.default_patch;
   return {
-    schema_version: '0.1',
+    schema_version: '0.2',
     name: dp.name,
     template: tpl.id,
     risk_class: tpl.risk_class,
@@ -136,7 +136,6 @@ export function createDefaultScenario(templateId: TemplateId = 'credit', seed = 
     models: tpl.models.map((m) => ({ ...m })),
     signals: ['traces', 'logs'],
     annotation_mode: 'blind',
-    ordinance_profile: dp.ordinance_profile,
     time_anchor: '2026-11-01T06:00:00Z',
     seed,
     semconv_version: '1.37.0',

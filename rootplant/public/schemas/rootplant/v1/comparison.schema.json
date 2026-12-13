@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rootplant.ordinance.eu/schemas/rootplant/v1/comparison.schema.json",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/comparison.schema.json",
   "title": "Rootlab comparison",
   "description": "Two or more scorecards of one set, scored by the same rules, laid side by side. Scorecards whose 95 % Wilson intervals overlap, directly or through another, share a tier, and a tier has no rank number. Written by rootproof compare.",
   "type": "object",

@@ -100,7 +100,8 @@ export function generateCommand(argv: readonly string[], io: CliIo): Done {
   const chosen = flags.formats as string | undefined;
   const all = TRACE_FORMATS.map((f) => f.id);
   const formats = chosen === undefined ? [] : chosen === 'all' ? all : commaList('formats', chosen).map((f) => oneOf('trace format', f, all));
-  const scenario = scenarioFromFlags(flags, io);
+  const inputNotes: string[] = [];
+  const scenario = scenarioFromFlags(flags, { ...io, note: (m) => inputNotes.push(`warning: ${m}`) });
 
   // nothing is written over, and that is known before any work (CLI-041)
   const zipName = bundleFileName(scenario, io.version);
@@ -132,7 +133,7 @@ export function generateCommand(argv: readonly string[], io: CliIo): Done {
     plain,
     json: { bundle: { ...summary, written, scenario: bundle.scenario } },
     files: written ? files : [],
-    notes: versionNote(io.version),
+    notes: [...inputNotes, ...versionNote(io.version)],
     ...(failed ? { failure: { code: 'invalid_bundle' as const, message: `${zipName} does not pass validation: ${summary.validation.errors} errors.${written ? '' : ' Nothing was written.'}` } } : {}),
   };
 }
