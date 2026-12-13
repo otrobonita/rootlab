@@ -49,7 +49,7 @@ Sets used to judge an engine are **held out**: they are not published, because a
 
 ## Start
 
-You need Node.js 22.12 or later. The commands are the same in PowerShell and in a POSIX shell (bash, zsh).
+You need Node.js 22.12 or later. The commands are the same in bash, zsh and PowerShell.
 
 ```powershell
 cd rootplant
