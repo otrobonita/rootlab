@@ -55,6 +55,12 @@ describe('real-world noise', () => {
     });
   }
 
+  it('keeps a bundle whose flows lost every link to shared state, with a warning (RP-GEN-075)', () => {
+    const report = validateZipBytes(createBundleZip(bundle(scenarioOf('credit', { dropped_links: 1 }))));
+    expect([report.valid, report.l1Status], JSON.stringify(report.findings.filter((f) => f.severity === 'error').slice(0, 3))).toEqual([true, 'pass']);
+    expect(report.findings.some((f) => f.severity === 'warning' && /zero sync Span\.Links \(RP-GEN-032\)/.test(f.message))).toBe(true);
+  });
+
   it('does what each knob says', () => {
     const clean = spansOf(bundle(scenarioOf('credit')).files['traces.otlp.json']!, false);
     const only = (r: Realism) => spansOf(bundle(scenarioOf('credit', r)).files['traces.otlp.json']!, false);

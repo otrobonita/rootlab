@@ -67,10 +67,10 @@ What it showed:
   may say more about that seed than about noise.
 - **One seed in two makes no noisy bundle at 400 flows.** With noise, seeds 3041, 3044, 3045 and 2027 give none: a dropped link
   can leave a flow that reads shared state with no link at all, and Rootplant refuses such a bundle (`RP-GEN-032`). The set uses
-  seed 3042, which gives all 72.
+  seed 3042, which gives all 72. After `v2.2.0` such a flow is a warning (RP-GEN-075), and every seed gives its bundles.
 - **A scorecard does not tell the arms of the negative controls apart** when the folder has no `index.json`, as with a copy made
   by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
-  `dev-v2` too. Rootproof could read the arm from `scenario.yaml` (`shuffle: true`), in a change of its own.
+  `dev-v2` too. After `v2.2.0`, Rootproof reads the arm from `scenario.yaml` (`causal_model.shuffle`) when there is no index.
 
 ## Open questions
 

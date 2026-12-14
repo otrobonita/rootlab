@@ -25,6 +25,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **Fixed: noise no longer stops a bundle from being made** (`rootplant/specs/realism-spec.md`, RP-GEN-075). With
+  `dropped_links`, a flow could lose every link to shared state, and the validator refused the bundle (RP-GEN-032). With noise
+  at 400 flows, four of seven seeds tried gave no bundle at all. That flow is now a warning, as a symptom cut off by a lost
+  link already was. No bundle that was made before changes.
+
 - **Changed: the reference board is scored by scoring rules 0.3** (`results/`, `docs/board.html`), with `rootlab` 2.2.0 from npm
   on the same answers. Misled and on the path are shown again. AC@1, AC@3 and MRR are the same to the case.
 - **New: the published development set `rootplant-dev-v3`**, made with `v2.2.0`: 432 bundles, 24 fault types on three

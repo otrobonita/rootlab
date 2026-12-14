@@ -1198,9 +1198,10 @@ export function validateBundleFiles(
           }
         }
         if (childLinks.length === 0) {
+          // with links left out on purpose (RP-GEN-070, RP-GEN-075), a flow may lose every link: then it is a warning
           pushL2(
             'L2-003',
-            'error',
+            scenario?.realism?.dropped_links ? 'warning' : 'error',
             'traces.otlp.json',
             root?.pointer ?? '/',
             `Flow trace "${traceId}" reads shared state in template "${template.id}" but emits zero sync Span.Links (RP-GEN-032).`,

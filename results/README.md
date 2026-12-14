@@ -31,7 +31,7 @@ say 2027. PowerShell, bash and zsh take the same lines; on Windows the Python is
 0. Or make the set itself again instead of downloading it: the three `rootlab suite` commands in
    [`../datasets/published/dev-v3.json`](../datasets/published/dev-v3.json) give the same bytes, which that manifest's hashes
    check. The noisy part uses seed 3042: with noise at 400 flows, some seeds (3041, 3044, 3045) make no bundle at all, because a
-   dropped link can leave a flow with none of the links its template needs, and Rootplant refuses such a bundle.
+   dropped link can leave a flow with none of the links its template needs, and Rootplant `v2.2.0` refuses such a bundle. Later versions keep it, with a warning; for 3042 they make the same telemetry, apart from the version they write.
 
 1. The two sets, each a flat folder of bundles, every hash checked against its manifest:
 
