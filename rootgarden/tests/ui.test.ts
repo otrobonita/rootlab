@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ArchiveLimits } from '../src/core/archive.ts';
+import type { ArchiveLimits } from '../../rootproof/src/core/archive.ts';
 import { mountRootgarden } from '../src/ui/app.ts';
 import { SessionBackend } from '../src/ui/worker-client.ts';
 import {

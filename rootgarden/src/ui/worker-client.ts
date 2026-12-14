@@ -3,10 +3,10 @@
  * `Worker` is not defined.
  */
 
-import { CheckError } from '../core/archive.ts';
+import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import type { ArchiveLimits } from '../core/archive.ts';
 import type { BundleViewData, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import { GardenError } from '../core/utf8.ts';
 
 export interface GardenBackend {
   openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData>;
@@ -105,7 +105,7 @@ export class SessionBackend implements GardenBackend {
       try {
         return structuredClone(fn());
       } catch (err) {
-        const code = err instanceof CheckError ? err.code : 'unexpected_error';
+        const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
         const msg = err instanceof Error ? err.message : 'unexpected failure';
         throw new BackendError(scope, code, msg);
       }

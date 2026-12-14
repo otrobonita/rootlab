@@ -3,7 +3,8 @@
  * (RG-010, RG-011, bundle-format.md §4, tabular.md §1–§2).
  */
 
-import { CheckError, decodeUtf8NoBom } from './archive.ts';
+import { CheckError } from '../../../rootproof/src/core/archive.ts';
+import { decodeUtf8NoBom } from './utf8.ts';
 import type { SpanAttribute, SpanBackLink, SpanEvent, SpanLink, TraceRecord, TraceSpan } from './types.ts';
 
 interface OtlpAnyValue {

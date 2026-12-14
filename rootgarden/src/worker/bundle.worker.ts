@@ -3,9 +3,10 @@
  * Runs archive verification, OTLP JSONL parsing and answer schema validation off the main thread.
  */
 
-import { CheckError } from '../core/archive.ts';
+import { CheckError } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
 import type { WorkerRequest, WorkerResponse } from '../core/types.ts';
+import { GardenError } from '../core/utf8.ts';
 
 const session = new BundleSession();
 
@@ -46,7 +47,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
         : req.type === 'set_key_visible'
           ? 'key'
           : 'bundle';
-    const code = err instanceof CheckError ? err.code : 'unexpected_error';
+    const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
     const message = err instanceof Error ? err.message : 'unexpected worker failure';
     reply({ id: req.id, type: 'error', scope, code, message });
   }

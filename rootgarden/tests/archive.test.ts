@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BROWSER_LIMITS, CheckError, checkBundle, readArchive, type ArchiveLimits } from '../src/core/archive.ts';
+import { BROWSER_LIMITS, CheckError, checkBundle, readArchive, type ArchiveLimits } from '../../rootproof/src/core/archive.ts';
+import { BundleSession } from '../src/core/bundle-session.ts';
 import { buildFileOverview } from '../src/core/overview.ts';
-import { sha256Hex } from '../src/core/sha256.ts';
 import { lieAboutSize, makeSampleBundle, makeZip, textBytes } from './fixtures.ts';
 
 const SMALL_LIMITS: ArchiveLimits = {
@@ -21,18 +21,8 @@ function expectRefused(fn: () => unknown, code: 'invalid_archive' | 'invalid_bun
   throw new Error('expected archive or bundle check to fail');
 }
 
-describe('SHA-256 (FIPS 180-4)', () => {
-  it('computes known NIST digests across block boundaries', () => {
-    expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
-    expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-    expect(sha256Hex('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')).toBe(
-      '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
-    );
-  });
-});
-
-describe('Archive reader safety (RG-001, RG-ACC-003)', () => {
-  it('enforces the RG-001 browser limits constants', () => {
+describe('Shared Rootproof archive reader safety (RG-001, RG-ACC-003)', () => {
+  it('enforces the RG-001 browser limits constants from Rootproof', () => {
     expect(BROWSER_LIMITS.maxArchiveBytes).toBe(50_000_000);
     expect(BROWSER_LIMITS.maxEntries).toBe(2000);
     expect(BROWSER_LIMITS.maxInflatedBytes).toBe(256 * 1024 * 1024);
@@ -67,9 +57,9 @@ describe('Archive reader safety (RG-001, RG-ACC-003)', () => {
 });
 
 describe('Bundle manifest verification & overview (RG-001, RG-005)', () => {
-  it('verifies a valid bundle and produces the RG-005 file overview', () => {
+  it('verifies a valid bundle with Rootproof checkBundle and produces the RG-005 file overview', () => {
     const sample = makeSampleBundle();
-    const checked = checkBundle('sample.zip', sample.bytes);
+    const checked = checkBundle('sample.zip', sample.bytes, BROWSER_LIMITS);
     expect(checked.bundleId).toBe(sample.bundleId);
 
     const overview = buildFileOverview(checked);
@@ -96,20 +86,28 @@ describe('Bundle manifest verification & overview (RG-001, RG-005)', () => {
     const tampered = sample.files['traces.otlp.json']!.slice();
     tampered[10]! ^= 0xff;
     const brokenZip = makeZip({ ...sample.files, 'traces.otlp.json': tampered });
-    const err = expectRefused(() => checkBundle('tampered.zip', brokenZip), 'invalid_bundle');
-    expect(err.message).toContain('traces.otlp.json SHA-256 check failed');
+    const err = expectRefused(() => checkBundle('tampered.zip', brokenZip, BROWSER_LIMITS), 'invalid_bundle');
+    expect(err.message).toContain('traces.otlp.json does not match manifest.json');
   });
 
-  it('refuses an archive with an unmanifested file or a folder', () => {
+  it('refuses an archive with an unmanifested file, a folder, or an invalid ground-truth.json', () => {
     const withExtra = makeSampleBundle({ unlistedFiles: { 'secret.txt': textBytes('extra') } });
-    expect(expectRefused(() => checkBundle('extra.zip', withExtra.bytes), 'invalid_bundle').message).toContain(
-      'secret.txt is in the archive but not listed in manifest.json',
+    expect(expectRefused(() => checkBundle('extra.zip', withExtra.bytes, BROWSER_LIMITS), 'invalid_bundle').message).toContain(
+      'secret.txt is in the archive but not in manifest.json',
     );
 
     const sample = makeSampleBundle();
     const withFolder = makeZip({ ...sample.files, 'nested/file.json': textBytes('{}') });
-    expect(expectRefused(() => checkBundle('folder.zip', withFolder), 'invalid_bundle').message).toContain(
+    expect(expectRefused(() => checkBundle('folder.zip', withFolder, BROWSER_LIMITS), 'invalid_bundle').message).toContain(
       'no folders',
+    );
+
+    const session = new BundleSession();
+    const badGt = makeSampleBundle({
+      groundTruthOverride: { schema_version: 'not-a-version' },
+    });
+    expect(expectRefused(() => session.openBundle('bad-gt.zip', badGt.bytes), 'invalid_bundle').message).toContain(
+      'ground-truth.json failed schema check',
     );
   });
 });

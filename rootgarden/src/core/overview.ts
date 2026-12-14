@@ -2,7 +2,7 @@
  * Builds the bundle ZIP overview table (RG-005) using the file definitions of `schema/bundle-format.md` §1.
  */
 
-import type { CheckedBundle } from './archive.ts';
+import type { CheckedBundle } from '../../../rootproof/src/core/archive.ts';
 import type { FileOverviewRow } from './types.ts';
 
 interface FileDescriptor {

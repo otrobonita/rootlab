@@ -7,12 +7,14 @@ on:
   pull_request:
     paths:
       - "rootgarden/**"
+      - "rootproof/src/core/**"
       - "schema/**"
       - ".github/workflows/rootgarden.yml"
   push:
     branches: [main]
     paths:
       - "rootgarden/**"
+      - "rootproof/src/core/**"
       - "schema/**"
       - ".github/workflows/rootgarden.yml"
 permissions:

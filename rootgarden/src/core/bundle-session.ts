@@ -1,15 +1,19 @@
 /**
  * Pure session state for an open bundle in Rootgarden (RG-001, RG-005, RG-010, RG-014, RG-015).
  *
- * Keeps `groundTruth` sealed inside the session (normally inside the Web Worker) until `setKeyVisible(true)` is called,
- * so `openBundle` never returns a single field of `ground-truth.json` (RG-ACC-001).
+ * Uses Rootproof's archive reader and manifest checker unchanged (`RG-001`), then validates required bundle files and
+ * keeps `groundTruth` sealed inside the session until `setKeyVisible(true)` is called (`RG-ACC-001`).
  */
 
+import { BROWSER_LIMITS, CheckError, checkBundle, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
+import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
-import { BROWSER_LIMITS, CheckError, checkBundle, type ArchiveLimits } from './archive.ts';
 import { buildFileOverview } from './overview.ts';
 import { parseTracesOtlp } from './traces.ts';
-import type { BundleViewData, GroundTruth, PublicBundleMeta, ToolAnswer } from './types.ts';
+import type { BundleViewData, GroundTruth, Manifest, PublicBundleMeta, ToolAnswer } from './types.ts';
+import { decodeUtf8NoBom, GardenError } from './utf8.ts';
+
+const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
 
 export class BundleSession {
   private bundleId: string | null = null;
@@ -23,6 +27,29 @@ export class BundleSession {
 
   openBundle(fileName: string, bytes: Uint8Array): BundleViewData {
     const checked = checkBundle(fileName, bytes, this.limits);
+    for (const requiredName of REQUIRED_BUNDLE_FILES) {
+      if (!checked.files.has(requiredName)) {
+        throw new CheckError('invalid_bundle', `required bundle file ${requiredName} is missing`, fileName);
+      }
+    }
+
+    decodeUtf8NoBom(checked.files.get('manifest.json')!, 'manifest.json');
+    decodeUtf8NoBom(checked.files.get('scenario.yaml')!, 'scenario.yaml');
+
+    const gtText = decodeUtf8NoBom(checked.files.get('ground-truth.json')!, 'ground-truth.json');
+    let parsedGt: unknown;
+    try {
+      parsedGt = JSON.parse(gtText);
+    } catch {
+      throw new CheckError('invalid_bundle', 'ground-truth.json is not valid JSON', fileName);
+    }
+    if (!validateGroundTruth(parsedGt)) {
+      const first = validateGroundTruth.errors?.[0];
+      const where = first?.instancePath ? ` at ${first.instancePath}` : '';
+      const detail = first?.message ? `: ${first.message}` : '';
+      throw new CheckError('invalid_bundle', `ground-truth.json failed schema check${where}${detail}`, fileName);
+    }
+
     const traces = parseTracesOtlp(checked.files.get('traces.otlp.json')!);
     const overview = buildFileOverview(checked);
 
@@ -35,9 +62,9 @@ export class BundleSession {
       spanCount += t.spanCount;
     }
 
-    const m = checked.manifest;
+    const m = checked.manifest as Manifest;
     const meta: PublicBundleMeta = {
-      archiveBytes: checked.archiveBytes,
+      archiveBytes: bytes.length,
       bundleId: checked.bundleId,
       manifestVersion: typeof m.manifest_version === 'string' ? m.manifest_version : 'unknown',
       generatorVersion:
@@ -59,7 +86,7 @@ export class BundleSession {
     };
 
     this.bundleId = checked.bundleId;
-    this.groundTruth = checked.groundTruth;
+    this.groundTruth = parsedGt as GroundTruth;
     this.keyVisible = false;
 
     return { meta, overview, traces };
@@ -78,7 +105,7 @@ export class BundleSession {
 
   openAnswer(bytes: Uint8Array): ToolAnswer {
     if (!this.bundleId) {
-      throw new CheckError('invalid_answer', 'open a bundle before loading an answer');
+      throw new GardenError('invalid_answer', 'open a bundle before loading an answer');
     }
     return parseToolAnswer(bytes, this.bundleId);
   }

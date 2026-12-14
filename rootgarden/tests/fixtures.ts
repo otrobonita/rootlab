@@ -1,5 +1,5 @@
 import { zipSync, type Zippable } from 'fflate';
-import { sha256Hex } from '../src/core/sha256.ts';
+import { sha256Hex } from '../../rootproof/src/core/sha256.ts';
 import type { GroundTruth, ToolAnswer } from '../src/core/types.ts';
 
 const encoder = new TextEncoder();
