@@ -94,7 +94,12 @@ export function mountRootgarden(
   const topbar = el('header', 'rp-topbar');
   const brand = el('div', 'rg-brand');
   const h1 = el('h1', 'rp-wordmark', 'Rootgarden');
-  const subtitle = el('span', 'rg-subtitle', `Bundle & trace viewer · ${ROOTGARDEN_VERSION}`);
+  // The version shows only when the build has one: a page with no version from Git says nothing, not "dev".
+  const subtitle = el(
+    'span',
+    'rg-subtitle',
+    ROOTGARDEN_VERSION === 'dev' ? 'Bundle & trace viewer' : `Bundle & trace viewer · ${ROOTGARDEN_VERSION}`,
+  );
   brand.append(h1, subtitle);
 
   const toolbar = el('div', 'rg-toolbar');

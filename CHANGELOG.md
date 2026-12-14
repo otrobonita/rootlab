@@ -15,6 +15,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.3.0 — 2026-12-14
+
+Rootgarden 0.1, `rootlab inspect`, `rootlab mcp` for coding agents, and the start of each row in the table: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.3.0).
+
 ### Formats and rules
 
 - **Breaking, below 1.0: the tabular projection, `tabular_version` 0.2** (`schema/tabular.md` section 2,

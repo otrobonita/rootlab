@@ -3,7 +3,7 @@
   "name": "io.github.otrobonita/rootlab",
   "title": "Rootlab",
   "description": "Test and score root-cause analysis on OpenTelemetry traces of AI agents, by public rules.",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "websiteUrl": "https://otrobonita.github.io/rootlab/",
   "icons": [
     { "src": "https://otrobonita.github.io/rootlab/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] },
@@ -19,7 +19,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "rootlab",
-      "version": "2.2.1",
+      "version": "2.3.0",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]

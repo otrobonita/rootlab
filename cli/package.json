@@ -1,6 +1,6 @@
 {
   "name": "rootlab",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "One command for Rootlab: make OpenTelemetry traces of AI agents with a planted root cause, hide the answer key, and score root-cause analysis by public rules.",
   "license": "Apache-2.0",
   "author": "Jesper Karlsson (aka Otrobonita)",
