@@ -300,12 +300,15 @@ const INSTRUCTIONS = [
   'the folder the server was started in.',
 ].join(' ');
 
+/** The icon of the server (MCP Icon): on the project's site, so a client fetches it from there and nothing else. */
+const ICONS = [{ src: 'https://otrobonita.github.io/rootlab/icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] }, { src: 'https://otrobonita.github.io/rootlab/icon-256.png', mimeType: 'image/png', sizes: ['256x256'] }];
+
 /** Serves the tools on standard input and output until standard input ends (RLA-002). `names` limits the tools (RLA-011). */
 export function serve({ names = Object.keys(TOOLS), input = process.stdin, output = process.stdout } = {}) {
   const running = new Map();
   const send = (msg) => output.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`);
   const fail = (id, code, message, data) => send({ id, error: { code, message, ...(data ? { data } : {}) } });
-  const serverInfo = { name: 'rootlab', title: 'Rootlab', version: packageVersion() };
+  const serverInfo = { name: 'rootlab', title: 'Rootlab', version: packageVersion(), websiteUrl: 'https://otrobonita.github.io/rootlab/', icons: ICONS };
 
   const handle = async (msg) => {
     const { id, method, params = {} } = msg;

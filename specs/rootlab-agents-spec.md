@@ -131,9 +131,10 @@ calls `generate` has the key in its result. Two things keep a test fair:
 1. **The release.** `rootlab mcp` arrives in the next minor release, 2.3.0 by the rules (a new verb, no format change). Until
    it is on npm, the plugin and the extension start a package that does not have it. Either the marketplace files land on `main`
    with that release, or they land first and say so in the README.
-2. **`npx` on native Windows.** Claude Code on Windows without WSL has needed `cmd /c npx` to start a server. If that still holds,
-   the plugin's server fails there. A `rootlab mcp` that a global install puts on the path (`rootlab` as the command) avoids
-   `npx`, but asks the user to install first.
+2. **`npx` on native Windows: answered.** On 2026-12-14, Claude Code 2.1.318 on Windows 11 without WSL started the server
+   both as `npx -y <package> mcp` and as `cmd /c npx -y <package> mcp`. Clients built on the MCP SDK start servers with
+   `cross-spawn`, which finds `npx.cmd`. The plugin and the extension keep `npx`; `cli/README.md` names `cmd /c` for a client
+   that cannot start it.
 3. **Gemini CLI or Antigravity CLI.** Google's docs say that unpaid users moved to Antigravity CLI on 2026-06-18. Whether it reads
    `gemini-extension.json` is not documented. The extension is cheap to keep either way.
 4. **A blind mode.** `--tools prepare,validate,schema,list` is a list to remember. A named mode, `rootlab mcp --blind`, would be

@@ -39,6 +39,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - The npm package names its entry in the MCP Registry, `io.github.otrobonita/rootlab` (`mcpName`), and `cli/server.json` holds
   the entry, for the owner to publish after the release. The repository is also a Claude Code plugin marketplace and a Gemini
   CLI extension that install the server and the skill `skills/rootlab/SKILL.md`.
+- The MCP server and its registry entry carry an icon, `docs/icon.svg` and `docs/icon-256.png` on the project's site, which
+  also gets it as its favicon. On native Windows, `npx` starts the server in Claude Code and in clients on the MCP SDK;
+  `cli/README.md` names `cmd /c npx` for a client that cannot.
 
 ## v2.2.1 — 2026-12-14
 

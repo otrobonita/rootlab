@@ -81,6 +81,13 @@ test('initialize answers with the version the client asked for, or the newest (R
   const a = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
   assert.equal(a.result.protocolVersion, '2025-06-18');
   assert.equal(a.result.serverInfo.name, 'rootlab');
+  // the icons are on the project's site, and the same in the registry entry (cli/server.json)
+  const icons = a.result.serverInfo.icons;
+  assert.ok(icons.length > 0);
+  for (const icon of icons) assert.match(icon.src, /^https:\/\/otrobonita\.github\.io\/rootlab\/icon[\w-]*\.(svg|png)$/);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(pkg, 'server.json'), 'utf8')).icons, icons);
+  const docs = path.join(pkg, '..', 'docs');
+  if (existsSync(docs)) for (const icon of icons) assert.ok(existsSync(path.join(docs, icon.src.split('/').pop())), icon.src);
   assert.ok(a.result.capabilities.tools);
   const b = await c.request('initialize', { protocolVersion: '1999-01-01', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
   assert.equal(b.result.protocolVersion, '2025-11-25');
