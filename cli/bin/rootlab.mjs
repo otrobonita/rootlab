@@ -25,6 +25,7 @@ const VERBS = {
   baseline: 'rootproof',
   score: 'rootproof',
   compare: 'rootproof',
+  inspect: 'rootproof',
 };
 
 const ABOUT = {
@@ -38,6 +39,7 @@ const ABOUT = {
   baseline: 'Answers every case of a blind folder with the reference baseline, the yardstick for other scores.',
   score: 'Scores answers against bundles by scoring.md and writes scorecard.json and scorecard.md.',
   compare: 'Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.',
+  inspect: 'Shows one bundle beside one answer: what was planted, and how the scoring rules read each suspect. It reads the answer key; it writes nothing.',
   mcp: 'Serves these commands as tools of the Model Context Protocol on standard input and output, for a coding agent.',
   help: 'Prints this help, or the help of one command.',
 };

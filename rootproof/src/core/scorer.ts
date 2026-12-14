@@ -217,12 +217,12 @@ function split(results: Array<{ c: Case; s: Scored }>, keyOf: (c: Case) => strin
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Whether any number under the scenario's `realism` is above 0 (scoring.md section 6). */
 /** A negative control whose outcome was moved at random among the flows: `causal_model.shuffle` of its scenario. */
-function isShuffled(scenario: unknown): boolean {
+export function isShuffled(scenario: unknown): boolean {
   return isRecord(scenario) && isRecord(scenario.causal_model) && scenario.causal_model.shuffle === true;
 }
 
+/** Whether any number under the scenario's `realism` is above 0 (scoring.md section 6). */
 function isNoisy(scenario: unknown): boolean {
   if (!isRecord(scenario) || !isRecord(scenario.realism)) return false;
   return Object.values(scenario.realism).some((v) => typeof v === 'number' && v > 0);

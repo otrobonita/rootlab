@@ -232,6 +232,19 @@ describe('rootproof', () => {
     expect(run(['validate', join(root, 'nothing-here')]).status).toBe(2);
   });
 
+  it('shows one bundle beside its answer from a folder, and writes nothing', () => {
+    const b = withCause[0]!;
+    const before = tree(root).length;
+    const r = run(['inspect', '--bundle', join(set, b.file), '--answer', answers, '--json']);
+    expect(r.status).toBe(0);
+    const doc = JSON.parse(r.stdout);
+    expect(doc.inspection.planted.origin).toBe(b.origin);
+    expect(doc.inspection.answer.rank).toBe(1);
+    expect(tree(root).length).toBe(before);
+    expect(run(['inspect', '--bundle', join(set, b.file)]).stdout).toContain('No answer given');
+    expect(run(['inspect', '--bundle', set]).status).toBe(2);
+  });
+
   it('exits 2 for a wrong flag, a missing flag and a missing path', () => {
     const unknown = run(['score', '--bogus', '--json']);
     expect(unknown.status).toBe(2);

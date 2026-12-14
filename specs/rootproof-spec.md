@@ -90,7 +90,7 @@ times, so a ratio limit would refuse real bundles; a count of the bytes that com
 | PRF-SEC-002 | The app MUST NOT load a script, font, image or style sheet from another server, and MUST NOT use `data:` addresses in CSS or HTML. |
 | PRF-SEC-003 | The app MUST send no request beyond its own files (`connect-src 'self'`) and work offline once loaded (`RF-009`). |
 | PRF-SEC-004 | Reading an archive, on the command line and in the browser, MUST refuse a path with `..`, a leading `/` or a drive letter, a link, more than 2,000 entries, or more inflated bytes than the limit above, with the error `invalid_archive`. |
-| PRF-SEC-005 | `rootproof score` and `rootproof compare` MUST NOT start a process, load an adapter or open a socket (`SC-005`, `CLI-018`). |
+| PRF-SEC-005 | `rootproof score`, `rootproof compare` and `rootproof inspect` MUST NOT start a process, load an adapter or open a socket (`SC-005`, `CLI-018`). |
 | PRF-SEC-006 | A baseline or other tool that runs in the browser MUST run in a Web Worker of its own that is given only the blind projection, never the worker that read the answer key (`SC-005`). |
 
 ---
@@ -467,6 +467,7 @@ check or scoring failed (`invalid_archive`, `invalid_bundle`, `invalid_answer`, 
 | `compare` | A | Compares two or more scorecards of one set (`RF-001..006`) | `--scorecards <a,b,...>`, `--out <dir>`, `--force`, `--json`, `--quiet` | Checks `scoring_version` and `bundles_sha256`; writes `<out>/comparison.json` and `<out>/comparison.md` |
 | `validate` | A | Validates an answer, a folder of answers or a scorecard | `<path>`, `--kind <answer\|scorecard\|auto>` (default `auto`), `--json`, `--quiet` | Exit 0 when valid; 1 with `validation_failed`, the JSON pointer and the rule |
 | `baseline` | B | Runs the baseline on a blind folder (§6.1) | `--blind <dir>`, `--out <answers-dir>`, `--force`, `--json`, `--quiet` | `<out>/<bundle_id>.answer.json` for every case |
+| `inspect` | B | Shows one bundle beside one answer: the origin, the path of harm and the decoys of its key, and each suspect read by `scoring.md` sections 3 and 4, or as a false alarm on a negative control. It reads the key, so it is for the developer of a method and never for the method; it starts no process and writes nothing. Text read from the files is printed without control characters | `--bundle <file.zip>`, `--answer <file or folder>`, `--json`, `--quiet` | Nothing; exit 1 when the bundle fails its checks or the answer is not valid or is for another bundle |
 
 Like Rootplant (`RP-CLI-009`), `npm run build:cli` in `rootproof/` writes `dist-cli/rootproof.mjs`: one file for Node.js 22 or
 later, with its Git version and the licences of the packages in it.
