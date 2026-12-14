@@ -235,6 +235,7 @@ export function makeBundle(spec: BundleSpec, overrides: { files?: Record<string,
     `annotation_mode: ${spec.annotated ? 'annotated' : 'blind'}`,
     `seed: ${spec.seed}`,
     ...(spec.noisy ? ['realism:', '  retries: 0.2', '  dropped_links: 0'] : ['realism:', '  retries: 0']),
+    ...(negative === 'shuffled' ? ['causal_model:', '  shuffle: true'] : []),
     '',
   ].join('\n');
   const files: Record<string, Uint8Array> = {

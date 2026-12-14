@@ -99,6 +99,14 @@ describe('golden cases', () => {
     expect(n.by_arm.shuffled?.false_alarms?.share).toBe(1);
   });
 
+  it('G4b tells the arms apart without index.json, by causal_model.shuffle of the scenario', () => {
+    const answers = [...withCause.map((b) => answer(b, 'found', [b.origin!])), ...controls.map((b) => answer(b, 'found', ['anything']))];
+    const n = score(input(answerFiles(answers), { indexText: null })).scorecard.totals.negative_controls;
+    expect(Object.keys(n.by_arm)).toEqual(['inert', 'shuffled']);
+    expect(n.by_arm.inert?.n).toBe(1);
+    expect(n.by_arm.shuffled?.n).toBe(1);
+  });
+
   it('G5 abstains: nothing found everywhere is neither an error nor a false alarm', () => {
     const { scorecard: c } = score(input(answerFiles(fixture.map((b) => answer(b, 'nothing_found')))));
     const w = c.totals.with_cause;

@@ -15,6 +15,14 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **Fixed: a negative control in a folder without `index.json` is counted in its own arm** (`schema/scoring.md` section 2).
+  `rootproof score` read the arm only from the index, so in a flat folder, such as one made by
+  `scripts/fixed-sample.mjs --copy-to`, every shuffled control was counted as `inert`. It now reads `causal_model.shuffle` of
+  the scenario. Only `by_arm` changes; the totals and every figure of a comparison stay the same, and so does scoring rules
+  0.3.
+
 ### Tools
 
 - **Changed: the reference board is scored by scoring rules 0.3** (`results/`, `docs/board.html`), with `rootlab` 2.2.0 from npm
