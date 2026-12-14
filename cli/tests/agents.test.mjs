@@ -48,6 +48,14 @@ test('every rootlab command in the skill uses verbs and flags that exist (RLA-03
   for (const verb of ['list', 'generate', 'suite', 'prepare', 'validate', 'baseline', 'score', 'compare']) assert.ok(verbs.has(verb), `the skill shows ${verb}`);
 });
 
+test('llms-full.txt holds the help of every verb as it is now (RLA-050)', { skip: !inCheckout }, () => {
+  const text = readFileSync(path.join(root, 'docs', 'llms-full.txt'), 'utf8').replace(/\r\n/g, '\n');
+  for (const verb of ['list', 'scenario', 'generate', 'suite', 'validate', 'schema', 'prepare', 'baseline', 'score', 'compare', 'mcp']) {
+    assert.ok(text.includes(helpOf(verb).replace(/\r\n/g, '\n').trimEnd()), `the help of ${verb} in docs/llms-full.txt is not the help of now: write it again`);
+  }
+  assert.match(readFileSync(path.join(root, 'docs', 'llms.txt'), 'utf8'), /llms-full\.txt/);
+});
+
 /** The files that start the server for an agent, and the version each must carry: the package's (RLA-043, RLA-044). */
 const MANIFESTS = [
   ['.claude-plugin/plugin.json', (m) => m.version, (m) => m.mcpServers.rootlab],
