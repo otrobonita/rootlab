@@ -63,11 +63,12 @@ def make_table(bundle_id: str, flows: int, planted: bool, seed: int) -> dict:
         ("tool:fetch", "agent:policy"),
     ]
     table = {
-        "tabular_version": "0.1",
+        "tabular_version": "0.2",
         "bundle_id": bundle_id,
         "target_outcome": "policy.decision=deny",
         "outcome_component": "agent:policy",
         "flows": flows,
+        "start_ms": [i * 1000 for i in range(flows)],
         "y": y,
         "columns": cols,
         "otel_dag": {"edges": [{"cause": c, "effect": e, "count": flows} for c, e in edges]},
@@ -155,7 +156,7 @@ def test_tool_adapter_and_settings(method: str, runs: dict) -> None:
     expected = "graph_free" if method == "causallearn-pc" else "otel_dag"
     assert run_adapter.REGISTRY[method]["prior_mode"] == expected
     assert settings["prior_mode"] == expected
-    assert settings["tabular_version"] == "0.1"
+    assert settings["tabular_version"] == "0.2"
     assert settings["method"] == method
     if method != "baro-scipy":
         assert settings["seed"] == 0
@@ -200,7 +201,7 @@ def test_components_once_each(runs: dict) -> None:
 
 PLUGIN = '''
 import json, os, time
-TOOL = {"name": "toy-plugin", "version": "9.9.9", "settings": {"prior_mode": "graph_free", "tabular_version": "0.1"}}
+TOOL = {"name": "toy-plugin", "version": "9.9.9", "settings": {"prior_mode": "graph_free", "tabular_version": "0.2"}}
 
 def raises(case_dir, query):
     if query["bundle_id"] == "%(first)s":
@@ -241,7 +242,7 @@ def test_a_raising_plugin_errors_one_case_and_goes_on(blind: Path, plugin_file: 
     assert "boom" in got[PLANTED]["error"]
     assert got[NOSIGNAL]["status"] == "found"
     assert got[NOSIGNAL]["tool"] == {"name": "toy-plugin", "version": "9.9.9",
-                                     "settings": {"prior_mode": "graph_free", "tabular_version": "0.1"}}
+                                     "settings": {"prior_mode": "graph_free", "tabular_version": "0.2"}}
     assert got[NOSIGNAL]["adapter"]["name"] == "rootproof-python-adapter"
     assert got[TINY]["status"] == "found"
 

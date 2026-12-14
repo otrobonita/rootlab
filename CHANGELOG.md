@@ -15,6 +15,14 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **Breaking, below 1.0: the tabular projection, `tabular_version` 0.2** (`schema/tabular.md` section 2,
+  `schema/tabular.schema.json`). `tabular.json` gains `start_ms`, the start of each row in whole milliseconds after the first,
+  so that a method can compare a calm period with the one around the outcome without reading the raw traces. Every column, `y`
+  and the graph are as before. A table of 0.1 no longer validates: run `rootlab prepare` again on the same bundles. Answers and
+  scorecards are not touched; the baseline and the Python adapter now write `tabular_version` 0.2 in their settings.
+
 ### Tools
 
 - **Changed: the reference board is scored with `rootlab` 2.2.1** (`results/`, `docs/board.html`), on the same answers. Each

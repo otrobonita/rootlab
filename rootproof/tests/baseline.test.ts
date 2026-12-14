@@ -11,7 +11,7 @@ const col = (name: string, component: string, values: Column['values']): Column 
 function table(y: Tabular['y'], columns: Column[], edges?: Tabular['otel_dag']['edges']): Tabular {
   const feeds = [...new Set(columns.map((c) => c.component))].filter((c) => c !== 'judge').map((cause) => ({ cause, effect: 'judge', count: y.length }));
   return {
-    tabular_version: '0.1', bundle_id: '0123456789ab', target_outcome: 'judge.v=no', outcome_component: 'judge', flows: y.length, y, columns, otel_dag: { edges: edges ?? feeds },
+    tabular_version: '0.2', bundle_id: '0123456789ab', target_outcome: 'judge.v=no', outcome_component: 'judge', flows: y.length, start_ms: y.map((_, i) => i), y, columns, otel_dag: { edges: edges ?? feeds },
   };
 }
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
@@ -65,7 +65,7 @@ describe('the method', () => {
     expect(answer.tool).toEqual({
       name: 'rootproof-baseline-rank-corr',
       version: 'v9',
-      settings: { method: 'spearman_abs_max', min_flow_traces: 10, alpha_fdr: 0.1, prior_mode: 'otel_dag', tabular_version: '0.1' },
+      settings: { method: 'spearman_abs_max', min_flow_traces: 10, alpha_fdr: 0.1, prior_mode: 'otel_dag', tabular_version: '0.2' },
     });
     expect(validators.answer(answer)).toBe(true);
   });

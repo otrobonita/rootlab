@@ -53,7 +53,7 @@ describe('the adapter registry', () => {
     const baseline = registry.adapters.find((a) => a.kind === 'builtin');
     expect(baseline?.locked).toBe(true);
     expect(baseline?.default_enabled).toBe(true);
-    expect(baseline?.settings).toEqual({ method: 'spearman_abs_max', min_flow_traces: MIN_FLOWS, alpha_fdr: ALPHA_FDR, prior_mode: 'otel_dag', tabular_version: '0.1' });
+    expect(baseline?.settings).toEqual({ method: 'spearman_abs_max', min_flow_traces: MIN_FLOWS, alpha_fdr: ALPHA_FDR, prior_mode: 'otel_dag', tabular_version: '0.2' });
     expect(registry.adapters.filter((a) => a.locked)).toHaveLength(1);
   });
 

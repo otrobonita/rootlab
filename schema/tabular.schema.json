@@ -5,16 +5,21 @@
   "description": "The traces of one bundle as a table: one row per flow, the outcome, the variables of each component, and the graph seen in the telemetry. Made by the rules in tabular.md, from the telemetry and the name of the outcome only. Written by rootproof prepare.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["tabular_version", "bundle_id", "target_outcome", "outcome_component", "flows", "y", "columns", "otel_dag"],
+  "required": ["tabular_version", "bundle_id", "target_outcome", "outcome_component", "flows", "start_ms", "y", "columns", "otel_dag"],
   "properties": {
-    "tabular_version": { "const": "0.1" },
+    "tabular_version": { "const": "0.2" },
     "bundle_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
     "target_outcome": { "type": "string", "minLength": 1 },
     "outcome_component": {
       "type": ["string", "null"],
       "description": "The component the outcome is read from, as it is named in the columns. null when no span carries the attribute of the outcome."
     },
-    "flows": { "type": "integer", "minimum": 0, "description": "The number of rows: the length of y and of values in every column." },
+    "flows": { "type": "integer", "minimum": 0, "description": "The number of rows: the length of start_ms, of y and of values in every column." },
+    "start_ms": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0 },
+      "description": "The start of each row: the start of its root span, in whole milliseconds after the start of the first row, rounded down. Never falls."
+    },
     "y": {
       "type": "array",
       "items": { "enum": [0, 1, null] },

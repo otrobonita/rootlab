@@ -1,6 +1,6 @@
 # The tabular projection
 
-Version 0.1 of the format. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
+Version 0.2 of the format. Licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE` in this folder).
 
 Platforms read traces. Libraries read a table of variables per case, an outcome, and sometimes a graph. This document says how the
 traces of one bundle (`bundle-format.md` section 4) become such a table, so that every library that is compared reads the same
@@ -27,6 +27,9 @@ The first of these that the span has:
 - A link to a span that is not in the file is ignored.
 - There is one row per flow, sorted by the start of its root span, then by trace ID. A root span has no parent in the trace; of
   several, the first to start counts.
+- `start_ms` holds the start of each row: the start of its root span, in whole milliseconds after the start of the first row,
+  rounded down. The first row is `0`, and the list never falls. It says when a flow ran, so that a method can compare a calm
+  period with the one around the outcome; it is read from the telemetry, like every column, and says nothing of the cause. (0.2)
 
 A row holds the spans of the flow and of every run that one of its spans links to. A run that links to an earlier run does not
 bring that one with it.
@@ -55,7 +58,8 @@ lost. A missing value is not a 0.
 Left out:
 
 - attributes whose name ends in `.id`, contains `trace_id` or `span_id`, or starts with `rootplant.`;
-- the start and end times of spans, and attributes whose value is a list or a map;
+- the start and end times of spans as columns (the start of each row is `start_ms`, section 2), and attributes whose value is
+  a list or a map;
 - strings of 16 to 64 hexadecimal digits;
 - string attributes with more than 16 values over the bundle, counted per component after the line above;
 - the attribute of the outcome, on the outcome's component.
@@ -88,3 +92,9 @@ The graph says who called whom and in what order. It is no answer: an edge in it
 
 A tool or an adapter that reads the table writes `"tabular_version"` in its `settings`, and `"prior_mode"`: `"otel_dag"` when it
 uses the graph, `"graph_free"` when it does not.
+
+## 8. Versions
+
+- **0.2**: `start_ms`, the start of each row (section 2). A table of 0.1 does not validate against 0.2; `rootproof prepare` makes
+  it again from the same bundle. Every column, `y` and the graph are as in 0.1.
+- **0.1**: the first version published.
