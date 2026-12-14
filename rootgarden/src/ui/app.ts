@@ -621,11 +621,11 @@ export function mountRootgarden(
     }
     grid.append(originCard);
 
-    // Chain card
+    // The path: the hops from the origin to the symptom
     const chainCard = el('div', 'rg-card');
-    chainCard.append(el('h4', '', `Causal chain (${gt.chain.length})`));
+    chainCard.append(el('h4', '', `Path (${gt.chain.length} ${gt.chain.length === 1 ? 'hop' : 'hops'})`));
     if (gt.chain.length === 0) {
-      chainCard.append(el('p', 'rg-muted', 'No causal chain hops.'));
+      chainCard.append(el('p', 'rg-muted', 'No hops: the key gives no path.'));
     } else {
       const list = el('ul', 'rg-list-plain');
       for (const hop of gt.chain) {
@@ -965,7 +965,7 @@ export function mountRootgarden(
         }
         for (const hop of ann.hops) {
           const p = el('p');
-          p.append(el('strong', '', `Chain hop ${hop.hop} (${hop.mechanism}): `), renderSafeText(hop.explanation));
+          p.append(el('strong', '', `Hop ${hop.hop} of the path (${hop.mechanism}): `), renderSafeText(hop.explanation));
           box.append(p);
         }
         if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
