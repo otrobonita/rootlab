@@ -1,0 +1,61 @@
+# Checks Rootgarden (rootgarden/) when it, the schemas it reads or this workflow change.
+# Like rootplant.yml and adapters-python.yml, it uses no action from another project and keeps the token in one step:
+# - The token is never part of an address. It is sent as a header, for one command only, and nothing stores it.
+# - A value from the event reaches a step as an environment variable, never written into a command.
+name: Rootgarden
+on:
+  pull_request:
+    paths:
+      - "rootgarden/**"
+      - "schema/**"
+      - ".github/workflows/rootgarden.yml"
+  push:
+    branches: [main]
+    paths:
+      - "rootgarden/**"
+      - "schema/**"
+      - ".github/workflows/rootgarden.yml"
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: rootgarden
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Get the change, with its full history and tags
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          git init --quiet .
+          git -c "http.extraheader=$header" fetch --quiet "https://github.com/$REPOSITORY" "$REF" "+refs/tags/*:refs/tags/*"
+          git checkout --quiet FETCH_HEAD
+      - name: Use Node.js 22 from the runner's tool cache
+        run: |
+          dir=$(ls -d /opt/hostedtoolcache/node/22.*/x64 2>/dev/null | sort -V | tail -1)
+          if [ -n "$dir" ]; then echo "$dir/bin" >> "$GITHUB_PATH"; fi
+      - name: Node.js is version 22.12 or later
+        run: |
+          node --version
+          node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node.js 22.12 or later is needed.'); process.exit(1); }"
+      - name: Install the packages, without their install scripts
+        run: npm ci --ignore-scripts
+      - name: Known weaknesses in the packages
+        run: node scripts/audit-check.mjs
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Check the files
+        run: npm run check
+      - name: Unit, safety and accessibility tests
+        run: npm test
+      - name: Build, with licences and the bill of materials
+        run: npm run build
+      - name: Browser test under the security headers
+        run: npm run test:browser
