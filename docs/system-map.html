@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-14',
-  commit: 'after v2.2.1, a notebook on the dev-v3 sample',
+  commit: 'after v2.2.1, a notebook on the dev-v3 sample and rootlab mcp',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -125,7 +125,7 @@ const MAP = {
       { id: 'left', kind: 'col', children: [
         { id: 'whoz', title: 'People', children: [
           { id: 'people', title: 'In a browser', sub: 'Rootplant at <code>rootplant.vercel.app</code>', items: ['Designs a scenario with knobs, faders and switches', 'Works offline once loaded (service worker)', 'Settings in local storage only; no account, no server'] },
-          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootlab</code>, also <code>rl</code>, from npm: one command for both parts', '<code>rootplant.mjs</code> and <code>rootproof.mjs</code>, one file each from a release, until <code>v3.0.0</code>', 'Scripts and CI pipelines, with <code>--json</code>'] },
+          { id: 'cli', title: 'At a command line', sub: 'Node.js 22.12 or later', items: ['<code>rootlab</code>, also <code>rl</code>, from npm: one command for both parts', '<code>rootplant.mjs</code> and <code>rootproof.mjs</code>, one file each from a release, until <code>v3.0.0</code>', 'Scripts and CI pipelines, with <code>--json</code>', 'Coding agents: <code>rootlab mcp</code>, the commands as MCP tools on standard input and output, no port'] },
         ] },
         { id: 'toolz', title: 'Under test', children: [
           { id: 'tool', status: 'external', title: 'Root-cause tool', sub: 'Any library or platform', items: ['Reads only the blind folder', 'Writes one answer per case (<code>answer.schema.json</code>)', 'Never gets a bundle or an answer key'] },
@@ -215,6 +215,7 @@ const MAP = {
       ['rootlab baseline', 'A blind folder in, the answers of the reference baseline out'],
       ['rootlab score', 'Bundles and answers in, a scorecard out'],
       ['rootlab compare', 'Scorecards in, tiers out'],
+      ['rootlab mcp', 'The commands above as MCP tools for a coding agent; each call runs one in a process of its own'],
       ['rootlab help', 'The same as <code>--help</code>'],
     ] },
     { title: 'Formats and their versions', note: 'A version lives in the data, never in a tag, so a file says what it is without Git.', cols: ['Format', 'Version', 'Schema'], rows: [
@@ -263,6 +264,7 @@ const MAP = {
       ['rootplant/specs/', 'Generator, scenario and ground-truth specs'],
       ['specs/rootproof-spec.md', 'The scorer, its commands and checks'],
       ['specs/rootlab-cli-spec.md', 'The <code>rootlab</code> command and its npm package'],
+      ['specs/rootlab-agents-spec.md', '<code>rootlab mcp</code>, the skill and the plugins for coding agents'],
       ['results/README.md', 'The reference board: how each scorecard was made'],
       ['specs/rootproof/5-decisions.md', 'Rules decided outside the spec while building'],
       ['rootproof/docs/episode-001-scoring.pdf', 'Phase A explained in ten pages'],

@@ -17,13 +17,13 @@
     "rootlab": "bin/rootlab.mjs",
     "rl": "bin/rootlab.mjs"
   },
-  "files": ["bin", "dist", "README.md"],
+  "files": ["bin", "lib", "dist", "README.md"],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/rootlab.test.mjs",
-    "prepublishOnly": "node scripts/build.mjs --release && node --test tests/rootlab.test.mjs"
+    "test": "node --test tests/rootlab.test.mjs tests/mcp.test.mjs",
+    "prepublishOnly": "node scripts/build.mjs --release && node --test tests/rootlab.test.mjs tests/mcp.test.mjs"
   }
 }
