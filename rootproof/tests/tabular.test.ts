@@ -4,7 +4,7 @@ import { componentOf, readSpans } from '../src/core/otlp.ts';
 import { acyclic, ownTime, tabular, type Tabular } from '../src/core/tabular.ts';
 import { otlpLines, validators, type SpanSpec } from './fixtures.ts';
 
-// schema/tabular.md 0.1, section by section.
+// schema/tabular.md 0.2, section by section.
 const T = (n: number) => String(n).padStart(32, '0');
 const S = (n: number) => String(n).padStart(16, '0');
 const OUTCOME = 'judge.case.verdict=no';
@@ -57,6 +57,14 @@ describe('section 2: flows and runs', () => {
     expect(column(t, 'feed.rows')).toEqual([null, 3]);
     expect(column(t, 'feed.present')).toEqual([0, 1]);
     expect(column(t, 'older.present')).toBeUndefined();
+  });
+
+  it('gives the start of each row in whole milliseconds after the first, rounded down (0.2)', () => {
+    const late = flow(3, 'no').map((s) => ({ ...s, start: s.start - 49.3, end: s.end - 49.3 }));
+    const t = table([...flow(2, 'yes'), ...late, ...flow(1, 'no')]);
+    expect(t.start_ms).toEqual([0, 100, 150]);
+    expect(t.start_ms).toHaveLength(t.flows);
+    expect(table([]).start_ms).toEqual([]);
   });
 
   it('ignores a link to a span that is not there, and keeps a run no flow read as a row with no outcome', () => {

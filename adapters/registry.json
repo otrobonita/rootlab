@@ -30,7 +30,7 @@
         "min_flow_traces": 10,
         "alpha_fdr": 0.1,
         "prior_mode": "otel_dag",
-        "tabular_version": "0.1"
+        "tabular_version": "0.2"
       },
       "default_enabled": true,
       "locked": true,

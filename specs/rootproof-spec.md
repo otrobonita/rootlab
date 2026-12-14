@@ -130,7 +130,7 @@ Platforms and causal libraries read different shapes of input. Platforms read OT
 
 When `--projection` is `tabular` or `both`, `prepare` turns `traces.otlp.json` into `tabular.json`, so that every library sees
 the same table. The table is part of what is measured (`adapters-spec.md`, open question 4), so it is a format of its own with
-its own version, `tabular_version` `"0.1"`: its rules are in [`schema/tabular.md`](../schema/tabular.md), and its schema is
+its own version, `tabular_version` `"0.2"`: its rules are in [`schema/tabular.md`](../schema/tabular.md), and its schema is
 [`schema/tabular.schema.json`](../schema/tabular.schema.json).
 
 An adapter that does not use the graph writes `"prior_mode": "graph_free"` in `tool.settings`, as the baseline does, and one that does
@@ -418,7 +418,7 @@ holds and this section is a mistake.
 
 `rootproof baseline --blind <blind-dir> --out <answers-dir>`:
 
-- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "otel_dag", "tabular_version": "0.1" } }`.
+- **Tool:** `{ "name": "rootproof-baseline-rank-corr", "version": "<rootproof version>", "settings": { "method": "spearman_abs_max", "min_flow_traces": 10, "alpha_fdr": 0.10, "prior_mode": "otel_dag", "tabular_version": "0.2" } }`.
 - **Blind:** it reads a blind folder only (`tabular.json` and `query.json`), never a bundle.
 - **Method:**
   1. Fewer than 10 flows, or an outcome with one value: `nothing_found`.

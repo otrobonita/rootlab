@@ -51,7 +51,7 @@ from typing import Any, Callable
 ADAPTER_NAME = "rootproof-python-adapter"
 ADAPTER_VERSION = "0.1.0"
 ANSWER_VERSION = "0.1"
-TABULAR_VERSION = "0.1"
+TABULAR_VERSION = "0.2"
 MIN_FLOWS = 10  # same as the baseline (rootproof-spec.md 6.1, step 1)
 MAX_SUSPECTS = 20  # answer.schema.json
 MAX_ERROR = 2000  # answer.schema.json, `error`

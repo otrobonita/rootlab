@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-14',
-  commit: 'after v2.2.1, a notebook on the dev-v3 sample and rootlab mcp',
+  commit: 'after v2.2.1, tabular 0.2 with the start of each row',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -144,7 +144,7 @@ const MAP = {
 
       { id: 'mid', kind: 'col', children: [
         { id: 'contracts', title: 'Shared contracts', note: 'normative', children: [
-          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison, table', '<code>scoring.md</code> 0.3, <code>tabular.md</code> 0.1, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
+          { id: 'schema', title: 'schema/', sub: 'JSON Schema 2020-12 and the rules', items: ['Scenario, template, taxonomy, ground truth, bundle index', 'Answer, scorecard, comparison, table', '<code>scoring.md</code> 0.3, <code>tabular.md</code> 0.2, <code>bundle-format.md</code>', 'Mirrored byte for byte to <code>/schemas/rootplant/v1/</code>'] },
           { id: 'bundle', title: 'A bundle', sub: 'one <code>.zip</code>, one case', items: ['Traces, logs and metrics as OTLP JSON Lines', '<code>ground-truth.json</code>: the answer key', '<code>scenario.yaml</code>, <code>manifest.json</code> with every SHA-256', 'A set: many bundles and an <code>index.json</code>'] },
           { id: 'design', title: 'design-system/', items: ['<code>tokens.css</code>, <code>field-unit.css</code>: the Field Unit look', 'Shared by Rootplant and Rootproof'] },
         ] },
@@ -223,7 +223,7 @@ const MAP = {
       ['Answer', '0.1', '<code>answer.schema.json</code>'],
       ['Scorecard', '0.1', '<code>scorecard.schema.json</code>'],
       ['Comparison', '0.1', '<code>comparison.schema.json</code>'],
-      ['Table', '0.1', '<code>tabular.schema.json</code>, rules in <code>tabular.md</code>'],
+      ['Table', '0.2', '<code>tabular.schema.json</code>, rules in <code>tabular.md</code>; 0.2 adds the start of each row'],
       ['Blind folder', '0.1', 'in <code>query.json</code> and <code>blind-index.json</code>'],
       ['Bundle', '0.3', '<code>bundle-format.md</code> (<code>manifest_version</code>), ground truth, bundle index; plain OpenTelemetry, no vendor profile'],
       ['Scenario, template, taxonomy', 'v1', 'published under <code>/schemas/rootplant/v1/</code>'],

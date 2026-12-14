@@ -1,5 +1,5 @@
 /**
- * The tabular projection (../schema/tabular.md 0.1): the traces of one bundle as a table of variables per flow, the outcome
+ * The tabular projection (../schema/tabular.md 0.2): the traces of one bundle as a table of variables per flow, the outcome
  * and a graph, so that every library that reads a table reads the same one. It reads the telemetry and the name of the
  * outcome, and nothing of the answer key.
  */
@@ -7,7 +7,7 @@
 import { readSpans, type Span } from './otlp.ts';
 import { normaliseName } from './scorer.ts';
 
-export const TABULAR_VERSION = '0.1';
+export const TABULAR_VERSION = '0.2';
 /** A string attribute with more values than this over the bundle gives no column. */
 const MAX_VALUES = 16;
 
@@ -20,12 +20,14 @@ export interface Column {
 }
 
 export interface Tabular {
-  tabular_version: '0.1';
+  tabular_version: '0.2';
   bundle_id: string;
   target_outcome: string;
   /** The component the outcome is read from, or null when no span carries the attribute of the outcome. */
   outcome_component: string | null;
   flows: number;
+  /** The start of each row, in whole milliseconds after the start of the first row (tabular.md section 2). */
+  start_ms: number[];
   y: Array<0 | 1 | null>;
   columns: Column[];
   otel_dag: { edges: Array<{ cause: string; effect: string; count: number }> };
@@ -228,6 +230,7 @@ export function tabular(input: { bundleId: string; targetOutcome: string; traces
     target_outcome: input.targetOutcome,
     outcome_component: outcome?.component ?? null,
     flows: flows.length,
+    start_ms: flows.map((f) => Number((f.start - flows[0]!.start) / 1_000_000n)),
     y: rows.map((r) => (outcome ? outcome.read(r.get(outcome.component)) : null)),
     columns,
     otel_dag: { edges: acyclic(counts) },
