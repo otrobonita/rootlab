@@ -15,7 +15,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **Changed: the reference board is scored with `rootlab` 2.2.1** (`results/`, `docs/board.html`), on the same answers. Each
+  negative control is now counted in its own arm: every method raises an alarm on all inert controls, and PC and Double ML on
+  most shuffled ones too. Every other figure is the same.
 
 ## v2.2.1 — 2026-12-14
 

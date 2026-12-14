@@ -6,11 +6,11 @@ Tools whose 95 % intervals overlap, directly or through another tool, share a ti
 
 | Scorecard | Tool | Adapter | Scorer | MRR |
 |---|---|---|---|---|
-| rootproof-baseline-rank-corr 2.2.0 | rootproof-baseline-rank-corr 2.2.0 | none | rootproof 2.2.0 | 0.5665 |
-| scipy 1.15.3 via rootproof-python-adapter 0.1.0 | scipy 1.15.3 | rootproof-python-adapter 0.1.0 | rootproof 2.2.0 | 0.5763 |
-| causal-learn 0.1.4.8 via rootproof-python-adapter 0.1.0 | causal-learn 0.1.4.8 | rootproof-python-adapter 0.1.0 | rootproof 2.2.0 | 0.2319 |
-| dowhy 0.14 via rootproof-python-adapter 0.1.0 | dowhy 0.14 | rootproof-python-adapter 0.1.0 | rootproof 2.2.0 | 0.6120 |
-| econml 0.17.1 via rootproof-python-adapter 0.1.0 | econml 0.17.1 | rootproof-python-adapter 0.1.0 | rootproof 2.2.0 | 0.4467 |
+| rootproof-baseline-rank-corr 2.2.0 | rootproof-baseline-rank-corr 2.2.0 | none | rootproof 2.2.1 | 0.5665 |
+| scipy 1.15.3 via rootproof-python-adapter 0.1.0 | scipy 1.15.3 | rootproof-python-adapter 0.1.0 | rootproof 2.2.1 | 0.5763 |
+| causal-learn 0.1.4.8 via rootproof-python-adapter 0.1.0 | causal-learn 0.1.4.8 | rootproof-python-adapter 0.1.0 | rootproof 2.2.1 | 0.2319 |
+| dowhy 0.14 via rootproof-python-adapter 0.1.0 | dowhy 0.14 | rootproof-python-adapter 0.1.0 | rootproof 2.2.1 | 0.6120 |
+| econml 0.17.1 via rootproof-python-adapter 0.1.0 | econml 0.17.1 | rootproof-python-adapter 0.1.0 | rootproof 2.2.1 | 0.4467 |
 
 ## AC@1
 
