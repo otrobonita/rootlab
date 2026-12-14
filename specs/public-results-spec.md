@@ -72,7 +72,7 @@ What it showed:
   by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
   `dev-v2` too. After `v2.2.0`, Rootproof reads the arm from `scenario.yaml` (`causal_model.shuffle`) when there is no index.
 
-## Next: a set with traces, logs and metrics (planned, not made)
+## Next: a set with traces, logs and metrics (tried, not published)
 
 Measured on 2026-12-14 on bundles made with `--signals traces,logs,metrics`, before anything is built:
 
@@ -84,8 +84,11 @@ Measured on 2026-12-14 on bundles made with `--signals traces,logs,metrics`, bef
 - **The noise leaves logs and metrics as they were** (`rootplant/specs/realism-spec.md`). The tabular projection reads
   `traces.otlp.json` only (`schema/tabular.md`).
 
-So a set made today with all three signals would give every method the same table, and the same scores, as one with traces
-alone. It would measure nothing new. Three steps make it worth making, each a change of its own with the owner's yes:
+So a set made today with all three signals gives every method the same table, and the same scores, as one with traces alone.
+This was tried on 2026-12-14 with `rootlab` 2.2.0: `dev-v3` made again with `--signals traces,logs,metrics` and the same
+seeds, kept on the maintainer's computer and not published. All 432 bundles are valid, and all 432 tables are the same as those
+of `dev-v3`, apart from the bundle id. Each of the five methods gave the same AC@1, AC@3, MRR, misled and false alarms as on
+`dev-v3`. It measures nothing new. Three steps make it worth making, each a change of its own with the owner's yes:
 
 1. **Rootplant: evidence that only logs or metrics carry.**
    - Under noise, a signal attribute left out of a span stays in the log record of that span, as when an instrumentation
