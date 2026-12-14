@@ -38,6 +38,7 @@ const ABOUT = {
   baseline: 'Answers every case of a blind folder with the reference baseline, the yardstick for other scores.',
   score: 'Scores answers against bundles by scoring.md and writes scorecard.json and scorecard.md.',
   compare: 'Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.',
+  mcp: 'Serves these commands as tools of the Model Context Protocol on standard input and output, for a coding agent.',
   help: 'Prints this help, or the help of one command.',
 };
 
@@ -71,6 +72,18 @@ function schemaFile(file) {
     if (existsSync(join(dir, file))) return join(dir, file);
   }
   throw new Error(`cannot find ${file}. Run "npm run build" in ${pkg}, or use rootlab from a checkout of Rootlab.`);
+}
+
+/** The MCP server: a program of the package, started like a part and importing neither (specs/rootlab-agents-spec.md). */
+function serveMcp(args) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [join(pkg, 'lib', 'mcp.mjs'), ...args], { env: childEnv(), stdio: 'inherit' });
+    child.on('error', (err) => {
+      process.stderr.write(`rootlab: cannot start the MCP server: ${err.message}\n`);
+      done(1);
+    });
+    child.on('close', (code, signal) => done(code ?? (signal === 'SIGINT' ? 130 : 1)));
+  });
 }
 
 /** Where a part's command is: the built file in the package, or the command of a checkout. */
@@ -290,9 +303,13 @@ async function main(argv) {
       process.stdout.write(`rootlab help [command]\n\n${ABOUT.help}\n`);
       return 0;
     }
+    if (verb === 'mcp' && extra.length === 0) return serveMcp(['--help']);
     if (extra.length > 0 || !(verb in VERBS)) return usageFailure('help', `Unknown command "${[verb, ...extra].join(' ')}". Commands: ${Object.keys(ABOUT).join(', ')}.`, json);
     return main([verb, '--help']);
   }
+
+  // mcp is the dispatcher's own: a server that runs the other verbs, each in a process of its own (RLA-001, RLA-003)
+  if (first === 'mcp') return serveMcp(rest);
 
   if (!(first in VERBS)) return usageFailure(first, `Unknown command "${first}". Commands: ${Object.keys(ABOUT).join(', ')}.`, json);
 

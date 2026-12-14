@@ -16,6 +16,9 @@
    likely first.
 5. Score: `rootlab score --bundles bundles --answers answers --out card`. Read `card/scorecard.md`.
 
+From a coding agent, `rootlab mcp` serves the same verbs as MCP tools on standard input and output:
+`claude mcp add rootlab -- npx -y rootlab mcp`, or `codex mcp add rootlab -- npx -y rootlab mcp`.
+
 ## Rules for a fair result
 
 - Never read `ground-truth.json`, `scenario.yaml`, `index.json` or `manifest.json` while answering. The tool gets the blind folder.
@@ -26,6 +29,8 @@
 
 ## Docs
 
+- [llms-full.txt](https://otrobonita.github.io/rootlab/llms-full.txt): all of the below that an agent needs, in one file: every verb and its flags, the MCP server, the answer format, the rules
+- [Skill for coding agents](https://github.com/otrobonita/rootlab/blob/main/skills/rootlab/SKILL.md): when to use Rootlab and the exact commands; installed by the Claude Code plugin (`/plugin marketplace add otrobonita/rootlab`) and the Gemini CLI extension
 - [README](https://github.com/otrobonita/rootlab/blob/main/README.md): what Rootlab is and how to start
 - [Scoring rules](https://github.com/otrobonita/rootlab/blob/main/schema/scoring.md): how an answer is scored
 - [Answer format](https://github.com/otrobonita/rootlab/blob/main/schema/answer.schema.json): the JSON Schema of an answer

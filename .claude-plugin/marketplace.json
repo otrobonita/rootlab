@@ -1,0 +1,19 @@
+{
+  "name": "rootlab",
+  "owner": {
+    "name": "Jesper Karlsson (aka Otrobonita)",
+    "url": "https://github.com/otrobonita"
+  },
+  "metadata": {
+    "description": "Rootlab: open tools for testing root-cause analysis on AI agent traces."
+  },
+  "plugins": [
+    {
+      "name": "rootlab",
+      "source": "./",
+      "description": "Test and score root-cause analysis on OpenTelemetry traces of AI agents: the rootlab MCP server and a skill that says when and how.",
+      "category": "development",
+      "tags": ["root-cause-analysis", "opentelemetry", "benchmark", "ai-agents", "observability", "mcp"]
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+# Rootlab
+
+> Open tools for testing root-cause analysis on AI agent traces. Rootplant makes OpenTelemetry traces with a fault planted in
+> them and keeps the answer key apart; Rootproof hides the key, lets a tool answer, and scores the answers by public rules.
+> Everything runs from one command, `rootlab` on npm (Node.js 22.12 or later), or as an MCP server for a coding agent. No
+> account, no API key and no server are needed. Licence Apache-2.0. Author: Jesper Karlsson (aka Otrobonita).
+
+This file holds, in one place, what an agent needs to use Rootlab without following a link. The short index is
+https://otrobonita.github.io/rootlab/llms.txt. The source is https://github.com/otrobonita/rootlab.
+
+## When to use it
+
+- To test, benchmark or compare a root-cause analysis (RCA) method, a causal-discovery library, an observability platform or an
+  AIOps engine on traces of AI-agent systems, against a known cause.
+- To make synthetic OpenTelemetry traces (and logs, metrics) of an AI-agent pipeline with one planted fault, decoys and noise,
+  reproducible from a seed.
+- To score root-cause answers by public rules (AC@1, AC@3, MRR, misled by a decoy, false alarms on negative controls), each with
+  a 95 % Wilson interval, and to compare tools in tiers instead of a ranking.
+
+## Words
+
+- **Bundle**: one `.zip`, one case: traces, logs and metrics as OTLP JSON Lines, `scenario.yaml`, `manifest.json` with every
+  SHA-256, and the answer key `ground-truth.json`. A set is many bundles and an `index.json`.
+- **Blind folder**: what `prepare` writes and a method under test reads: per case `query.json` (the bundle id and the outcome to
+  explain), the telemetry as files and as a table (`tabular.json`), and nothing of the key.
+- **Answer**: one JSON file per case, written by the method (`schema/answer.schema.json`).
+- **Scorecard**: what `score` writes, `scorecard.json` and `scorecard.md`. **Comparison**: what `compare` writes.
+- **Negative control**: a bundle with no fault (`inert`) or with the fault's link broken (`shuffled`); the right answer is
+  `nothing_found`.
+- **Decoy**: a planted change that looks like a cause and is not.
+
+## The path
+
+```
+npm install -g rootlab            # or prefix every command with npx -y
+rootlab list templates
+rootlab list faults --template credit
+rootlab generate --template credit --fault stale_cache --seed 31 --traces 200 --out bundles
+rootlab suite --templates credit,logistics --faults all --seeds 31 --sizes 400 --negatives inert,shuffled --names opaque --out set1
+rootlab prepare --bundles bundles --out blind
+# the method under test reads only blind/ and writes one answer per case to answers/
+rootlab validate answers
+rootlab baseline --blind blind --out answers-baseline
+rootlab score --bundles bundles --answers answers --set my-set --out card
+rootlab score --bundles bundles --answers answers-baseline --set my-set --out card-baseline
+rootlab compare --scorecards card,card-baseline --out compared
+```
+
+`rl` is the same command. Every verb takes `--json` (one JSON document on standard output, with `"tool": "rootlab"` and `ok`)
+and `--quiet`. Exit 0: done. Exit 1: the input was read and a check failed. Exit 2: a wrong flag or input before any work. Every
+verb refuses to write over an earlier run without `--force`.
+
+## The answer format
+
+```json
+{
+  "answer_version": "0.1",
+  "bundle_id": "47e04b13d4d0",
+  "target_outcome": "policy_agent.credit.decision=deny",
+  "tool": { "name": "my-rca", "version": "0.3.0", "settings": { "alpha": 0.05 } },
+  "status": "found",
+  "suspects": [
+    { "component": "tool:sanctions_list_sync", "reason": "the list age jumps from 2 to 27 hours" },
+    { "component": "kyc-agent" }
+  ]
+}
+```
+
+- Required: `answer_version` ("0.1"), `bundle_id` and `target_outcome` (from the case's `query.json`), `tool` (`name`,
+  `version`, optional `settings`), `status`, `suspects`.
+- `status`: `found`, `nothing_found` (no suspects; valid, and right on a negative control) or `error` (the method failed; say why
+  in `error`).
+- `suspects`: at most 20, most likely first. `component` is a name read in the telemetry: `kind:name`, the bare name, or a
+  `service.name`. Optional per suspect, not scored in 0.1: `score`, `attribute`, `span` (`traceId`, `spanId`), `reason`.
+- The file name is free. `rootlab schema answer` prints the full JSON Schema.
+
+## Rules for a fair result
+
+- Never read `ground-truth.json`, `scenario.yaml`, `index.json` or `manifest.json` while answering. The method gets the blind
+  folder. The output of `generate` and `suite` names the fault: keep it from the method too.
+- Never tune a method on a held-out set. Choose settings on the published sets and write them down first.
+- Write the method's exact version and every setting that changes the result. `nothing_found` is a valid answer; a failure is
+  `error`, not `nothing_found`.
+- Read every score beside the reference baseline, with its count and interval. Do not rank figures whose intervals overlap.
+
+## From a coding agent: the MCP server
+
+`rootlab mcp` serves the verbs as tools of the Model Context Protocol on standard input and output. It opens no port, and runs
+each call as one `rootlab <verb> --json` in a process of its own. Tools: `list`, `schema`, `validate` (read only), `generate`,
+`suite`, `prepare`, `baseline`, `score`, `compare`. A tool's properties are the verb's flags with `_` for `-` (`time_anchor` is
+`--time-anchor`); lists are JSON arrays. Each call returns the verb's JSON document as text and as structured content, with
+`exit_code`. `--tools prepare,validate,schema,list` offers only those, for an agent that is itself the method under test.
+
+```
+claude mcp add --scope project rootlab -- npx -y rootlab mcp
+codex mcp add rootlab -- npx -y rootlab mcp
+```
+
+Project `.mcp.json`: `{ "mcpServers": { "rootlab": { "command": "npx", "args": ["-y", "rootlab", "mcp"] } } }`
+
+Plugins with the server and the skill: in Claude Code, `/plugin marketplace add otrobonita/rootlab` and
+`/plugin install rootlab@rootlab`; in Gemini CLI, `gemini extensions install https://github.com/otrobonita/rootlab`. For
+Codex, copy `skills/rootlab/` of the repository to `.agents/skills/rootlab/`.
+
+## Published sets
+
+On Hugging Face, user `Otrobonita`, collection Rootlab Datasets (CC BY 4.0): `rootplant-dev-v3` (432 bundles: 24 fault types on
+three templates, with 72 negative controls), `rootplant-dev-v2` (234), `rootplant-dev-v1` (bundle format 0.2). Each has a
+manifest in `datasets/published/` with the exact command, the seed and every hash. Held-out sets are not published.
+
+## Every verb and its flags
+
+```
+Usage: rootlab list <kind> [--template <id>] [--json]
+
+Prints what can be chosen or read. Kinds: templates, faults, presets, decoys, signals, annotations, realism, formats, arms; metrics, splits, baselines.
+
+Flags:
+  --template <id>  Narrow templates-wide kinds to one template (Rootplant kinds).
+  --json           Print one JSON document.
+  --quiet          Print nothing on standard error except an error.
+  --help           Print this help.
+```
+
+```
+Usage: rootlab scenario [scenario flags] [--out <file>] [--force] [--json]
+
+Prints the scenario the flags give, as YAML, after checking it. Writes no bundle.
+
+Flags:
+  --template <id>            Start from a template's default scenario (default: credit). See "list templates".
+  --preset <id>              Start from a built-in scenario. See "list presets".
+  --scenario <file>          Start from a scenario file, YAML or JSON.
+  --fault <type>             Fault type; sets where it starts and the path length too. See "list faults".
+  --seed <n>                 Seed, 0 to 4294967295.
+  --traces <n>               Number of flow traces (size.traces). Sync traces come on top.
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
+  --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
+  --blast-radius <0..1>      Share of later traces affected. Legacy generation only.
+  --path-length <n|min|max>  Hops from root cause to symptom. Legacy generation only.
+  --signals <s,s>            Signals to write: traces, logs, metrics.
+  --annotation <mode>        Annotation mode: blind or annotated.
+  --decoys <id,id|none>      Decoys to plant. See "list decoys".
+  --benign-errors <0..1>     Share of spans with a harmless error.
+  --realism <key=n,..|none>  Real-world noise, each 0 to 1: error_propagation, dropped_links, dropped_attributes, retries, slow_first_token, truncated_output.
+  --name <slug>              Scenario name, used in the bundle's file name.
+  --set <pointer>=<json>     Any other field: a JSON Pointer (its first / may be left out) and a JSON value. May be repeated.
+  --out <file>               Write the YAML to this file, not to standard output.
+  --force                    Write over the file if it exists.
+  --json                     Print one JSON document.
+  --quiet                    Print nothing on standard error except an error.
+  --help                     Print this help.
+
+Example:
+  rootlab scenario --template logistics --fault stale_cache --traces 800 --signals traces
+```
+
+```
+Usage: rootlab generate [scenario flags] --out <folder> [--unpack] [--twin] [--formats <f,f>] [--force] [--json]
+
+Makes one bundle: the zip the page downloads, validated, with the answer attached.
+
+Flags:
+  --template <id>            Start from a template's default scenario (default: credit). See "list templates".
+  --preset <id>              Start from a built-in scenario. See "list presets".
+  --scenario <file>          Start from a scenario file, YAML or JSON.
+  --fault <type>             Fault type; sets where it starts and the path length too. See "list faults".
+  --seed <n>                 Seed, 0 to 4294967295.
+  --traces <n>               Number of flow traces (size.traces). Sync traces come on top.
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
+  --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
+  --blast-radius <0..1>      Share of later traces affected. Legacy generation only.
+  --path-length <n|min|max>  Hops from root cause to symptom. Legacy generation only.
+  --signals <s,s>            Signals to write: traces, logs, metrics.
+  --annotation <mode>        Annotation mode: blind or annotated.
+  --decoys <id,id|none>      Decoys to plant. See "list decoys".
+  --benign-errors <0..1>     Share of spans with a harmless error.
+  --realism <key=n,..|none>  Real-world noise, each 0 to 1: error_propagation, dropped_links, dropped_attributes, retries, slow_first_token, truncated_output.
+  --name <slug>              Scenario name, used in the bundle's file name.
+  --set <pointer>=<json>     Any other field: a JSON Pointer (its first / may be left out) and a JSON value. May be repeated.
+  --out <folder>             Folder to write the bundle to. Made if it is missing. Needed.
+  --unpack                   Also write the files of the bundle to a folder beside the zip.
+  --twin                     Add the twin: the same window without the fault (RP-GEN-050).
+  --formats <f,f|all>        Also write the traces as: zipkin, jaeger, chrome.
+  --keep-invalid             Write the bundle although it fails validation. The exit code is still 1.
+  --force                    Write over a bundle that is already there.
+  --json                     Print one JSON document.
+  --quiet                    Print nothing on standard error except an error.
+  --help                     Print this help.
+
+Example:
+  rootlab generate --template credit --fault stale_cache --seed 5309 --traces 800 --out set1
+```
+
+```
+Usage: rootlab suite --templates <t,t> --faults <f,f|all|none> --seeds <n,n> --sizes <n,n> --out <folder> [flags]
+
+Makes a bundle folder: templates by fault types by seeds by sizes, negative controls, and an index.json.
+
+Flags:
+  --templates <t,t>          Templates. Needed. See "list templates".
+  --faults <f,f|all|none>    Fault types, all of each template, or none (negative controls only). Needed.
+  --seeds <n,n>              Seeds. Needed.
+  --sizes <n,n>              Numbers of flow traces. Needed.
+  --negatives <arm,arm>      Negative controls to add per template, seed and size: inert, shuffled.
+  --negative-fault <type>    The fault type whose world the negative controls are made from (default: the default fault of each template).
+  --negative-seeds <n,n>     Seeds of the negative controls (default: the same as --seeds).
+  --names <plain|opaque>     File names that tell the fault (plain, default) or tell nothing (opaque).
+  --names-seed <n>           Seed of the order of opaque names (default 0).
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
+  --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
+  --blast-radius <0..1>      Share of later traces affected. Legacy generation only.
+  --path-length <n|min|max>  Hops from root cause to symptom. Legacy generation only.
+  --signals <s,s>            Signals to write: traces, logs, metrics.
+  --annotation <mode>        Annotation mode: blind or annotated.
+  --decoys <id,id|none>      Decoys to plant. See "list decoys".
+  --benign-errors <0..1>     Share of spans with a harmless error.
+  --realism <key=n,..|none>  Real-world noise, each 0 to 1: error_propagation, dropped_links, dropped_attributes, retries, slow_first_token, truncated_output.
+  --set <pointer>=<json>     Any other field: a JSON Pointer (its first / may be left out) and a JSON value. May be repeated.
+  --out <folder>             Folder to write the bundles and index.json to. Needed, and empty or missing.
+  --plan                     Print what would be made and write nothing.
+  --strict                   Exit 1 when a combination is skipped.
+  --force                    Write into a folder that is not empty.
+  --json                     Print one JSON document.
+  --quiet                    Print nothing on standard error except an error.
+  --help                     Print this help.
+
+Example:
+  rootlab suite --templates credit,logistics --faults stale_cache,hot_swap --seeds 31,32 --sizes 200,800 --negatives inert,shuffled --out set1
+```
+
+```
+Usage: rootlab validate <path> [<path> ...] [--kind <kind>] [--json]
+
+Checks a bundle, a bundle folder, an answer, a folder of answers, a scorecard or a comparison.
+
+Flags:
+  --kind <bundle|bundles|answer|answers|scorecard|comparison>  What the paths are. Without it, rootlab tells by the files.
+  --level <1|2>    For bundles: check up to this level (default 2).
+  --json           Print one JSON document.
+  --quiet          Print nothing on standard error except an error.
+  --help           Print this help.
+```
+
+```
+Usage: rootlab schema <name> [--json]
+
+Prints a published JSON Schema. Names: scenario, ground-truth, template, taxonomy, index, answer, scorecard, comparison, tabular.
+
+Flags:
+  --json           Print one JSON document.
+  --quiet          Print nothing on standard error except an error.
+  --help           Print this help.
+```
+
+```
+Usage: rootlab prepare --bundles <folder or .zip> --out <dir> [--projection <p>] [--held-out] [--allow-annotated] [--force] [--json]
+
+Checks bundles and writes the blind folder a tool under test reads: the telemetry, as files and as a table, and the outcome.
+
+Flags:
+  --bundles <folder or .zip>        The bundles, with their index.json when there is one.
+  --projection <otlp|tabular|both>  What each case holds: the telemetry files, the table of tabular.md, or both; both unless given.
+  --held-out                        Mark the folder as of a held-out set.
+  --allow-annotated                 Prepare annotated bundles too, whose telemetry may name the cause.
+  --out <dir>                       The folder to write into; nothing is written anywhere else.
+  --force                           Write over the files of an earlier run.
+  --json                            Print one JSON document.
+  --quiet                           Print nothing on standard error except an error.
+  --help                            Print this help.
+
+Example:
+  rootlab prepare --bundles set1 --out blind1
+```
+
+```
+Usage: rootlab baseline --blind <dir> --out <dir> [--force] [--json]
+
+Answers every case of a blind folder with the reference baseline, the yardstick for other scores.
+
+Flags:
+  --blind <dir>  A blind folder that holds the tables (prepare --projection tabular or both).
+  --out <dir>    The folder to write into; nothing is written anywhere else.
+  --force        Write over the files of an earlier run.
+  --json         Print one JSON document.
+  --quiet        Print nothing on standard error except an error.
+  --help         Print this help.
+
+Example:
+  rootlab baseline --blind blind1 --out answers-baseline
+```
+
+```
+Usage: rootlab score --bundles <dir> --answers <folder or .zip> --out <dir> [--set <name>] [--kind <kind>] [--unseen <f,f>] [--force] [--json]
+
+Scores answers against bundles by scoring.md and writes scorecard.json and scorecard.md.
+
+Flags:
+  --bundles <dir>                   The bundles, with their index.json when there is one.
+  --answers <folder or .zip>        One answer file per bundle.
+  --set <name>                      The name of the set, written in the scorecard.
+  --kind <public|private|held-out>  The kind of set; public unless given.
+  --held-out                        The same as --kind held-out: totals only, and nothing printed names a bundle.
+  --unseen <fault,...>              Fault types the tool was not built or tuned on; not with a held-out set.
+  --out <dir>                       The folder to write into; nothing is written anywhere else.
+  --force                           Write over the files of an earlier run.
+  --json                            Print one JSON document.
+  --quiet                           Print nothing on standard error except an error.
+  --help                            Print this help.
+
+Example:
+  rootlab score --bundles set1 --answers answers1 --set set1 --out card1
+```
+
+```
+Usage: rootlab compare --scorecards <a,b,...> --out <dir> [--force] [--json]
+
+Compares scorecards of one set: tools whose intervals overlap share a tier, with no rank.
+
+Flags:
+  --scorecards <a,b,...>  Two or more scorecard.json files, or folders that hold one.
+  --out <dir>             The folder to write into; nothing is written anywhere else.
+  --force                 Write over the files of an earlier run.
+  --json                  Print one JSON document.
+  --quiet                 Print nothing on standard error except an error.
+  --help                  Print this help.
+
+Example:
+  rootlab compare --scorecards card1/scorecard.json,card2/scorecard.json --out compared
+```
+
+```
+Usage: rootlab mcp [--tools <t,t>]
+
+Serves the commands of rootlab as tools of the Model Context Protocol on standard input and output, for a coding agent to
+start. It opens no port. Each call runs one rootlab command in a process of its own and returns its JSON document.
+
+Flags:
+  --tools <t,t>  Offer only these tools (default: all): list, schema, validate, generate, suite, prepare, baseline, score, compare.
+  --help         Print this help.
+
+Example, in a project .mcp.json:
+  { "mcpServers": { "rootlab": { "command": "npx", "args": ["-y", "rootlab", "mcp"] } } }
+```
+
+## Docs
+
+- README: https://github.com/otrobonita/rootlab/blob/main/README.md
+- Scoring rules: https://github.com/otrobonita/rootlab/blob/main/schema/scoring.md
+- Answer format: https://github.com/otrobonita/rootlab/blob/main/schema/answer.schema.json
+- Bundle format: https://github.com/otrobonita/rootlab/blob/main/schema/bundle-format.md
+- Rootproof, every step from bundles to a scorecard: https://github.com/otrobonita/rootlab/blob/main/rootproof/README.md
+- Adapters for DoWhy, causal-learn, EconML and SciPy methods: https://github.com/otrobonita/rootlab/blob/main/adapters/README.md
+- Reference board: https://otrobonita.github.io/rootlab/board.html
+- The skill for coding agents: https://github.com/otrobonita/rootlab/blob/main/skills/rootlab/SKILL.md
+- The spec of the MCP server and the plugins: https://github.com/otrobonita/rootlab/blob/main/specs/rootlab-agents-spec.md

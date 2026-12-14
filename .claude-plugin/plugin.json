@@ -1,0 +1,21 @@
+{
+  "name": "rootlab",
+  "displayName": "Rootlab",
+  "version": "2.2.1",
+  "description": "Test and score root-cause analysis on OpenTelemetry traces of AI agents: make traces with a planted fault, hide the answer key, and score answers by public rules. The rootlab MCP server and a skill that says when and how.",
+  "author": {
+    "name": "Jesper Karlsson (aka Otrobonita)",
+    "url": "https://github.com/otrobonita"
+  },
+  "homepage": "https://otrobonita.github.io/rootlab/",
+  "repository": "https://github.com/otrobonita/rootlab",
+  "license": "Apache-2.0",
+  "keywords": ["root-cause-analysis", "rca", "opentelemetry", "benchmark", "ai-agents", "observability", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": {
+    "rootlab": {
+      "command": "npx",
+      "args": ["-y", "rootlab@^2.3.0", "mcp"]
+    }
+  }
+}

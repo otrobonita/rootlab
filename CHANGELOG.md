@@ -20,6 +20,13 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **Changed: the reference board is scored with `rootlab` 2.2.1** (`results/`, `docs/board.html`), on the same answers. Each
   negative control is now counted in its own arm: every method raises an alarm on all inert controls, and PC and Double ML on
   most shuffled ones too. Every other figure is the same.
+- `rootlab mcp` serves the commands as tools of the Model Context Protocol on standard input and output, for a coding agent:
+  `list`, `schema`, `validate`, `generate`, `suite`, `prepare`, `baseline`, `score` and `compare`, with JSON in and each
+  command's `--json` document out. It opens no port, imports neither part and runs each command in a process of its own.
+  `--tools` limits what it offers ([specs/rootlab-agents-spec.md](specs/rootlab-agents-spec.md)).
+- The npm package names its entry in the MCP Registry, `io.github.otrobonita/rootlab` (`mcpName`), and `cli/server.json` holds
+  the entry, for the owner to publish after the release. The repository is also a Claude Code plugin marketplace and a Gemini
+  CLI extension that install the server and the skill `skills/rootlab/SKILL.md`.
 
 ## v2.2.1 — 2026-12-14
 

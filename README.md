@@ -5,8 +5,10 @@
 [![Dataset: rootplant-dev-v3](https://img.shields.io/badge/dataset-rootplant--dev--v3-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v3)
 [![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.vercel.app-2f6f4f)](https://rootplant.vercel.app)
 
-Open tools for testing root-cause analysis on AI agent traces: make traces with a fault planted in them, keep the answer key
-beside them, and measure an engine against it.
+Open tools for testing root-cause analysis on AI agent traces. Rootlab makes OpenTelemetry traces with a fault planted in
+them, keeps the answer key apart, and scores what a root-cause method, a causal library or an observability tool names as the
+cause, by public rules, beside a baseline. It is for people who build or choose such tools, and runs on your own computer as
+`npx rootlab`, or as an MCP server and a skill for a coding agent such as Claude Code, Gemini CLI or Codex.
 
 [![The Rootplant panel: a scenario, a timeline with the planted fault, its path to the symptom and two decoys, and the controls for fault type, propagation, noise and size](docs/rootplant-panel.jpg)](https://rootplant.vercel.app)
 
@@ -95,6 +97,23 @@ What changed between releases, formats and rules first: [CHANGELOG.md](CHANGELOG
 Questions, ideas and results on the published sets: [Discussions](https://github.com/otrobonita/rootlab/discussions). Bugs:
 [issues](https://github.com/otrobonita/rootlab/issues). The rules for a change are in [AGENTS.md](AGENTS.md). Contributions:
 [CONTRIBUTING.md](CONTRIBUTING.md). Who decides: [GOVERNANCE.md](GOVERNANCE.md).
+
+## From a coding agent
+
+`rootlab mcp` serves the same verbs as tools of the Model Context Protocol, on standard input and output, with no port. The
+skill [`skills/rootlab/SKILL.md`](skills/rootlab/SKILL.md) tells an agent when to use Rootlab and how to keep a test fair.
+
+| Agent | Server and skill |
+| --- | --- |
+| Claude Code | `/plugin marketplace add otrobonita/rootlab`, then `/plugin install rootlab@rootlab`. The server alone: `claude mcp add rootlab -- npx -y rootlab mcp` |
+| Gemini CLI | `gemini extensions install https://github.com/otrobonita/rootlab` |
+| Codex | `codex mcp add rootlab -- npx -y rootlab mcp`, and copy [`skills/rootlab/`](skills/rootlab/) to `.agents/skills/rootlab/` in your project or home folder |
+| Any other | Start `npx -y rootlab mcp` as a stdio server |
+
+When the agent is itself the method under test, give it bundles made by someone else and only the tools that cannot show the
+answer key: `rootlab mcp --tools prepare,validate,schema,list`. What an agent needs, in one file:
+[llms-full.txt](https://otrobonita.github.io/rootlab/llms-full.txt). The spec is
+[specs/rootlab-agents-spec.md](specs/rootlab-agents-spec.md).
 
 ## About
 
