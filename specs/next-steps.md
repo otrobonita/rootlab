@@ -12,7 +12,7 @@ exists and what it holds to is in [vision.md](vision.md).
 | **Rootlab** | The project and this repository: the formats, the rules, and the parts below | the repository |
 | The rules | How a bundle, an answer and a scorecard are written, and how an answer is scored | `schema/` |
 | **Rootplant** | Makes the challenges: bundles of traces with a planted fault and its answer key | `rootplant/` |
-| **Rootgarden** | Shows what grew: a bundle's traces, and on request its planted fault, its answer key and a tool's answer | planned |
+| **Rootgarden** | Shows what grew: a bundle's traces, and on request its planted fault, its answer key and a tool's answer | `rootgarden/`: version 0.1 works |
 | **Rootproof** | Scores answers by the rules, and later shows and compares scorecards | `rootproof/`: the command works (phase A), the app planned |
 | Datasets | Published sets as manifests, held-out sets as a description and a hash | `datasets/` |
 
@@ -25,7 +25,7 @@ Rootproof against them.
 | --- | --- | --- | --- | --- |
 | 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Version 0.3, in use; may change before 1.0 |
 | 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Done: the command, and from `v2.1.0` the table and the baseline |
-| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md) | Draft |
+| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md), [rootgarden-v0.1.md](rootgarden-v0.1.md) | Version 0.1 built: traces, the key and an answer. The rest of the spec is a draft |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Built from `v2.1.0`: DoWhy, causal-learn, EconML, SciPy, any command and a local service |
 | 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md), [ui-spec.md](ui-spec.md) | Draft |
 | 6 | **Public results** | Versioned sets with baseline scorecards and the exact runs to make them again | [public-results-spec.md](public-results-spec.md) | The board for `rootplant-dev-v3` and `rootplant-dev-v2` published |
