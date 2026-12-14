@@ -150,14 +150,27 @@ ${tierText}
 
 const SETS = [
   {
-    id: 'dev-v2',
-    title: 'The whole set: rootplant-dev-v2',
+    id: 'dev-v3',
+    title: 'The whole set: rootplant-dev-v3',
     scope: 'the whole set',
-    about: '234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause.',
+    about: '432 bundles: three templates, 24 fault types, each three times clean at 400 flows, once with noise at 400 and once clean at 800, so 360 cases with a cause, and 72 negative controls with no cause. Sized so that methods 10 points apart can fall in different tiers.',
+  },
+  {
+    id: 'dev-v3-sample',
+    title: 'The fixed sample: rootplant-dev-v3-sample',
+    scope: 'the sample',
+    about: '30 bundles of <code>rootplant-dev-v3</code>, chosen by the published seed 2027 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a few minutes, to try a method before the whole set.',
+    warning: 'The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.',
+  },
+  {
+    id: 'dev-v2',
+    title: 'The earlier set: rootplant-dev-v2',
+    scope: 'the whole set',
+    about: '234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause. Kept so that earlier results can be checked; its 216 cases with a cause are too few to part close methods.',
   },
   {
     id: 'dev-v2-sample',
-    title: 'The fixed sample: rootplant-dev-v2-sample',
+    title: 'The fixed sample of the earlier set: rootplant-dev-v2-sample',
     scope: 'the sample',
     about: '30 bundles of <code>rootplant-dev-v2</code>, chosen by the published seed 2026 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a minute, to try a method before the whole set.',
     warning: 'The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.',
@@ -171,8 +184,8 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Rootlab reference board: rootplant-dev-v2</title>
-<meta name="description" content="Scorecards of the reference baseline and four causal libraries on the public set rootplant-dev-v2, in tiers, with the commands to make each one again.">
+<title>Rootlab reference board: rootplant-dev-v3</title>
+<meta name="description" content="Scorecards of the reference baseline and four causal libraries on the public sets rootplant-dev-v3 and rootplant-dev-v2, in tiers, with the commands to make each one again.">
 <!--
   Made by scripts/board.mjs from results/. Do not edit by hand: change results/ and run the script. No script runs on this page.
 -->
@@ -210,7 +223,7 @@ const html = `<!doctype html>
 <div class="page"><main class="sheet">
 <p><a href="./">Rootlab</a></p>
 <h1>Reference board</h1>
-<p class="lede">How the reference baseline and four causal libraries do on the public set <code>rootplant-dev-v2</code>, scored by
+<p class="lede">How the reference baseline and four causal libraries do on the public set <code>rootplant-dev-v3</code>, and on the earlier <code>rootplant-dev-v2</code>, scored by
 Rootproof against the answer key that none of them saw. Every row can be made again with the commands below.</p>
 
 <h2>How to read it</h2>
@@ -240,10 +253,10 @@ ${SETS.map(setSection).join('\n\n')}
 from a checkout of the repository. <a href="https://github.com/otrobonita/rootlab/blob/main/results/README.md"><code>results/README.md</code></a>
 has every command; for one method on the fixed sample:</p>
 <pre><code>npm install -g rootlab
-node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2-sample.json --from dev-v2 --copy-to dev-v2-sample
-rootlab prepare --bundles dev-v2-sample --out blind
+node scripts/fixed-sample.mjs --manifest datasets/published/dev-v3-sample.json --from dev-v3 --copy-to dev-v3-sample
+rootlab prepare --bundles dev-v3-sample --out blind
 python adapters/python/run_adapter.py --method baro-scipy --blind blind --out answers
-rootlab score --bundles dev-v2-sample --answers answers --set rootplant-dev-v2-sample --out card</code></pre>
+rootlab score --bundles dev-v3-sample --answers answers --set rootplant-dev-v3-sample --out card</code></pre>
 <p>The libraries in <code>dowhy-gcm</code> and <code>econml-dml</code> fit models, so a figure can move by a case on another
 system or another version of a package. Each scorecard names the versions it was made with.</p>
 

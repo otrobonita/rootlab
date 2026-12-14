@@ -1,0 +1,137 @@
+# Scorecard: causal-learn 0.1.4.8
+
+| | |
+|---|---|
+| Tool | causal-learn 0.1.4.8 |
+| Adapter | rootproof-python-adapter 0.1.0 |
+| Set | rootplant-dev-v3-sample (public) |
+| Bundles | 30 |
+| Hash of the set | `82417a516113a31d18c0efb7e882843e3ede6a3661c34217402aa7b17894b27b` |
+| Made by Rootplant | 2.2.0 |
+| Index | none |
+| Rules | scoring.md 0.3, answer format 0.1, scorecard 0.1 |
+| Scorer | rootproof 2.2.0 |
+
+The scorer assumes a fair test: the tool read the telemetry and the outcome to explain, and nothing else of the answer key.
+
+## Totals
+
+With a cause, n = 24:
+
+| Figure | Share (count) [95 % Wilson] |
+|---|---|
+| AC@1 | 0.0833 (2 of 24) [0.0232, 0.2585] |
+| AC@3 | 0.2500 (6 of 24) [0.1200, 0.4490] |
+| MRR | 0.1597 |
+| Service AC@1 | 0.1667 (4 of 24) [0.0668, 0.3585] |
+| Service AC@3 | 0.3750 (9 of 24) [0.2116, 0.5729] |
+| Service MRR | 0.2639 |
+| On the path | 0.0833 (2 of 24) [0.0232, 0.2585] |
+| Misled | 0.0000 (0 of 24) [0.0000, 0.1380] |
+| Other | 0.7500 (18 of 24) [0.5510, 0.8800] |
+| Nothing found | 0.0000 (0 of 24) [0.0000, 0.1380] |
+| Error | 0.0000 (0 of 24) [0.0000, 0.1380] |
+
+Negative controls, n = 6:
+
+| Arm | n | False alarms | Error |
+|---|---:|---|---|
+| all | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] | 0.0000 (0 of 6) [0.0000, 0.3903] |
+| inert | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] | 0.0000 (0 of 6) [0.0000, 0.3903] |
+
+## Splits
+
+### By template
+
+| Value | n | AC@1 | AC@3 | MRR | Misled | Negative controls | False alarms |
+|---|---:|---|---|---|---|---:|---|
+| credit | 8 | 0.0000 (0 of 8) [0.0000, 0.3244] | 0.0000 (0 of 8) [0.0000, 0.3244] | 0.0000 | 0.0000 (0 of 8) [0.0000, 0.3244] | 2 | 1.0000 (2 of 2) [0.3424, 1.0000] |
+| healthcare | 8 | 0.1250 (1 of 8) [0.0224, 0.4709] | 0.5000 (4 of 8) [0.2152, 0.7848] | 0.2917 | 0.0000 (0 of 8) [0.0000, 0.3244] | 2 | 1.0000 (2 of 2) [0.3424, 1.0000] |
+| logistics | 8 | 0.1250 (1 of 8) [0.0224, 0.4709] | 0.2500 (2 of 8) [0.0715, 0.5907] | 0.1875 | 0.0000 (0 of 8) [0.0000, 0.3244] | 2 | 1.0000 (2 of 2) [0.3424, 1.0000] |
+
+### By fault type
+
+| Value | n | AC@1 | AC@3 | MRR | Misled | Negative controls | False alarms |
+|---|---:|---|---|---|---|---:|---|
+| clipped\_answer | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.2500 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| contract\_mismatch | 2 | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.5000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| crossed\_fields | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| duplicate\_effect | 2 | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.5000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| handoff\_race | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| lossy\_handoff | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.5000 (1 of 2) [0.0945, 0.9055] | 0.2500 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| model\_drift | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| none | 0 | – | – | – | – | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] |
+| partial\_refresh | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| poisoned\_data | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| prompt\_injection | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| renamed\_setting | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| reversed\_grades | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| short\_circuit | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 1.0000 (1 of 1) [0.2065, 1.0000] | 0.5000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| slow\_dependency | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 (0 of 1) [0.0000, 0.7935] | 0.0000 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+| stale\_cache | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| stand\_in | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| tool\_timeout | 1 | 0.0000 (0 of 1) [0.0000, 0.7935] | 1.0000 (1 of 1) [0.2065, 1.0000] | 0.3333 | 0.0000 (0 of 1) [0.0000, 0.7935] | 0 | – |
+
+### By path length
+
+| Value | n | AC@1 | AC@3 | MRR | Misled | Negative controls | False alarms |
+|---|---:|---|---|---|---|---:|---|
+| 1 | 8 | 0.1250 (1 of 8) [0.0224, 0.4709] | 0.5000 (4 of 8) [0.2152, 0.7848] | 0.3125 | 0.0000 (0 of 8) [0.0000, 0.3244] | 0 | – |
+| 2 | 8 | 0.1250 (1 of 8) [0.0224, 0.4709] | 0.1250 (1 of 8) [0.0224, 0.4709] | 0.1250 | 0.0000 (0 of 8) [0.0000, 0.3244] | 0 | – |
+| 3 | 3 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0.3333 (1 of 3) [0.0615, 0.7923] | 0.1111 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0 | – |
+| 4 | 3 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0.0000 (0 of 3) [0.0000, 0.5615] | 0.0000 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0 | – |
+| 5 | 2 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 (0 of 2) [0.0000, 0.6576] | 0.0000 | 0.0000 (0 of 2) [0.0000, 0.6576] | 0 | – |
+| none | 0 | – | – | – | – | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] |
+
+### By size (flow traces)
+
+| Value | n | AC@1 | AC@3 | MRR | Misled | Negative controls | False alarms |
+|---|---:|---|---|---|---|---:|---|
+| 400 | 20 | 0.1000 (2 of 20) [0.0279, 0.3010] | 0.2500 (5 of 20) [0.1119, 0.4687] | 0.1750 | 0.0000 (0 of 20) [0.0000, 0.1611] | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] |
+| 800 | 4 | 0.0000 (0 of 4) [0.0000, 0.4899] | 0.2500 (1 of 4) [0.0456, 0.6994] | 0.0833 | 0.0000 (0 of 4) [0.0000, 0.4899] | 0 | – |
+
+### By noise
+
+| Value | n | AC@1 | AC@3 | MRR | Misled | Negative controls | False alarms |
+|---|---:|---|---|---|---|---:|---|
+| clean | 21 | 0.0952 (2 of 21) [0.0265, 0.2891] | 0.2857 (6 of 21) [0.1381, 0.4996] | 0.1825 | 0.0000 (0 of 21) [0.0000, 0.1546] | 6 | 1.0000 (6 of 6) [0.6097, 1.0000] |
+| noisy | 3 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0.0000 (0 of 3) [0.0000, 0.5615] | 0.0000 | 0.0000 (0 of 3) [0.0000, 0.5615] | 0 | – |
+
+## Answers that do not fit
+
+None.
+
+## Bundles
+
+| File | Bundle | Kind | Arm | Rank | Service rank | First suspect |
+|---|---|---|---|---:|---:|---|
+| rootplant-credit-clipped\_answer-400-3042-08f065abe28d.zip | 08f065abe28d | with_cause | – | – | – | other |
+| rootplant-credit-contract\_mismatch-400-3042-92ec529235a0.zip | 92ec529235a0 | with_cause | – | – | – | other |
+| rootplant-credit-lossy\_handoff-400-3032-e948529d18c6.zip | e948529d18c6 | with_cause | – | – | – | other |
+| rootplant-credit-model\_drift-400-3031-e109a84d1e35.zip | e109a84d1e35 | with_cause | – | – | – | other |
+| rootplant-credit-negative-inert-400-3102-1238680dc093.zip | 1238680dc093 | negative_control | inert | – | – | other |
+| rootplant-credit-negative-shuffled-400-3106-b3d8f0a1ef1a.zip | b3d8f0a1ef1a | negative_control | inert | – | – | other |
+| rootplant-credit-partial\_refresh-400-3031-d4f56ee32c91.zip | d4f56ee32c91 | with_cause | – | – | – | other |
+| rootplant-credit-reversed\_grades-400-3033-1049f2ee1cfb.zip | 1049f2ee1cfb | with_cause | – | – | 2 | other |
+| rootplant-credit-stale\_cache-800-3051-35db40821648.zip | 35db40821648 | with_cause | – | – | – | other |
+| rootplant-credit-stand\_in-400-3031-faa8e33c0e08.zip | faa8e33c0e08 | with_cause | – | – | – | other |
+| rootplant-healthcare-clipped\_answer-400-3031-abec1706cc9c.zip | abec1706cc9c | with_cause | – | 2 | 2 | other |
+| rootplant-healthcare-duplicate\_effect-400-3032-03c937419688.zip | 03c937419688 | with_cause | – | 1 | 1 | cause |
+| rootplant-healthcare-handoff\_race-400-3031-34a2015afd38.zip | 34a2015afd38 | with_cause | – | – | – | other |
+| rootplant-healthcare-negative-inert-400-3109-ca5d4315d91c.zip | ca5d4315d91c | negative_control | inert | – | – | other |
+| rootplant-healthcare-negative-shuffled-400-3104-373178d5da76.zip | 373178d5da76 | negative_control | inert | – | – | other |
+| rootplant-healthcare-poisoned\_data-400-3033-d1904ccdf927.zip | d1904ccdf927 | with_cause | – | – | – | other |
+| rootplant-healthcare-reversed\_grades-400-3032-fd90404ade9b.zip | fd90404ade9b | with_cause | – | – | 1 | cause_service |
+| rootplant-healthcare-short\_circuit-400-3031-51d07995ff8c.zip | 51d07995ff8c | with_cause | – | 2 | 2 | other |
+| rootplant-healthcare-stand\_in-400-3033-8d8a52e2287a.zip | 8d8a52e2287a | with_cause | – | – | – | other |
+| rootplant-healthcare-tool\_timeout-800-3051-71c44adb27b4.zip | 71c44adb27b4 | with_cause | – | 3 | 3 | path |
+| rootplant-logistics-contract\_mismatch-400-3032-dd525330a6ba.zip | dd525330a6ba | with_cause | – | 1 | 1 | cause |
+| rootplant-logistics-crossed\_fields-800-3051-eb59082b2b73.zip | eb59082b2b73 | with_cause | – | – | – | path |
+| rootplant-logistics-duplicate\_effect-400-3042-93ae2d4718b7.zip | 93ae2d4718b7 | with_cause | – | – | – | other |
+| rootplant-logistics-lossy\_handoff-400-3032-e7cb97bed663.zip | e7cb97bed663 | with_cause | – | 2 | 2 | other |
+| rootplant-logistics-negative-inert-400-3105-d9c8db8eb403.zip | d9c8db8eb403 | negative_control | inert | – | – | other |
+| rootplant-logistics-negative-shuffled-400-3101-8b58e7dcf296.zip | 8b58e7dcf296 | negative_control | inert | – | – | other |
+| rootplant-logistics-prompt\_injection-400-3031-03ba86226fec.zip | 03ba86226fec | with_cause | – | – | – | other |
+| rootplant-logistics-renamed\_setting-800-3051-50fa98cbfd9c.zip | 50fa98cbfd9c | with_cause | – | – | – | other |
+| rootplant-logistics-slow\_dependency-400-3033-e7f8bed59ad6.zip | e7f8bed59ad6 | with_cause | – | – | – | other |
+| rootplant-logistics-stale\_cache-400-3033-a8e4b1e6340a.zip | a8e4b1e6340a | with_cause | – | – | 1 | cause_service |
