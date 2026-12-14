@@ -15,8 +15,9 @@ Each folder has one sub-folder per method, named by its id in [`../adapters/regi
 settings of the registry, which each scorecard names under `tool.settings`. None was tuned on this set (PR-009). The page,
 [`../docs/board.html`](../docs/board.html), is made from these files by `node scripts/board.mjs`.
 
-`dev-v3` was made, answered and scored on 2026-12-14 with Rootlab `v2.2.0` (scoring rules 0.3). The answers for `dev-v2` were
-made on 2026-12-13 with `v2.1.0`, and scored on 2026-12-14 with `v2.2.0`. All of it ran on Node.js 24 and Python 3.12 on Windows
+`dev-v3` was made and answered on 2026-12-14 with Rootlab `v2.2.0`. The answers for `dev-v2` were made on 2026-12-13 with
+`v2.1.0`. All four sets were scored on 2026-12-14 with `v2.2.1` (scoring rules 0.3), which counts each negative control in its
+own arm. All of it ran on Node.js 24 and Python 3.12 on Windows
 x64, with the packages pinned in [`../adapters/python/requirements.txt`](../adapters/python/requirements.txt).
 
 ## Make it again

@@ -24,7 +24,7 @@ run.
 
 ## The board for `rootplant-dev-v2`
 
-Published on 2026-12-13 with Rootlab `v2.1.0`, and scored again on 2026-12-14 with `v2.2.0` (scoring rules 0.3): the reference baseline, `baro-scipy`, `causallearn-pc`, `dowhy-gcm` and
+Published on 2026-12-13 with Rootlab `v2.1.0`, and scored again on 2026-12-14 with `v2.2.0` (scoring rules 0.3) and with `v2.2.1`, which counts the arms of the negative controls: the reference baseline, `baro-scipy`, `causallearn-pc`, `dowhy-gcm` and
 `econml-dml`, on the whole set (234 bundles) and on its fixed sample (30 bundles, seed 2026). The page is
 [`docs/board.html`](../docs/board.html), at `https://otrobonita.github.io/rootlab/board.html`.
 
@@ -41,7 +41,7 @@ What it showed, and what the next set must fix:
 
 ## The board for `rootplant-dev-v3`
 
-Made, answered and scored on 2026-12-14 with Rootlab `v2.2.0` (scoring rules 0.3): the same five methods, on the whole set (432
+Made and answered on 2026-12-14 with Rootlab `v2.2.0`, and scored with `v2.2.1` (scoring rules 0.3): the same five methods, on the whole set (432
 bundles) and its fixed sample (30 bundles, seed 2027). The board shows it above `rootplant-dev-v2`.
 
 | | `dev-v2` | `dev-v3` |
@@ -68,9 +68,11 @@ What it showed:
 - **One seed in two makes no noisy bundle at 400 flows.** With noise, seeds 3041, 3044, 3045 and 2027 give none: a dropped link
   can leave a flow that reads shared state with no link at all, and Rootplant refuses such a bundle (`RP-GEN-032`). The set uses
   seed 3042, which gives all 72. From `v2.2.1` such a flow is a warning (RP-GEN-075), and every seed gives its bundles.
-- **A scorecard does not tell the arms of the negative controls apart** when the folder has no `index.json`, as with a copy made
-  by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
-  `dev-v2` too. From `v2.2.1`, Rootproof reads the arm from `scenario.yaml` (`causal_model.shuffle`) when there is no index.
+- **Every method raises an alarm on every inert control**, 36 of 36, where the fault is planted but its effect is cut. On the
+  shuffled controls, where the outcome is moved at random among the flows, the baseline (2 of 36), BARO-style tests (1) and
+  DoWhy GCM (4) mostly stay quiet, while PC (33) and Double ML (26) do not. `dev-v2` shows the same pattern. Before `v2.2.1`,
+  a folder without `index.json` counted every control as `inert`, so the scorecards could not show this; the totals were
+  right.
 
 ## Next: a set with traces, logs and metrics (tried, not published)
 
