@@ -51,6 +51,7 @@ test('every rootlab command in the skill uses verbs and flags that exist (RLA-03
 /** The files that start the server for an agent, and the version each must carry: the package's (RLA-043, RLA-044). */
 const MANIFESTS = [
   ['.claude-plugin/plugin.json', (m) => m.version, (m) => m.mcpServers.rootlab],
+  ['gemini-extension.json', (m) => m.version, (m) => m.mcpServers.rootlab],
 ];
 
 test('every manifest carries the package version and starts rootlab mcp with npx (RLA-043, RLA-044)', { skip: !inCheckout }, () => {
@@ -64,6 +65,12 @@ test('every manifest carries the package version and starts rootlab mcp with npx
     assert.match(server.args[1], /^rootlab@\^\d+\.\d+\.\d+$/, `${file} names a range that starts at a release with mcp`);
     assert.deepEqual(server.args.slice(2), ['mcp'], file);
   }
+});
+
+test('the Gemini CLI extension is named rootlab and takes the shared skills (RLA-041)', { skip: !inCheckout }, () => {
+  const ext = JSON.parse(readFileSync(path.join(root, 'gemini-extension.json'), 'utf8'));
+  assert.equal(ext.name, 'rootlab');
+  assert.ok(existsSync(path.join(root, 'skills', 'rootlab', 'SKILL.md')));
 });
 
 test('the marketplace lists the plugin at the root (RLA-040)', { skip: !inCheckout }, () => {
