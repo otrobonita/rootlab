@@ -57,10 +57,10 @@ describe('inspect', () => {
   });
 
   it('prints text from a file without control characters, on one line', () => {
-    const evil = answer(cause, 'found', [`${cause.origin}\u001b[2J`], { name: 'tool‮\nname', version: '1' }, {});
+    const evil = answer(cause, 'found', [`${cause.origin}\u001b[2J`], { name: 'tool\u202e\nname', version: '1' }, {});
     (evil.suspects as Array<Record<string, unknown>>)[0]!.reason = 'line one\r\nline two\u0007';
     const out = inspectionText(look(cause, evil));
-    expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f‮]/);
+    expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f\u202e]/);
     expect(out).toContain('line one line two');
     expect(printable('a'.repeat(100), 10)).toHaveLength(10);
   });
