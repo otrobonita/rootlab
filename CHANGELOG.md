@@ -32,7 +32,7 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **New: Rootgarden 0.1** (`rootgarden/`), the viewer, as a browser app. It opens a bundle `.zip` with Rootproof's archive
   reader, under the browser limits, and checks every file against `manifest.json`; shows the files, the traces as a list and
   a waterfall, and span links both ways; keeps the answer key out of the page until it is asked for; and shows a tool's
-  answer beside it. The traces, the waterfall and the details (span, key, answer, files) sit side by side and scroll each
+  answer beside it, with each suspect classed by Rootproof's scoring code while the key shows. The traces, the waterfall and the details (span, key, answer, files) sit side by side and scroll each
   by itself, so the waterfall stays in view. It sends nothing anywhere. What 0.1 holds and leaves out is in
   [specs/rootgarden-v0.1.md](specs/rootgarden-v0.1.md).
 - **New: `rootlab inspect`** shows one bundle beside one answer: the planted origin, the path of harm and the decoys, and each

@@ -19,7 +19,7 @@ then, only when they ask, sees the answer key laid over them, and a tool's answe
 | RG-005 | An overview of the ZIP: each file, what it is for, whether the format requires it, its size, its checksum result, and its schema. The texts come from `schema/bundle-format.md` §1, kept in one content file of Rootgarden. |
 | RG-010, RG-011 | The flows and runs as a list; one trace as a waterfall of spans with their attributes, status, events and links; a span link followed from a flow to the run it read, and back. |
 | RG-014 | Opens with the key **hidden**. Nothing of `ground-truth.json` is in the page (DOM, memory of the page's main thread, address) until the reader turns the key on. With it on: mark the origin of the cause, each hop of the chain, and the decoys with their `why_not_causal`. |
-| RG-015, part | Opens an answer (`schema/answer.schema.json`) for the bundle, refuses one whose `bundle_id` differs, and lists every suspect with its rank, `reason` and `span` (as a link to that span). **No class** of a suspect yet. |
+| RG-015, part | Opens an answer (`schema/answer.schema.json`) for the bundle, refuses one whose `bundle_id` differs, and lists every suspect with its rank, `reason` and `span` (as a link to that span). **No class** of a suspect in the brief; it was added before the release, see below. |
 | RG-018 to RG-020 | Runs in the browser without a server, under the same security headers as Rootplant (`rootplant/vercel.json`, `rootplant/security-headers.json`), and sends nothing. Every string from a file is shown as text, never HTML or Markdown; strings over 2 000 characters are cut with a way to see them whole. The address never carries data from a file. |
 | RG-021 | Usable with the keyboard alone. |
 
@@ -28,7 +28,9 @@ RG-ACC-007, each as an automated test, and RG-ACC-008 measured once and written 
 
 ## Not in 0.1
 
-- The class of a suspect (cause, cause service, path, decoy, other) with Rootproof's scoring code (rest of RG-015, RG-ACC-005).
+- The class of a suspect (cause, cause service, path, decoy, other) with Rootproof's scoring code (rest of RG-015) was left out
+  of the brief and built afterwards, before the release: Rootgarden imports `rootproof/src/core/name-sets.ts`, the code the
+  scorer and `rootlab inspect` use. The test of RG-ACC-005 on the golden cases G1 to G5 is not written.
 - Logs and metrics (RG-013), filters (RG-012), scorecards (RG-016), held-out blind folders (RG-017).
 - The help and guide system (RG-007 to RG-009) and info icons from the schemas (RG-006). A short "What is this?" paragraph per
   view is enough.

@@ -199,6 +199,16 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(answerSec.textContent).toContain('#1');
     expect(answerSec.textContent).toContain(hostileReason);
 
+    // RG-015: no class of a suspect while the key is hidden; with it on, the class Rootproof's scoring gives
+    expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
+    expect(answerSec.querySelector('[data-reading]')).toBeNull();
+    await app.setKeyVisible(true);
+    expect(answerSec.querySelector('[data-suspect-class]')?.getAttribute('data-suspect-class')).toBe('cause');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Rank of the cause: 1');
+    await app.setKeyVisible(false);
+    expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
+    expect(answerSec.querySelector('[data-reading]')).toBeNull();
+
     // Zero injected <script>, <img> or <a> elements anywhere inside the mounted app!
     expect(host.querySelectorAll('script').length).toBe(0);
     expect(host.querySelectorAll('img').length).toBe(0);

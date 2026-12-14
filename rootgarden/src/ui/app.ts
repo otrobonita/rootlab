@@ -3,7 +3,7 @@
  */
 
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import type { BundleViewData, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
+import type { AnswerReading, BundleViewData, SuspectClass, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
 import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
 import { buildKeyIndex, type KeyIndex, type SpanKeyAnnotations } from './key-index.ts';
 import { BackendError, createDefaultBackend, type GardenBackend } from './worker-client.ts';
@@ -19,6 +19,33 @@ type InspectorTab = 'span' | 'key' | 'answer' | 'files';
 
 /** The pane a narrow screen shows; a wide screen shows all three side by side. */
 type WorkspaceView = 'traces' | 'waterfall' | 'inspect';
+
+/** The words of `rootlab inspect` for the class of a suspect, so that the two read alike. */
+const CLASS_LABEL: Record<SuspectClass, string> = {
+  cause: 'the cause',
+  cause_service: "the cause's service",
+  path: 'on the path',
+  decoy: 'a decoy',
+  other: 'other',
+  false_alarm: 'false alarm',
+};
+const CLASS_BADGE: Record<SuspectClass, string> = {
+  cause: 'rg-badge rg-badge-cause',
+  cause_service: 'rg-badge rg-badge-cause',
+  path: 'rg-badge rg-badge-hop',
+  decoy: 'rg-badge rg-badge-decoy',
+  other: 'rg-badge',
+  false_alarm: 'rg-badge rg-badge-error',
+};
+const FIRST_LABEL: Record<NonNullable<AnswerReading['first_suspect']>, string> = {
+  cause: 'the cause',
+  cause_service: "the cause's service",
+  path: 'on the path of harm',
+  decoy: 'a decoy: misled',
+  other: 'none of the key',
+  nothing_found: 'nothing: the tool found nothing',
+  error: 'nothing: the answer is an error',
+};
 
 let mountCount = 0;
 
@@ -46,6 +73,7 @@ export function mountRootgarden(
   let keyIndex: KeyIndex | null = null;
   let answer: ToolAnswer | null = null;
   let answerFileName = '';
+  let answerReading: AnswerReading | null = null;
 
   let inspectorTab: InspectorTab = 'span';
   let filterKind: TraceFilterKind = 'all';
@@ -731,6 +759,31 @@ export function mountRootgarden(
     addFact('Target outcome', answer.target_outcome);
     answerSection.append(facts);
 
+    // The answer read against the key (RG-015): only while the key shows, and by Rootproof's scoring code
+    const reading = keyVisible ? answerReading : null;
+    if (reading) {
+      const box = el('div', 'rg-callout-key');
+      box.dataset.reading = 'true';
+      box.append(el('h4', '', 'Read against the key'));
+      const line = (label: string, value: string) => {
+        const p = el('p');
+        p.append(el('strong', '', `${label}: `), document.createTextNode(value));
+        box.append(p);
+      };
+      if (reading.false_alarm !== null) {
+        line('Negative control', reading.false_alarm ? 'the answer names a suspect: a false alarm' : 'the answer names nothing, which is right');
+      } else {
+        if (reading.first_suspect) line('First suspect', FIRST_LABEL[reading.first_suspect]);
+        line('Rank of the cause', reading.rank === null ? 'not named' : String(reading.rank));
+        line("Rank of the cause or its service", reading.service_rank === null ? 'not named' : String(reading.service_rank));
+      }
+      answerSection.append(box);
+    } else {
+      answerSection.append(
+        el('p', 'rg-muted', 'Turn the answer key on to see how each suspect reads against it: the cause, on the path, a decoy or other.'),
+      );
+    }
+
     if (answer.status === 'error' && answer.error) {
       const errBox = el('div', 'rg-banner is-error');
       errBox.append(el('strong', '', 'Tool error: '), renderSafeText(answer.error));
@@ -746,6 +799,12 @@ export function mountRootgarden(
         const li = el('li');
         const head = el('p', 'rg-mono');
         head.append(el('strong', '', `#${index + 1} `), renderSafeText(suspect.component));
+        const cls = reading?.classes[index];
+        if (cls) {
+          const badge = el('span', CLASS_BADGE[cls], CLASS_LABEL[cls]);
+          badge.dataset.suspectClass = cls;
+          head.append(document.createTextNode(' '), badge);
+        }
         li.append(head);
 
         const metaParts: string[] = [];
@@ -1099,6 +1158,7 @@ export function mountRootgarden(
       keyIndex = null;
       answer = null;
       answerFileName = '';
+      answerReading = null;
       inspectorTab = 'span';
       filterKind = 'all';
       searchQuery = '';
@@ -1140,6 +1200,7 @@ export function mountRootgarden(
       const loaded = await backend.openAnswer(fileName, bytes);
       answer = loaded;
       answerFileName = fileName;
+      answerReading = await backend.readAnswer();
       renderToolAnswerSection();
       setInspectorTab('answer');
       setView('inspect');
@@ -1159,8 +1220,10 @@ export function mountRootgarden(
       const res = await backend.setKeyVisible(visible);
       keyVisible = res.visible;
       keyIndex = res.visible && res.groundTruth ? buildKeyIndex(res.groundTruth) : null;
+      answerReading = res.visible && answer ? await backend.readAnswer() : null;
       updateKeySwitchUi();
       renderAnswerKeySection();
+      renderToolAnswerSection();
       recomputeFilteredTraces(true);
       renderWaterfall();
       renderSpanPanel();
@@ -1201,6 +1264,7 @@ export function mountRootgarden(
     void backend.clearAnswer().then(() => {
       answer = null;
       answerFileName = '';
+      answerReading = null;
       renderToolAnswerSection();
       if (bundle) setStatus(`Cleared tool answer for bundle ${bundle.meta.bundleId}.`, false);
     });

@@ -6,11 +6,13 @@
  */
 
 import { BROWSER_LIMITS, CheckError, checkBundle, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
+import { nameSet, nameSets, rankAnswer } from '../../../rootproof/src/core/name-sets.ts';
+import type { GroundTruth as ScoringKey } from '../../../rootproof/src/core/types.ts';
 import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
 import { buildFileOverview } from './overview.ts';
 import { parseTracesOtlp } from './traces.ts';
-import type { BundleViewData, GroundTruth, Manifest, PublicBundleMeta, ToolAnswer } from './types.ts';
+import type { AnswerReading, BundleViewData, GroundTruth, Manifest, PublicBundleMeta, ToolAnswer } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -19,6 +21,7 @@ export class BundleSession {
   private bundleId: string | null = null;
   private groundTruth: GroundTruth | null = null;
   private keyVisible = false;
+  private answer: ToolAnswer | null = null;
   private readonly limits: ArchiveLimits;
 
   constructor(limits: ArchiveLimits = BROWSER_LIMITS) {
@@ -88,6 +91,7 @@ export class BundleSession {
     this.bundleId = checked.bundleId;
     this.groundTruth = parsedGt as GroundTruth;
     this.keyVisible = false;
+    this.answer = null;
 
     return { meta, overview, traces };
   }
@@ -107,6 +111,40 @@ export class BundleSession {
     if (!this.bundleId) {
       throw new GardenError('invalid_answer', 'open a bundle before loading an answer');
     }
-    return parseToolAnswer(bytes, this.bundleId);
+    this.answer = parseToolAnswer(bytes, this.bundleId);
+    return this.answer;
+  }
+
+  clearAnswer(): void {
+    this.answer = null;
+  }
+
+  /**
+   * The open answer read against the key, by the code Rootproof scores with, so that Rootgarden and a scorecard never
+   * disagree (RG-015). It is null while the key is hidden: a class of a suspect is a part of the key.
+   */
+  readAnswer(): AnswerReading | null {
+    if (!this.keyVisible || !this.groundTruth || !this.answer) return null;
+    const key = this.groundTruth as unknown as ScoringKey;
+    const answer = this.answer;
+    const suspects = answer.status === 'found' ? answer.suspects : [];
+    if (key.root_cause === null || key.inert === true) {
+      return {
+        classes: suspects.map(() => 'false_alarm'),
+        rank: null,
+        service_rank: null,
+        first_suspect: null,
+        false_alarm: answer.status === 'found' && suspects.length > 0,
+      };
+    }
+    const sets = nameSets(key);
+    const ranked = rankAnswer(sets, { status: answer.status, suspects: answer.suspects.map((s) => ({ component: s.component })) });
+    return {
+      classes: suspects.map((s) => nameSet(sets, s.component)),
+      rank: ranked.rank,
+      service_rank: ranked.service_rank,
+      first_suspect: ranked.first_suspect,
+      false_alarm: null,
+    };
   }
 }

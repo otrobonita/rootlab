@@ -5,13 +5,15 @@
 
 import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import type { BundleViewData, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import type { AnswerReading, BundleViewData, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
 export interface GardenBackend {
   openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData>;
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }>;
   openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer>;
+  /** The open answer read against the key; null while the key is hidden or no answer is open. */
+  readAnswer(): Promise<AnswerReading | null>;
   clearAnswer(): Promise<void>;
   dispose(): void;
 }
@@ -82,6 +84,12 @@ export class WebWorkerBackend implements GardenBackend {
     return res.answer;
   }
 
+  async readAnswer(): Promise<AnswerReading | null> {
+    const res = await this.request({ id: this.nextId++, type: 'read_answer' });
+    if (res.type !== 'answer_reading') throw new BackendError('answer', 'unexpected', 'unexpected worker reply');
+    return res.reading;
+  }
+
   async clearAnswer(): Promise<void> {
     await this.request({ id: this.nextId++, type: 'clear_answer' });
   }
@@ -124,7 +132,12 @@ export class SessionBackend implements GardenBackend {
     return this.wrap('answer', () => this.session.openAnswer(bytes));
   }
 
+  readAnswer(): Promise<AnswerReading | null> {
+    return this.wrap('answer', () => this.session.readAnswer());
+  }
+
   clearAnswer(): Promise<void> {
+    this.session.clearAnswer();
     return Promise.resolve();
   }
 
