@@ -47,3 +47,29 @@ test('every rootlab command in the skill uses verbs and flags that exist (RLA-03
   }
   for (const verb of ['list', 'generate', 'suite', 'prepare', 'validate', 'baseline', 'score', 'compare']) assert.ok(verbs.has(verb), `the skill shows ${verb}`);
 });
+
+/** The files that start the server for an agent, and the version each must carry: the package's (RLA-043, RLA-044). */
+const MANIFESTS = [
+  ['.claude-plugin/plugin.json', (m) => m.version, (m) => m.mcpServers.rootlab],
+];
+
+test('every manifest carries the package version and starts rootlab mcp with npx (RLA-043, RLA-044)', { skip: !inCheckout }, () => {
+  const { version } = JSON.parse(readFileSync(path.join(pkg, 'package.json'), 'utf8'));
+  for (const [file, versionOf, serverOf] of MANIFESTS) {
+    const manifest = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+    assert.equal(versionOf(manifest), version, `${file} says ${versionOf(manifest)}, cli/package.json ${version}`);
+    const server = serverOf(manifest);
+    assert.equal(server.command, 'npx', file);
+    assert.equal(server.args[0], '-y', file);
+    assert.match(server.args[1], /^rootlab@\^\d+\.\d+\.\d+$/, `${file} names a range that starts at a release with mcp`);
+    assert.deepEqual(server.args.slice(2), ['mcp'], file);
+  }
+});
+
+test('the marketplace lists the plugin at the root (RLA-040)', { skip: !inCheckout }, () => {
+  const market = JSON.parse(readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  assert.equal(market.name, 'rootlab');
+  assert.equal(market.owner.name, 'Jesper Karlsson (aka Otrobonita)');
+  assert.deepEqual(market.plugins.map((p) => [p.name, p.source]), [['rootlab', './']]);
+  assert.equal(existsSync(path.join(root, '.mcp.json')), false, 'no root .mcp.json: it would be the MCP config of everyone who opens the repository');
+});
