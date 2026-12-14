@@ -62,6 +62,9 @@ jobs:
       - name: The fixed sample is what its seed gives
         working-directory: .
         run: node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2.json --seed 2026 --check datasets/published/dev-v2-sample.json
+      - name: The fixed sample of dev-v3 is what its seed gives
+        working-directory: .
+        run: node scripts/fixed-sample.mjs --manifest datasets/published/dev-v3.json --seed 2027 --faults-per-template 8 --check datasets/published/dev-v3-sample.json
       - name: Typecheck
         run: npm run typecheck
       - name: Check the files
