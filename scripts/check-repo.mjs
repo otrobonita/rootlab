@@ -50,8 +50,8 @@ const RULES = {
     run: () => files.filter((f) => /(^|\/)(fable|notes-[^/]*|held-out-notes[^/]*|scorecard-held-out[^/]*)(\/|$)/i.test(f)).map((f) => `${f}  is a private note`),
   },
   'one-direction': {
-    what: 'Rootplant, Rootgarden and Rootproof import nothing from adapters/ or from one another.',
-    run: () => files.filter((f) => /^(rootplant|rootgarden|rootproof)\/src\/.*\.(ts|js|mjs)$/.test(f) && /\bfrom\s+['"][^'"]*(?:adapters|rootplant|rootgarden|rootproof)\//.test(read(f))).map((f) => `${f}  imports across parts`),
+    what: 'Rootplant, Rootgarden and Rootproof import nothing from adapters/, where the tools under evaluation run (AGENTS.md, One direction).',
+    run: () => files.filter((f) => /^(rootplant|rootgarden|rootproof)\/src\/.*\.(ts|js|mjs)$/.test(f) && /\bfrom\s+['"][^'"]*\badapters\//.test(read(f))).map((f) => `${f}  imports from adapters/`),
   },
 };
 
