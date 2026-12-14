@@ -23,7 +23,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/rootlab.test.mjs tests/mcp.test.mjs",
-    "prepublishOnly": "node scripts/build.mjs --release && node --test tests/rootlab.test.mjs tests/mcp.test.mjs"
+    "test": "node --test tests/rootlab.test.mjs tests/mcp.test.mjs tests/agents.test.mjs",
+    "prepublishOnly": "node scripts/build.mjs --release && node --test tests/rootlab.test.mjs tests/mcp.test.mjs tests/agents.test.mjs"
   }
 }
