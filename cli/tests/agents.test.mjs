@@ -75,6 +75,13 @@ test('every manifest carries the package version and starts rootlab mcp with npx
   }
 });
 
+test('the npm keywords name what Rootlab is and how an agent reaches it (RLA-051)', () => {
+  const { keywords } = JSON.parse(readFileSync(path.join(pkg, 'package.json'), 'utf8'));
+  for (const k of ['mcp', 'mcp-server', 'model-context-protocol', 'root-cause-analysis', 'rca', 'opentelemetry', 'ai-agents', 'agent-evaluation', 'benchmark', 'fault-injection', 'observability', 'traces', 'claude-code', 'agent-skills']) {
+    assert.ok(keywords.includes(k), k);
+  }
+});
+
 test('the MCP Registry entry names the package, and the package names the entry (RLA-060)', () => {
   const pkgJson = JSON.parse(readFileSync(path.join(pkg, 'package.json'), 'utf8'));
   const server = JSON.parse(readFileSync(path.join(pkg, 'server.json'), 'utf8'));
