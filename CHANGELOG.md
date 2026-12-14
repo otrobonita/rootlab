@@ -15,6 +15,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.2.1 — 2026-12-14
+
+The set `rootplant-dev-v3`, its board, and two fixes it showed: [release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.2.1).
+
 ### Formats and rules
 
 - **Fixed: a negative control in a folder without `index.json` is counted in its own arm** (`schema/scoring.md` section 2).
