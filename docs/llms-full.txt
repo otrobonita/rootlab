@@ -99,6 +99,9 @@ codex mcp add rootlab -- npx -y rootlab mcp
 
 Project `.mcp.json`: `{ "mcpServers": { "rootlab": { "command": "npx", "args": ["-y", "rootlab", "mcp"] } } }`
 
+On native Windows, `npx` works as the command in Claude Code (tested with 2.1) and in clients built on the MCP SDK, which find
+`npx.cmd` themselves. A client that cannot start `npx` takes `cmd /c npx -y rootlab mcp`.
+
 Plugins with the server and the skill: in Claude Code, `/plugin marketplace add otrobonita/rootlab` and
 `/plugin install rootlab@rootlab`; in Gemini CLI, `gemini extensions install https://github.com/otrobonita/rootlab`. For
 Codex, copy `skills/rootlab/` of the repository to `.agents/skills/rootlab/`.

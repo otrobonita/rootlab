@@ -5,6 +5,10 @@
   "description": "Test and score root-cause analysis on OpenTelemetry traces of AI agents, by public rules.",
   "version": "2.2.1",
   "websiteUrl": "https://otrobonita.github.io/rootlab/",
+  "icons": [
+    { "src": "https://otrobonita.github.io/rootlab/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] },
+    { "src": "https://otrobonita.github.io/rootlab/icon-256.png", "mimeType": "image/png", "sizes": ["256x256"] }
+  ],
   "repository": {
     "url": "https://github.com/otrobonita/rootlab",
     "source": "github",
