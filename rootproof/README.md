@@ -13,14 +13,14 @@ nothing of the answer key, and writes its answers; Rootproof reads those answers
 
 ## Status
 
-Phase A of [the spec](../specs/rootproof-spec.md) is done: the `rootproof` command. Of phase B, the table and the baseline are
-built; the adapters are not. What works, and is tested on golden cases
+Phase A of [the spec](../specs/rootproof-spec.md) is done: the `rootproof` command. Phase B is built: the table, the baseline
+and the adapters ([`adapters/`](../adapters/)). What works, and is tested on golden cases
 whose figures are worked out by hand ([`4-evaluation-plan.md`](../specs/rootproof/4-evaluation-plan.md)):
 
 - checking bundles against their manifests and `index.json`, with fixed limits against harmful archives;
 - the blind folder a tool reads, holding the OpenTelemetry files, the same telemetry as a table
   ([`tabular.md`](../schema/tabular.md)) and the outcome to explain;
-- scoring by [`scoring.md`](../schema/scoring.md) 0.2 into a scorecard, with a 95 % Wilson interval on every share;
+- scoring by [`scoring.md`](../schema/scoring.md) 0.3 into a scorecard, with a 95 % Wilson interval on every share;
 - comparing scorecards of one set in tiers, never ranking tools whose intervals overlap;
 - held-out sets, whose scorecards hold the totals only.
 
@@ -29,13 +29,13 @@ Rootlab is released as a whole, by tags `vX.Y.Z`. Rootproof is in every release 
 
 Not yet:
 
-- **The rules may change.** `scoring.md` is at 0.2: below 1.0 a rule or a name may still change. Every scorecard carries its
+- **The rules may change.** `scoring.md` is at 0.3: below 1.0 a rule or a name may still change. Every scorecard carries its
   `scoring_version`, and scorecards of different versions are never compared.
 - **The baseline finds healthy relations too.** On a negative control whose fault was cut (`inert`), the relations between
   variables are still there, and the baseline names them. Its gate counts the controls whose values were shuffled
   ([D-014](../specs/rootproof/5-decisions.md)).
-- **No adapters** yet (phase B), and **no app** (phase C). A tool that does not write
-  answers itself needs a small program of your own that turns its output into answers.
+- **No app** yet (phase C). A tool that has no adapter in [`adapters/`](../adapters/) and does not write answers itself needs a
+  small program of your own, or the command adapter, to turn its output into answers.
 
 To share what phase A is with someone who will not read the code, there is a ten-page explainer:
 [`docs/episode-001-scoring.pdf`](docs/episode-001-scoring.pdf). It is a snapshot of phase A on 10 December
