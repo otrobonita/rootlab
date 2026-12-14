@@ -113,7 +113,7 @@
       "items": {
         "$ref": "#/$defs/ChainHop"
       },
-      "description": "Canonical ordered causal chain from hop 1 to path_length (RP-GT-002)."
+      "description": "The path of the fault: its hops in order, from hop 1 to path_length (RP-GT-002). The field keeps the name chain."
     },
     "symptoms": {
       "type": "array",

@@ -235,7 +235,7 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   <li>↑ higher is better: AC@1, AC@3 and MRR. ↓ lower is better: misled, nothing found, error and false alarms. On a negative
   control no suspect is the right answer, so it is counted there as no false alarm.</li>
   <li><b>Nothing found</b>: the method named no suspect. <b>Error</b>: the method failed or ran out of time on the case.</li>
-  <li><b>On the path</b>: the first suspect is a step of the chain between the cause and the outcome, not the cause itself.
+  <li><b>On the path</b>: the first suspect is a hop of the path between the cause and the outcome, not the cause itself.
   Near, but not it; it has no arrow, because it says where a method looks, not how well. <b>Misled</b>: the first suspect is a
   decoy, a component made to look wrong on purpose in the same window, that did not cause the outcome.</li>
   <li><b>False alarms</b> count the negative controls, which have no cause, where the method still named a suspect.</li>

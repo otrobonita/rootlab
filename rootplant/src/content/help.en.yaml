@@ -44,7 +44,7 @@ propagation:
     How the problem travels. Path length is the number of steps between the cause and
     the visible problem; the causal world measures it. Delay is how long the
     problem takes to jump from one process to another, such as from a data feed
-    into a decision. Longer chains are harder to trace back.
+    into a decision. Longer paths are harder to trace back.
 
 noise:
   title: Noise

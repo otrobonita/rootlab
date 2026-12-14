@@ -22,6 +22,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   so that a method can compare a calm period with the one around the outcome without reading the raw traces. Every column, `y`
   and the graph are as before. A table of 0.1 no longer validates: run `rootlab prepare` again on the same bundles. Answers and
   scorecards are not touched; the baseline and the Python adapter now write `tabular_version` 0.2 in their settings.
+- **One word for the hops: the path.** The way a fault takes from its cause to the symptom is called the path everywhere:
+  in the glossary, in the descriptions of `chain` in `schema/ground-truth.schema.json` and of `narrative` in
+  `schema/template.schema.json`, in Rootplant's help and in Rootgarden. Some texts said causal chain for the same thing.
+  Only words change: the field is still named `chain`, and no file or score is touched.
 
 ### Tools
 

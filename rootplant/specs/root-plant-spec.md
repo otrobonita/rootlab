@@ -15,11 +15,11 @@ Keywords MUST, MUST NOT, SHOULD, SHOULD NOT and MAY follow RFC 2119. Every requi
 
 ## 1. Purpose
 
-Rootplant is a standalone web app that generates synthetic OpenTelemetry (OTLP) telemetry for agentic AI systems, built around a **planted root cause**. Each generated dataset ships with a **ground truth file** that states the true causal chain, so a causal analysis (the analysis platform or anything else) can be scored against a known answer.
+Rootplant is a standalone web app that generates synthetic OpenTelemetry (OTLP) telemetry for agentic AI systems, built around a **planted root cause**. Each generated dataset ships with a **ground truth file** that states the true path from the cause to the symptom, so a causal analysis (the analysis platform or anything else) can be scored against a known answer.
 
 ### 1.1 Positioning
 
-Telemetry generators commonly produce realistic *traffic*, to test whether a backend can ingest and display data. They do not ship a known causal chain with an answer key. Rootplant's distinguishing features:
+Telemetry generators commonly produce realistic *traffic*, to test whether a backend can ingest and display data. They do not ship a known cause and its path with an answer key. Rootplant's distinguishing features:
 
 1. A planted root cause with downstream propagation and delay.
 2. A ground truth file attached to every dataset.
@@ -72,13 +72,14 @@ Rootplant runs standalone and has no host. It has no accounts. A page can mount 
 | **Branch** | One variant of a flow, selected by its outcome (for example approve, refer or deny). Each branch has its own steps and span count (RP-SCN-042). |
 | **Trace Garden** | The preview-only waterfall view of a generated trace. Not a tool, and never exported (RP-UX-029). |
 | **Sync trace** | A small recurring trace that refreshes shared state (a data feed, a cache, a model or a config). Generated alongside flow traces at the template's cadence; not counted by `size.traces` and not bound by `spans_per_trace`. |
-| **Root cause** | The planted fault: one change, carried in structured span data, at one span that starts the causal chain. |
-| **Hop** | One step of the causal chain after the root cause. `path_length` is the number of hops. |
+| **Root cause** | The planted fault: one change, carried in structured span data, at one span, where the path starts. |
+| **Path** | The directed way the fault takes from the root cause to the symptom: its hops in order. Rootlab says path, as in a causal graph, and not causal chain; in `ground-truth.json` the field that holds it is named `chain`. |
+| **Hop** | One step of the path after the root cause. `path_length` is the number of hops. |
 | **Target outcome** | The telemetry variable that represents the symptom, for example `policy_agent.credit.decision=deny`. |
-| **Symptom** | The observable failure that the chain eventually produces. |
-| **Path length** | Number of steps between root cause and symptom. |
-| **Decoy** | An anomaly that is correlated in time or location with the symptom but is not on the causal chain. |
-| **Ground truth** | The answer key: root cause, chain, symptoms, decoys. |
+| **Symptom** | The observable failure at the end of the path. |
+| **Path length** | The number of hops of the path, from the root cause to the symptom. |
+| **Decoy** | An anomaly that is correlated in time or location with the symptom but is not on the path. |
+| **Ground truth** | The answer key: root cause, path (`chain`), symptoms, decoys. |
 | **Bundle** | The downloadable archive with telemetry, ground truth, scenario and manifest. |
 | **Locked field** | A scenario field the user may not change in the editor. |
 | **Causal model** | The part of a scenario that states what causes what: variables, edges, noise and the fault's intervention. The generator computes every value from it. |
