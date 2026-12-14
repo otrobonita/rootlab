@@ -56,6 +56,18 @@ test('llms-full.txt holds the help of every verb as it is now (RLA-050)', { skip
   assert.match(readFileSync(path.join(root, 'docs', 'llms.txt'), 'utf8'), /llms-full\.txt/);
 });
 
+test('the front page carries JSON-LD of the software, with no version (RLA-053)', { skip: !inCheckout }, () => {
+  const page = readFileSync(path.join(root, 'docs', 'index.html'), 'utf8');
+  const blocks = [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocks.length, 1);
+  const ld = JSON.parse(blocks[0][1]);
+  assert.equal(ld['@type'], 'SoftwareApplication');
+  assert.equal(ld.name, 'Rootlab');
+  assert.equal(ld.codeRepository, 'https://github.com/otrobonita/rootlab');
+  assert.deepEqual(ld.author, { '@type': 'Person', name: 'Jesper Karlsson (aka Otrobonita)', url: 'https://github.com/otrobonita' });
+  assert.equal(ld.softwareVersion, undefined);
+});
+
 /** The files that start the server for an agent, and the version each must carry: the package's (RLA-043, RLA-044). */
 const MANIFESTS = [
   ['.claude-plugin/plugin.json', (m) => m.version, (m) => m.mcpServers.rootlab],
