@@ -19,6 +19,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 - **Changed: the reference board is scored by scoring rules 0.3** (`results/`, `docs/board.html`), with `rootlab` 2.2.0 from npm
   on the same answers. Misled and on the path are shown again. AC@1, AC@3 and MRR are the same to the case.
+- **New: the published development set `rootplant-dev-v3`**, made with `v2.2.0`: 432 bundles, 24 fault types on three
+  templates, each three times clean at 400 flows, once with noise at 400 and once clean at 800 (360 cases with a cause), and 72
+  negative controls. Its manifest is `datasets/published/dev-v3.json`, with a fixed sample of 30 bundles by seed 2027 in
+  `dev-v3-sample.json`, and its bytes are on Hugging Face. `rootplant-dev-v2` stays published.
+- **The reference board shows `rootplant-dev-v3` first** (`results/dev-v3/`, `results/dev-v3-sample/`), the five registered
+  methods scored by scoring rules 0.3, with `rootplant-dev-v2` below it.
 
 ## v2.2.0 — 2026-12-14
 

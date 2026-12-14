@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Rootlab reference board: rootplant-dev-v2</title>
-<meta name="description" content="Scorecards of the reference baseline and four causal libraries on the public set rootplant-dev-v2, in tiers, with the commands to make each one again.">
+<title>Rootlab reference board: rootplant-dev-v3</title>
+<meta name="description" content="Scorecards of the reference baseline and four causal libraries on the public sets rootplant-dev-v3 and rootplant-dev-v2, in tiers, with the commands to make each one again.">
 <!--
   Made by scripts/board.mjs from results/. Do not edit by hand: change results/ and run the script. No script runs on this page.
 -->
@@ -44,7 +44,7 @@
 <div class="page"><main class="sheet">
 <p><a href="./">Rootlab</a></p>
 <h1>Reference board</h1>
-<p class="lede">How the reference baseline and four causal libraries do on the public set <code>rootplant-dev-v2</code>, scored by
+<p class="lede">How the reference baseline and four causal libraries do on the public set <code>rootplant-dev-v3</code>, and on the earlier <code>rootplant-dev-v2</code>, scored by
 Rootproof against the answer key that none of them saw. Every row can be made again with the commands below.</p>
 
 <h2>How to read it</h2>
@@ -67,9 +67,192 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
   method does on this set, not how a product does in production.</li>
 </ul>
 
+<section id="dev-v3">
+<h2>The whole set: rootplant-dev-v3</h2>
+<p>432 bundles: three templates, 24 fault types, each three times clean at 400 flows, once with noise at 400 and once clean at 800, so 360 cases with a cause, and 72 negative controls with no cause. Sized so that methods 10 points apart can fall in different tiers.</p>
+<dl class="facts">
+  <dt>Set</dt><dd><code>rootplant-dev-v3</code>, public, 432 bundles, made by Rootplant 2.2.0</dd>
+  <dt>Hash of the set</dt><dd><code>7174c7f839da73b9c7cec223bef5c5d6e699852028868cc35faa4c65bdcef74b</code></dd>
+  <dt>Scored by</dt><dd>Rootproof 2.2.0, scoring rules 0.3</dd>
+  <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/dev-v3.json"><code>datasets/published/dev-v3.json</code></a>, bytes on <a href="https://huggingface.co/datasets/Otrobonita/rootplant-dev-v3">Hugging Face</a></dd>
+</dl>
+
+<h3>What it shows</h3>
+<p>Over the whole set, DoWhy GCM alone is in the top tier of AC@1.</p>
+<ul>
+<li>Where one method stands apart, its interval above every other's:<ul><li>the fault type <code>context_bleed</code>: DoWhy GCM 15 of 15, every other method at most 8</li><li>the fault type <code>misrouted_call</code>: DoWhy GCM 15 of 15, every other method at most 8</li><li>the fault type <code>prompt_injection</code>: DoWhy GCM 15 of 15, every other method at most 0</li><li>the fault type <code>renamed_setting</code>: DoWhy GCM 15 of 15, every other method at most 8</li><li>the fault type <code>stale_cache</code>: DoWhy GCM 15 of 15, every other method at most 4</li><li>the fault type <code>tool_timeout</code>: DoWhy GCM 15 of 15, every other method at most 0</li><li>a cause 3 steps from the outcome: DoWhy GCM 34 of 45, every other method at most 0</li><li>clean telemetry: DoWhy GCM 167 of 288, every other method at most 111</li><li>400 flows a bundle: DoWhy GCM 170 of 288, every other method at most 118</li></ul></li>
+<li>Found by no method in any case: <code>crossed_fields</code>, <code>paired_trigger</code>, <code>slow_dependency</code>, <code>stand_in</code>, a cause 4 steps away.</li>
+<li>Double ML (EconML) names a decoy first in 97 of 360 cases, more often than any other method.</li>
+</ul>
+<p><small>Made from the scorecards below by <code>scripts/board.mjs</code>. These are synthetic traces with a cause planted on purpose: the figures say how a method does on this set, not how a product does in production. A split has few cases, so only a difference whose intervals do not touch is named.</small></p>
+<div class="wide"><table>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">On the path</th><th class="num">Misled <span title="lower is better">↓</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<tbody>
+<tr>
+  <td><b>DoWhy GCM</b><br><small><code>dowhy-gcm</code> · dowhy 0.14</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>58.1 %</b><br><small>209/360, 52.9–63.0</small></td>
+  <td class="num"><b>64.7 %</b><br><small>233/360, 59.7–69.5</small></td>
+  <td class="num">0.612</td>
+  <td class="num"><b>14.7 %</b><br><small>53/360, 11.4–18.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>0.8 %</b><br><small>3/360, 0.3–2.4</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>55.6 %</b><br><small>40/72, 44.1–66.5</small></td>
+</tr>
+<tr>
+  <td><b>BARO-style tests (SciPy)</b><br><small><code>baro-scipy</code> · scipy 1.15.3</small></td>
+  <td class="num">2</td>
+  <td class="num"><b>40.8 %</b><br><small>147/360, 35.9–46.0</small></td>
+  <td class="num"><b>70.3 %</b><br><small>253/360, 65.4–74.8</small></td>
+  <td class="num">0.576</td>
+  <td class="num"><b>33.9 %</b><br><small>122/360, 29.2–38.9</small></td>
+  <td class="num"><b>1.9 %</b><br><small>7/360, 0.9–4.0</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>51.4 %</b><br><small>37/72, 40.1–62.6</small></td>
+</tr>
+<tr>
+  <td><b>Reference baseline</b><br><small><code>rootproof-baseline</code> · rootproof-baseline-rank-corr 2.2.0</small></td>
+  <td class="num">2</td>
+  <td class="num"><b>39.7 %</b><br><small>143/360, 34.8–44.9</small></td>
+  <td class="num"><b>67.8 %</b><br><small>244/360, 62.8–72.4</small></td>
+  <td class="num">0.567</td>
+  <td class="num"><b>31.9 %</b><br><small>115/360, 27.3–36.9</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>52.8 %</b><br><small>38/72, 41.4–63.9</small></td>
+</tr>
+<tr>
+  <td><b>Double ML (EconML)</b><br><small><code>econml-dml</code> · econml 0.17.1</small></td>
+  <td class="num">3</td>
+  <td class="num"><b>26.1 %</b><br><small>94/360, 21.8–30.9</small></td>
+  <td class="num"><b>56.9 %</b><br><small>205/360, 51.8–62.0</small></td>
+  <td class="num">0.447</td>
+  <td class="num"><b>21.9 %</b><br><small>79/360, 18.0–26.5</small></td>
+  <td class="num"><b>26.9 %</b><br><small>97/360, 22.6–31.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>86.1 %</b><br><small>62/72, 76.3–92.3</small></td>
+</tr>
+<tr>
+  <td><b>PC-stable (causal-learn)</b><br><small><code>causallearn-pc</code> · causal-learn 0.1.4.8</small></td>
+  <td class="num">4</td>
+  <td class="num"><b>16.9 %</b><br><small>61/360, 13.4–21.2</small></td>
+  <td class="num"><b>30.8 %</b><br><small>111/360, 26.3–35.8</small></td>
+  <td class="num">0.232</td>
+  <td class="num"><b>12.8 %</b><br><small>46/360, 9.7–16.6</small></td>
+  <td class="num"><b>0.6 %</b><br><small>2/360, 0.1–2.0</small></td>
+  <td class="num"><b>0.8 %</b><br><small>3/360, 0.3–2.4</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/360, 0.0–1.1</small></td>
+  <td class="num"><b>95.8 %</b><br><small>69/72, 88.4–98.6</small></td>
+</tr>
+</tbody>
+</table></div>
+<p>Tiers of AC@1, from the top:</p>
+<ul>
+<li>Tier 1: DoWhy GCM</li>
+<li>Tier 2: Reference baseline, BARO-style tests (SciPy) (their intervals overlap, so none is above another)</li>
+<li>Tier 3: Double ML (EconML)</li>
+<li>Tier 4: PC-stable (causal-learn)</li>
+</ul>
+<p>Every scorecard and the comparison: <a href="https://github.com/otrobonita/rootlab/tree/main/results/dev-v3"><code>results/dev-v3/</code></a>.</p>
+</section>
+
+<section id="dev-v3-sample">
+<h2>The fixed sample: rootplant-dev-v3-sample</h2>
+<p>30 bundles of <code>rootplant-dev-v3</code>, chosen by the published seed 2027 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a few minutes, to try a method before the whole set.</p>
+<dl class="facts">
+  <dt>Set</dt><dd><code>rootplant-dev-v3-sample</code>, public, 30 bundles, made by Rootplant 2.2.0</dd>
+  <dt>Hash of the set</dt><dd><code>82417a516113a31d18c0efb7e882843e3ede6a3661c34217402aa7b17894b27b</code></dd>
+  <dt>Scored by</dt><dd>Rootproof 2.2.0, scoring rules 0.3</dd>
+  <dt>Manifest</dt><dd><a href="https://github.com/otrobonita/rootlab/blob/main/datasets/published/dev-v3-sample.json"><code>datasets/published/dev-v3-sample.json</code></a>, bytes on <a href="https://huggingface.co/datasets/Otrobonita/rootplant-dev-v3">Hugging Face</a></dd>
+</dl>
+<p class="note">The intervals are wide. With 24 cases that have a cause, an AC@1 near one third has a 95 % interval of about ±18 percentage points, so the sample shows whether a method runs and roughly where it lands. It cannot tell close methods apart.</p>
+<h3>What it shows</h3>
+<p>Over the sample, PC-stable (causal-learn), DoWhy GCM, Double ML (EconML), Reference baseline and BARO-style tests (SciPy) share the top tier of AC@1: none is shown to find the cause more often than another. No method is shown to do better than the reference baseline.</p>
+<ul>
+<li>No method stands apart in any split: every interval overlaps another.</li>
+<li>Found by no method in any case: <code>crossed_fields</code>, <code>handoff_race</code>, <code>partial_refresh</code>, <code>poisoned_data</code>, <code>reversed_grades</code>, <code>slow_dependency</code>, <code>stand_in</code>, a cause 4 steps away, a cause 5 steps away.</li>
+<li>Double ML (EconML) names a decoy first in 7 of 24 cases, more often than any other method.</li>
+</ul>
+<p><small>Made from the scorecards below by <code>scripts/board.mjs</code>. These are synthetic traces with a cause planted on purpose: the figures say how a method does on this set, not how a product does in production. A split has few cases, so only a difference whose intervals do not touch is named.</small></p>
+<div class="wide"><table>
+<thead><tr><th>Method</th><th class="num">Tier, AC@1</th><th class="num">AC@1 <span title="higher is better">↑</span></th><th class="num">AC@3 <span title="higher is better">↑</span></th><th class="num">MRR <span title="higher is better">↑</span></th><th class="num">On the path</th><th class="num">Misled <span title="lower is better">↓</span></th><th class="num">Nothing found <span title="lower is better">↓</span></th><th class="num">Error <span title="lower is better">↓</span></th><th class="num">False alarms <span title="lower is better">↓</span></th></tr></thead>
+<tbody>
+<tr>
+  <td><b>BARO-style tests (SciPy)</b><br><small><code>baro-scipy</code> · scipy 1.15.3</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>33.3 %</b><br><small>8/24, 18.0–53.3</small></td>
+  <td class="num"><b>66.7 %</b><br><small>16/24, 46.7–82.0</small></td>
+  <td class="num">0.552</td>
+  <td class="num"><b>37.5 %</b><br><small>9/24, 21.2–57.3</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>
+</tr>
+<tr>
+  <td><b>PC-stable (causal-learn)</b><br><small><code>causallearn-pc</code> · causal-learn 0.1.4.8</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>8.3 %</b><br><small>2/24, 2.3–25.9</small></td>
+  <td class="num"><b>25.0 %</b><br><small>6/24, 12.0–44.9</small></td>
+  <td class="num">0.160</td>
+  <td class="num"><b>8.3 %</b><br><small>2/24, 2.3–25.9</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>100.0 %</b><br><small>6/6, 61.0–100.0</small></td>
+</tr>
+<tr>
+  <td><b>DoWhy GCM</b><br><small><code>dowhy-gcm</code> · dowhy 0.14</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>45.8 %</b><br><small>11/24, 27.9–64.9</small></td>
+  <td class="num"><b>54.2 %</b><br><small>13/24, 35.1–72.1</small></td>
+  <td class="num">0.493</td>
+  <td class="num"><b>16.7 %</b><br><small>4/24, 6.7–35.9</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>4.2 %</b><br><small>1/24, 0.7–20.2</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>
+</tr>
+<tr>
+  <td><b>Double ML (EconML)</b><br><small><code>econml-dml</code> · econml 0.17.1</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
+  <td class="num"><b>50.0 %</b><br><small>12/24, 31.4–68.6</small></td>
+  <td class="num">0.416</td>
+  <td class="num"><b>20.8 %</b><br><small>5/24, 9.2–40.5</small></td>
+  <td class="num"><b>29.2 %</b><br><small>7/24, 14.9–49.2</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>66.7 %</b><br><small>4/6, 30.0–90.3</small></td>
+</tr>
+<tr>
+  <td><b>Reference baseline</b><br><small><code>rootproof-baseline</code> · rootproof-baseline-rank-corr 2.2.0</small></td>
+  <td class="num">1</td>
+  <td class="num"><b>37.5 %</b><br><small>9/24, 21.2–57.3</small></td>
+  <td class="num"><b>66.7 %</b><br><small>16/24, 46.7–82.0</small></td>
+  <td class="num">0.556</td>
+  <td class="num"><b>37.5 %</b><br><small>9/24, 21.2–57.3</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>0.0 %</b><br><small>0/24, 0.0–13.8</small></td>
+  <td class="num"><b>50.0 %</b><br><small>3/6, 18.8–81.2</small></td>
+</tr>
+</tbody>
+</table></div>
+<p>Tiers of AC@1, from the top:</p>
+<ul>
+<li>Tier 1: PC-stable (causal-learn), DoWhy GCM, Double ML (EconML), Reference baseline, BARO-style tests (SciPy) (their intervals overlap, so none is above another)</li>
+</ul>
+<p>Every scorecard and the comparison: <a href="https://github.com/otrobonita/rootlab/tree/main/results/dev-v3-sample"><code>results/dev-v3-sample/</code></a>.</p>
+</section>
+
 <section id="dev-v2">
-<h2>The whole set: rootplant-dev-v2</h2>
-<p>234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause.</p>
+<h2>The earlier set: rootplant-dev-v2</h2>
+<p>234 bundles: three templates, 24 fault types, two sizes, clean and noisy telemetry, and negative controls with no cause. Kept so that earlier results can be checked; its 216 cases with a cause are too few to part close methods.</p>
 <dl class="facts">
   <dt>Set</dt><dd><code>rootplant-dev-v2</code>, public, 234 bundles, made by Rootplant 2.0.0</dd>
   <dt>Hash of the set</dt><dd><code>2cbfa703086879c3cebc6648b8cf9fb874c229b624d88981519fc6eb8b4b2a69</code></dd>
@@ -159,7 +342,7 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 </section>
 
 <section id="dev-v2-sample">
-<h2>The fixed sample: rootplant-dev-v2-sample</h2>
+<h2>The fixed sample of the earlier set: rootplant-dev-v2-sample</h2>
 <p>30 bundles of <code>rootplant-dev-v2</code>, chosen by the published seed 2026 with <code>scripts/fixed-sample.mjs</code>: for each template, eight fault types and one negative control of each arm. Small enough to run in a minute, to try a method before the whole set.</p>
 <dl class="facts">
   <dt>Set</dt><dd><code>rootplant-dev-v2-sample</code>, public, 30 bundles, made by Rootplant 2.0.0</dd>
@@ -253,10 +436,10 @@ Rootproof against the answer key that none of them saw. Every row can be made ag
 from a checkout of the repository. <a href="https://github.com/otrobonita/rootlab/blob/main/results/README.md"><code>results/README.md</code></a>
 has every command; for one method on the fixed sample:</p>
 <pre><code>npm install -g rootlab
-node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2-sample.json --from dev-v2 --copy-to dev-v2-sample
-rootlab prepare --bundles dev-v2-sample --out blind
+node scripts/fixed-sample.mjs --manifest datasets/published/dev-v3-sample.json --from dev-v3 --copy-to dev-v3-sample
+rootlab prepare --bundles dev-v3-sample --out blind
 python adapters/python/run_adapter.py --method baro-scipy --blind blind --out answers
-rootlab score --bundles dev-v2-sample --answers answers --set rootplant-dev-v2-sample --out card</code></pre>
+rootlab score --bundles dev-v3-sample --answers answers --set rootplant-dev-v3-sample --out card</code></pre>
 <p>The libraries in <code>dowhy-gcm</code> and <code>econml-dml</code> fit models, so a figure can move by a case on another
 system or another version of a package. Each scorecard names the versions it was made with.</p>
 
