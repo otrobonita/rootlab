@@ -50,7 +50,8 @@ and nothing else from the answer key. The scorer cannot check this. A scorecard 
 
 - A bundle **with a cause**: `root_cause` is not `null` and `inert` is not `true`.
 - A **negative control**: every other bundle. Nothing was planted, or its effect was cut. Its arm is `negative` in
-  `index.json` (`inert` or `shuffled`), or `inert` when there is no index.
+  `index.json` (`inert` or `shuffled`). When the folder has no index, or the index does not list the bundle, it is `shuffled`
+  when `causal_model.shuffle` of its `scenario.yaml` is `true`, and `inert` otherwise.
 
 ## 3. Names that match
 
@@ -177,4 +178,8 @@ a rule or a name may still change, and a scorecard is compared only with one of 
   the cause (section 3). Before, `agent:kyc_agent` never matched a service, a hop or a decoy, so misled and on the path read 0
   for a tool that names components with their kind. AC@1, AC@3 and MRR do not change; service AC, on the path, misled and other
   may.
+
+  From the release after v2.2.0, a negative control in a folder without `index.json` takes its arm from `scenario.yaml` (section 2).
+  Before, every such control was counted as `inert`. Only `by_arm` of the negative controls changes; no figure that a
+  comparison reads does, so the version stays 0.3.
 - **0.2**: the first version published.

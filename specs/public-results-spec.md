@@ -67,10 +67,42 @@ What it showed:
   may say more about that seed than about noise.
 - **One seed in two makes no noisy bundle at 400 flows.** With noise, seeds 3041, 3044, 3045 and 2027 give none: a dropped link
   can leave a flow that reads shared state with no link at all, and Rootplant refuses such a bundle (`RP-GEN-032`). The set uses
-  seed 3042, which gives all 72.
+  seed 3042, which gives all 72. After `v2.2.0` such a flow is a warning (RP-GEN-075), and every seed gives its bundles.
 - **A scorecard does not tell the arms of the negative controls apart** when the folder has no `index.json`, as with a copy made
   by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
-  `dev-v2` too. Rootproof could read the arm from `scenario.yaml` (`shuffle: true`), in a change of its own.
+  `dev-v2` too. After `v2.2.0`, Rootproof reads the arm from `scenario.yaml` (`causal_model.shuffle`) when there is no index.
+
+## Next: a set with traces, logs and metrics (tried, not published)
+
+Measured on 2026-12-14 on bundles made with `--signals traces,logs,metrics`, before anything is built:
+
+- **The logs repeat the traces.** There is one log record per span, with its `traceId` and `spanId`. Its body is the step's
+  name with `_completed`. Its severity is `ERROR` exactly when the span has status code 2. Its attributes are the template's
+  name and the operation's name. Nothing in them is missing from the traces.
+- **The metrics are totals.** Each service has one cumulative histogram of `gen_ai.client.operation.duration` over the whole
+  window, with a few exemplars. It says nothing about one flow, and nothing about before and after the fault.
+- **The noise leaves logs and metrics as they were** (`rootplant/specs/realism-spec.md`). The tabular projection reads
+  `traces.otlp.json` only (`schema/tabular.md`).
+
+So a set made today with all three signals gives every method the same table, and the same scores, as one with traces alone.
+This was tried on 2026-12-14 with `rootlab` 2.2.0: `dev-v3` made again with `--signals traces,logs,metrics` and the same
+seeds, kept on the maintainer's computer and not published. All 432 bundles are valid, and all 432 tables are the same as those
+of `dev-v3`, apart from the bundle id. Each of the five methods gave the same AC@1, AC@3, MRR, misled and false alarms as on
+`dev-v3`. It measures nothing new. Three steps make it worth making, each a change of its own with the owner's yes:
+
+1. **Rootplant: evidence that only logs or metrics carry.**
+   - Under noise, a signal attribute left out of a span stays in the log record of that span, as when an instrumentation
+     logs more than it traces.
+   - Metrics become time series per service, in buckets of a few minutes, so a fault shows as a change at its start.
+   - Without noise, the bundles stay byte for byte as they are.
+2. **The tabular projection 0.2.**
+   - Columns from the log records of each flow, joined by `traceId`: their attributes and severities, by the rules of
+     section 4 of `schema/tabular.md`.
+   - Columns from the metrics of the bucket in which each flow starts.
+   - A change of version, since the table is part of what is measured.
+3. **A set and a board.**
+   - The same design as `dev-v3`, made with all three signals, and run on the board beside a copy with traces alone.
+   - The difference between the two boards is what the extra signals are worth to each method.
 
 ## Open questions
 

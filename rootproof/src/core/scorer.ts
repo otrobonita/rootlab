@@ -218,6 +218,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Whether any number under the scenario's `realism` is above 0 (scoring.md section 6). */
+/** A negative control whose outcome was moved at random among the flows: `causal_model.shuffle` of its scenario. */
+function isShuffled(scenario: unknown): boolean {
+  return isRecord(scenario) && isRecord(scenario.causal_model) && scenario.causal_model.shuffle === true;
+}
+
 function isNoisy(scenario: unknown): boolean {
   if (!isRecord(scenario) || !isRecord(scenario.realism)) return false;
   return Object.values(scenario.realism).some((v) => typeof v === 'number' && v > 0);
@@ -276,7 +281,7 @@ export function score(input: ScoreInput): ScoreResult {
     const gt = key as GroundTruth;
     const withCause = gt.root_cause !== null && gt.inert !== true;
     const entry = index?.entries.get(b.file);
-    const arm = withCause ? null : entry ? (entry.negative === false ? 'inert' : entry.negative) : 'inert';
+    const arm = withCause ? null : entry ? (entry.negative === false ? 'inert' : entry.negative) : isShuffled(scenario) ? 'shuffled' : 'inert';
     const size = entry?.traces ?? b.manifest.counts?.flow_traces;
     cases.set(b.bundleId, {
       file: b.file,
