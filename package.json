@@ -6,9 +6,9 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "setup": "npm ci --ignore-scripts --prefix rootplant && npm ci --ignore-scripts --prefix rootproof",
+    "setup": "npm ci --ignore-scripts --prefix rootplant && npm ci --ignore-scripts --prefix rootproof && npm ci --ignore-scripts --prefix rootgarden",
     "check:repo": "node scripts/check-repo.mjs && node scripts/board.mjs --check && node scripts/fixed-sample.mjs --manifest datasets/published/dev-v2.json --seed 2026 --check datasets/published/dev-v2-sample.json && node scripts/fixed-sample.mjs --manifest datasets/published/dev-v3.json --seed 2027 --faults-per-template 8 --check datasets/published/dev-v3-sample.json",
-    "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof && npm test --prefix cli",
-    "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof && npm run build --prefix cli && npm test --prefix cli"
+    "verify:fast": "npm run check:repo && npm run verify:fast --prefix rootplant && npm run verify:fast --prefix rootproof && npm run verify:fast --prefix rootgarden && npm test --prefix cli",
+    "verify": "npm run check:repo && npm run verify --prefix rootplant && npm run verify --prefix rootproof && npm run verify --prefix rootgarden && npm run build --prefix cli && npm test --prefix cli"
   }
 }
