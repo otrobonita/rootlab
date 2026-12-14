@@ -14,6 +14,14 @@ const OVERSCAN = 8;
 
 type TraceFilterKind = 'all' | 'flow' | 'shared' | 'affected';
 
+/** The tabs of the inspector: the selected span, the answer key, the tool's answer, the files of the bundle. */
+type InspectorTab = 'span' | 'key' | 'answer' | 'files';
+
+/** The pane a narrow screen shows; a wide screen shows all three side by side. */
+type WorkspaceView = 'traces' | 'waterfall' | 'inspect';
+
+let mountCount = 0;
+
 interface NavTarget {
   traceId: string;
   spanId: string | null;
@@ -39,7 +47,7 @@ export function mountRootgarden(
   let answer: ToolAnswer | null = null;
   let answerFileName = '';
 
-  let overviewExpanded = true;
+  let inspectorTab: InspectorTab = 'span';
   let filterKind: TraceFilterKind = 'all';
   let searchQuery = '';
   let filteredTraces: TraceRecord[] = [];
@@ -120,29 +128,115 @@ export function mountRootgarden(
   emptyOpenBtn.addEventListener('click', () => bundleInput.click());
   emptyDrop.append(emptyTitle, emptyNote, emptyOpenBtn);
 
-  // Dynamic sections container
+  // The workspace: traces, the waterfall and the inspector side by side, each scrolling by itself, so that the
+  // waterfall never leaves the screen while the reader goes through the answer key or an answer
+  const uid = `rg${++mountCount}`;
   const contentArea = el('div', 'rg-content');
   contentArea.hidden = true;
 
-  const overviewSection = el('section', 'rp-module');
-  overviewSection.dataset.section = 'overview';
-
-  const keySection = el('section', 'rp-module');
-  keySection.dataset.section = 'answer-key';
-
-  const answerSection = el('section', 'rp-module');
-  answerSection.dataset.section = 'tool-answer';
-  answerSection.hidden = true;
+  const viewNav = el('div', 'rg-view-nav');
+  viewNav.setAttribute('role', 'group');
+  viewNav.setAttribute('aria-label', 'Pane');
+  const viewButtons = new Map<WorkspaceView, HTMLButtonElement>();
+  for (const [view, label] of [
+    ['traces', 'Traces'],
+    ['waterfall', 'Waterfall'],
+    ['inspect', 'Details'],
+  ] as Array<[WorkspaceView, string]>) {
+    const btn = el('button', 'rp-btn', label);
+    btn.type = 'button';
+    btn.addEventListener('click', () => setView(view));
+    viewButtons.set(view, btn);
+    viewNav.append(btn);
+  }
 
   const workspace = el('div', 'rg-workspace');
-  const traceListSection = el('section', 'rp-module');
+  const traceListSection = el('section', 'rp-module rg-pane');
   traceListSection.dataset.section = 'traces';
-  const waterfallSection = el('section', 'rp-module');
+  traceListSection.dataset.pane = 'traces';
+  const waterfallSection = el('section', 'rp-module rg-pane');
   waterfallSection.dataset.section = 'waterfall';
-  workspace.append(traceListSection, waterfallSection);
+  waterfallSection.dataset.pane = 'waterfall';
 
-  contentArea.append(overviewSection, keySection, answerSection, workspace);
+  const inspector = el('section', 'rp-module rg-pane rg-inspector');
+  inspector.dataset.section = 'inspector';
+  inspector.dataset.pane = 'inspect';
+  inspector.setAttribute('aria-label', 'Details');
+  const tabList = el('div', 'rg-tabs');
+  tabList.setAttribute('role', 'tablist');
+  tabList.setAttribute('aria-label', 'Details');
+
+  const spanSection = el('div', 'rg-tabpanel');
+  spanSection.dataset.section = 'span';
+  const keySection = el('div', 'rg-tabpanel');
+  keySection.dataset.section = 'answer-key';
+  const answerSection = el('div', 'rg-tabpanel');
+  answerSection.dataset.section = 'tool-answer';
+  const overviewSection = el('div', 'rg-tabpanel');
+  overviewSection.dataset.section = 'overview';
+
+  const tabOrder: InspectorTab[] = ['span', 'key', 'answer', 'files'];
+  const tabPanels: Record<InspectorTab, HTMLElement> = {
+    span: spanSection,
+    key: keySection,
+    answer: answerSection,
+    files: overviewSection,
+  };
+  const tabButtons = new Map<InspectorTab, HTMLButtonElement>();
+  for (const [tab, label] of [
+    ['span', 'Span'],
+    ['key', 'Key'],
+    ['answer', 'Answer'],
+    ['files', 'Files'],
+  ] as Array<[InspectorTab, string]>) {
+    const btn = el('button', 'rg-tab', label);
+    btn.type = 'button';
+    btn.id = `${uid}-tab-${tab}`;
+    btn.setAttribute('role', 'tab');
+    const panel = tabPanels[tab];
+    panel.id = `${uid}-panel-${tab}`;
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', btn.id);
+    panel.tabIndex = 0;
+    btn.setAttribute('aria-controls', panel.id);
+    btn.addEventListener('click', () => setInspectorTab(tab));
+    tabButtons.set(tab, btn);
+    tabList.append(btn);
+  }
+  tabList.addEventListener('keydown', (e) => {
+    const at = tabOrder.indexOf(inspectorTab);
+    let next = at;
+    if (e.key === 'ArrowRight') next = (at + 1) % tabOrder.length;
+    else if (e.key === 'ArrowLeft') next = (at + tabOrder.length - 1) % tabOrder.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabOrder.length - 1;
+    else return;
+    e.preventDefault();
+    setInspectorTab(tabOrder[next]!);
+    tabButtons.get(tabOrder[next]!)?.focus();
+  });
+  inspector.append(tabList, spanSection, keySection, answerSection, overviewSection);
+
+  workspace.append(traceListSection, waterfallSection, inspector);
+  contentArea.append(viewNav, workspace);
   chassis.append(topbar, banner, emptyDrop, contentArea);
+
+  function setInspectorTab(tab: InspectorTab): void {
+    inspectorTab = tab;
+    for (const t of tabOrder) {
+      const on = t === tab;
+      const btn = tabButtons.get(t)!;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+      tabPanels[t].hidden = !on;
+    }
+  }
+
+  function setView(view: WorkspaceView): void {
+    workspace.dataset.view = view;
+    for (const [v, btn] of viewButtons) btn.setAttribute('aria-pressed', v === view ? 'true' : 'false');
+    if (view === 'traces') renderVirtualTraceRows();
+  }
 
   // Virtual trace list persistent elements so scrolling is fast without rebuilding the whole left module
   const traceHeader = el('div', 'rp-section-header');
@@ -166,6 +260,8 @@ export function mountRootgarden(
   const bottomSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
   traceViewport.append(topSpacer, rowsHost, bottomSpacer);
   traceListSection.append(traceHeader, filterBar, searchInput, traceCountLine, traceViewport);
+  setInspectorTab('span');
+  setView('waterfall');
 
   function setStatus(text: string, isError = false): void {
     banner.textContent = text;
@@ -322,6 +418,7 @@ export function mountRootgarden(
       row.append(topLine, subLine);
       row.addEventListener('click', () => {
         selectTraceAndSpan(t.traceId, null, false);
+        setView('waterfall');
       });
       rowsHost.append(row);
     }
@@ -361,27 +458,61 @@ export function mountRootgarden(
     scrollTraceIntoView(traceId);
     renderVirtualTraceRows();
     renderWaterfall();
+    renderSpanPanel();
+  }
+
+  /** The row of the selected span in the waterfall, if it is drawn. */
+  function selectedSpanRow(): HTMLButtonElement | null {
+    return (
+      [...waterfallSection.querySelectorAll<HTMLButtonElement>('button[data-span-id]')].find(
+        (r) => r.dataset.spanId === selectedSpanId,
+      ) ?? null
+    );
+  }
+
+  /** Scrolls the waterfall, and nothing else, until the selected span shows. */
+  function showSelectedSpanRow(): HTMLButtonElement | null {
+    const row = selectedSpanRow();
+    const bay = row?.parentElement;
+    if (!row || !bay) return null;
+    const top = row.offsetTop - bay.offsetTop;
+    if (top < bay.scrollTop) bay.scrollTop = top;
+    else if (top + row.offsetHeight > bay.scrollTop + bay.clientHeight) bay.scrollTop = top + row.offsetHeight - bay.clientHeight;
+    return row;
+  }
+
+  /**
+   * A jump to a span from the key, an answer or a link. The waterfall shows the span; the tab the reader is on stays, so
+   * that they can go on down the key. If the button they pressed went away when the span panel was drawn again, the focus
+   * goes to the span's row and is not lost.
+   */
+  function jumpToSpan(traceId: string, spanId: string | null, recordHistory: boolean): void {
+    selectTraceAndSpan(traceId, spanId, recordHistory);
+    setView('waterfall');
+    const row = showSelectedSpanRow();
+    const active = document.activeElement;
+    if (row && (!active || active === document.body || !active.isConnected)) row.focus({ preventScroll: true });
+  }
+
+  /** Selects a span of the trace that shows, without drawing the waterfall again, and opens its details. */
+  function selectSpan(spanId: string): void {
+    selectedSpanId = spanId;
+    for (const r of waterfallSection.querySelectorAll<HTMLButtonElement>('button[data-span-id]')) {
+      r.setAttribute('aria-pressed', r.dataset.spanId === spanId ? 'true' : 'false');
+    }
+    renderSpanPanel();
+    setInspectorTab('span');
+    setView('inspect');
   }
 
   function renderOverview(): void {
     overviewSection.replaceChildren();
     if (!bundle) return;
 
-    const header = el('div', 'rp-section-header');
-    const title = el('h2', 'rp-section-title', `Bundle overview · ${bundle.meta.bundleId}`);
-    const toggleBtn = el('button', 'rp-btn', overviewExpanded ? 'Hide files' : 'Show files');
-    toggleBtn.type = 'button';
-    toggleBtn.setAttribute('aria-expanded', overviewExpanded ? 'true' : 'false');
-    toggleBtn.addEventListener('click', () => {
-      overviewExpanded = !overviewExpanded;
-      renderOverview();
-    });
-    header.append(title, toggleBtn);
-    overviewSection.append(header);
+    overviewSection.append(el('h3', 'rg-panel-title', `Bundle ${bundle.meta.bundleId}`));
 
     const facts = el('ul', 'rg-facts');
     const factItems: Array<[string, string]> = [
-      ['Bundle ID', bundle.meta.bundleId],
       ['Template', bundle.meta.template],
       ['Annotation', bundle.meta.annotationMode],
       ['Flows', String(bundle.meta.flowCount)],
@@ -399,41 +530,22 @@ export function mountRootgarden(
     }
     overviewSection.append(facts);
 
-    if (!overviewExpanded) return;
-
-    const wrap = el('div', 'rg-table-wrap');
-    const table = el('table', 'rg-table');
-    const thead = el('thead');
-    const htr = el('tr');
-    for (const col of ['File', 'Required', 'What it is for', 'Size', 'Checksum check', 'Schema']) {
-      const th = el('th', '', col);
-      th.scope = 'col';
-      htr.append(th);
-    }
-    thead.append(htr);
-
-    const tbody = el('tbody');
+    overviewSection.append(el('h4', 'rg-panel-sub', `Files (${bundle.overview.length})`));
+    const list = el('ul', 'rg-list-plain');
     for (const row of bundle.overview) {
-      const tr = el('tr');
-      tr.append(
-        el('td', 'rg-mono', row.name),
-        el('td', '', row.required ? 'Yes' : 'No'),
-        el('td', '', row.purpose),
-        el('td', 'rg-mono', formatBytes(row.bytes)),
-        el(
-          'td',
-          'rg-mono',
-          row.check === 'manifest'
-            ? `manifest (${shortId(row.sha256, 12)})`
-            : `verified (${shortId(row.sha256, 12)})`,
-        ),
-        el('td', 'rg-mono', row.schema),
+      const li = el('li');
+      const head = el('p', 'rg-mono rg-file-name', row.name);
+      if (row.required) head.append(el('span', 'rg-badge', 'required'));
+      const check =
+        row.check === 'manifest' ? `the manifest itself (${shortId(row.sha256, 12)})` : `checksum verified (${shortId(row.sha256, 12)})`;
+      li.append(
+        head,
+        el('p', '', row.purpose),
+        el('p', 'rg-mono rg-muted', `${formatBytes(row.bytes)} · ${check} · schema: ${row.schema}`),
       );
-      tbody.append(tr);
+      list.append(li);
     }
-    table.append(thead, tbody);
-    wrap.append(table);
-    overviewSection.append(wrap);
+    overviewSection.append(list);
   }
 
   function makeSpanJumpButton(label: string, traceId: string, spanId: string): HTMLButtonElement {
@@ -443,17 +555,14 @@ export function mountRootgarden(
       btn.disabled = true;
       btn.title = 'Trace is not present in traces.otlp.json';
     } else {
-      btn.addEventListener('click', () => selectTraceAndSpan(traceId, spanId, true));
+      btn.addEventListener('click', () => jumpToSpan(traceId, spanId, true));
     }
     return btn;
   }
 
   function renderAnswerKeySection(): void {
     keySection.replaceChildren();
-    const header = el('div', 'rp-section-header');
-    const title = el('h2', 'rp-section-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)');
-    header.append(title);
-    keySection.append(header);
+    keySection.append(el('h3', 'rg-panel-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)'));
 
     if (!keyVisible || !keyIndex) {
       const note = el(
@@ -482,11 +591,11 @@ export function mountRootgarden(
     addFact('Affected flow traces', String(gt.affected_trace_ids.length));
     keySection.append(facts);
 
-    const grid = el('div', 'rg-key-grid');
+    const grid = el('div', 'rg-key-stack');
 
     // Origin card
     const originCard = el('div', 'rg-card');
-    originCard.append(el('h3', '', 'Planted cause origin'));
+    originCard.append(el('h4', '', 'Planted cause origin'));
     if (!gt.root_cause) {
       originCard.append(el('p', '', 'No cause was planted in this negative control.'));
     } else {
@@ -514,7 +623,7 @@ export function mountRootgarden(
 
     // Chain card
     const chainCard = el('div', 'rg-card');
-    chainCard.append(el('h3', '', `Causal chain (${gt.chain.length})`));
+    chainCard.append(el('h4', '', `Causal chain (${gt.chain.length})`));
     if (gt.chain.length === 0) {
       chainCard.append(el('p', 'rg-muted', 'No causal chain hops.'));
     } else {
@@ -545,7 +654,7 @@ export function mountRootgarden(
       else decoyGroups.set(groupKey, { decoy, spans: 1 });
     }
     decoyCard.append(
-      el('h3', '', decoyGroups.size === gt.decoys.length ? `Decoys (${gt.decoys.length})` : `Decoys (${decoyGroups.size}, in ${gt.decoys.length} spans)`),
+      el('h4', '', decoyGroups.size === gt.decoys.length ? `Decoys (${gt.decoys.length})` : `Decoys (${decoyGroups.size}, in ${gt.decoys.length} spans)`),
     );
     if (gt.decoys.length === 0) {
       decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
@@ -575,7 +684,7 @@ export function mountRootgarden(
 
     // Symptoms card
     const symptomCard = el('div', 'rg-card');
-    symptomCard.append(el('h3', '', `Symptom spans (${gt.symptoms.length})`));
+    symptomCard.append(el('h4', '', `Symptom spans (${gt.symptoms.length})`));
     if (gt.symptoms.length === 0) {
       symptomCard.append(el('p', 'rg-muted', 'No symptom spans recorded.'));
     } else {
@@ -600,18 +709,14 @@ export function mountRootgarden(
 
   function renderToolAnswerSection(): void {
     answerSection.replaceChildren();
+    clearAnswerBtn.hidden = !answer;
+    answerSection.append(el('h3', 'rg-panel-title', 'Tool answer'));
     if (!answer) {
-      answerSection.hidden = true;
-      clearAnswerBtn.hidden = true;
+      answerSection.append(
+        el('p', 'rg-muted', 'No answer open. Open the answer.json a tool wrote for this bundle to see what it named.'),
+      );
       return;
     }
-    answerSection.hidden = false;
-    clearAnswerBtn.hidden = false;
-
-    const header = el('div', 'rp-section-header');
-    const title = el('h2', 'rp-section-title', 'Tool answer');
-    header.append(title);
-    answerSection.append(header);
 
     const facts = el('ul', 'rg-facts');
     const addFact = (label: string, value: string) => {
@@ -635,56 +740,39 @@ export function mountRootgarden(
     }
 
     if (answer.suspects.length > 0) {
-      const wrap = el('div', 'rg-table-wrap');
-      const table = el('table', 'rg-table');
-      const thead = el('thead');
-      const htr = el('tr');
-      for (const col of ['Rank', 'Component', 'Attribute / Score', 'Reason', 'Span']) {
-        const th = el('th', '', col);
-        th.scope = 'col';
-        htr.append(th);
-      }
-      thead.append(htr);
-
-      const tbody = el('tbody');
+      answerSection.append(el('h4', 'rg-panel-sub', `Suspects (${answer.suspects.length})`));
+      const list = el('ol', 'rg-list-plain');
       answer.suspects.forEach((suspect, index) => {
-        const tr = el('tr');
-        tr.append(el('td', 'rg-mono', `#${index + 1}`));
-
-        const compTd = el('td', 'rg-mono');
-        compTd.append(renderSafeText(suspect.component));
-        tr.append(compTd);
+        const li = el('li');
+        const head = el('p', 'rg-mono');
+        head.append(el('strong', '', `#${index + 1} `), renderSafeText(suspect.component));
+        li.append(head);
 
         const metaParts: string[] = [];
         if (suspect.attribute) metaParts.push(suspect.attribute);
         if (suspect.score !== undefined) metaParts.push(`score ${suspect.score}`);
-        const metaTd = el('td', 'rg-mono');
-        metaTd.append(renderSafeText(metaParts.length > 0 ? metaParts.join(' · ') : '–'));
-        tr.append(metaTd);
-
-        const reasonTd = el('td');
-        reasonTd.append(renderSafeText(suspect.reason ?? '–'));
-        tr.append(reasonTd);
-
-        const spanTd = el('td');
+        if (metaParts.length > 0) {
+          const meta = el('p', 'rg-mono rg-muted');
+          meta.append(renderSafeText(metaParts.join(' · ')));
+          li.append(meta);
+        }
+        if (suspect.reason) {
+          const reason = el('p');
+          reason.append(renderSafeText(suspect.reason));
+          li.append(reason);
+        }
         if (suspect.span) {
-          spanTd.append(
+          li.append(
             makeSpanJumpButton(
-              `${shortId(suspect.span.traceId, 8)}:${shortId(suspect.span.spanId, 8)}`,
+              `Go to span ${shortId(suspect.span.traceId, 8)}:${shortId(suspect.span.spanId, 8)}`,
               suspect.span.traceId,
               suspect.span.spanId,
             ),
           );
-        } else {
-          spanTd.textContent = '–';
         }
-        tr.append(spanTd);
-        tbody.append(tr);
+        list.append(li);
       });
-
-      table.append(thead, tbody);
-      wrap.append(table);
-      answerSection.append(wrap);
+      answerSection.append(list);
     }
   }
 
@@ -711,7 +799,7 @@ export function mountRootgarden(
       backBtn.type = 'button';
       backBtn.addEventListener('click', () => {
         const prev = navHistory.pop();
-        if (prev) selectTraceAndSpan(prev.traceId, prev.spanId, false);
+        if (prev) jumpToSpan(prev.traceId, prev.spanId, false);
       });
       header.append(backBtn);
     }
@@ -808,23 +896,27 @@ export function mountRootgarden(
 
       const dur = el('span', 'rg-wf-dur', formatMs(sp.durationMs));
       row.append(label, svg, dur);
-      row.addEventListener('click', () => {
-        selectedSpanId = sp.spanId;
-        renderWaterfall();
-      });
+      row.addEventListener('click', () => selectSpan(sp.spanId));
       bay.append(row);
     }
     waterfallSection.append(bay);
 
-    const activeSpan = trace.spans.find((s) => s.spanId === selectedSpanId) ?? trace.spans[0];
-    if (activeSpan) {
-      waterfallSection.append(renderSpanDetail(activeSpan));
+  }
+
+  function renderSpanPanel(): void {
+    spanSection.replaceChildren();
+    const trace = selectedTraceId ? (traceById.get(selectedTraceId) ?? null) : null;
+    const activeSpan = trace ? (trace.spans.find((sp) => sp.spanId === selectedSpanId) ?? trace.spans[0]) : undefined;
+    if (!activeSpan) {
+      spanSection.append(el('p', 'rg-muted', 'Select a span in the waterfall to see its attributes, links and events.'));
+      return;
     }
+    spanSection.append(renderSpanDetail(activeSpan));
   }
 
   function renderSpanDetail(sp: TraceSpan): HTMLElement {
     const detail = el('div', 'rg-span-detail');
-    const title = el('h3');
+    const title = el('h3', 'rg-panel-title');
     title.append(renderSafeText(`${sp.component} · ${sp.name}`));
     detail.append(title);
 
@@ -1007,7 +1099,7 @@ export function mountRootgarden(
       keyIndex = null;
       answer = null;
       answerFileName = '';
-      overviewExpanded = true;
+      inspectorTab = 'span';
       filterKind = 'all';
       searchQuery = '';
       searchInput.value = '';
@@ -1025,6 +1117,9 @@ export function mountRootgarden(
       renderToolAnswerSection();
       recomputeFilteredTraces(false);
       renderWaterfall();
+      renderSpanPanel();
+      setInspectorTab('span');
+      setView('waterfall');
 
       setStatus(
         `Verified bundle ${loaded.meta.bundleId} (${loaded.overview.length} files matched manifest.json; ${loaded.meta.flowCount} flows, ${loaded.meta.sharedRunCount} shared-state runs). Answer key is hidden.`,
@@ -1046,6 +1141,8 @@ export function mountRootgarden(
       answer = loaded;
       answerFileName = fileName;
       renderToolAnswerSection();
+      setInspectorTab('answer');
+      setView('inspect');
       setStatus(
         `Loaded answer from ${loaded.tool.name} ${loaded.tool.version} for bundle ${loaded.bundle_id} (${loaded.suspects.length} suspects).`,
         false,
@@ -1066,6 +1163,13 @@ export function mountRootgarden(
       renderAnswerKeySection();
       recomputeFilteredTraces(true);
       renderWaterfall();
+      renderSpanPanel();
+      if (keyVisible) {
+        setInspectorTab('key');
+        setView('inspect');
+      } else if (inspectorTab === 'key') {
+        setInspectorTab('span');
+      }
       setStatus(
         keyVisible
           ? `Answer key revealed for bundle ${bundle.meta.bundleId}.`
@@ -1115,6 +1219,10 @@ export function mountRootgarden(
     renderVirtualTraceRows();
   });
 
+  // the list draws only the rows that show, so a pane that changes height needs its rows drawn again
+  const resizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => renderVirtualTraceRows()) : null;
+  resizeWatch?.observe(traceViewport);
+
   traceViewport.addEventListener('keydown', (e) => {
     if (filteredTraces.length === 0) return;
     const currentIdx = filteredTraces.findIndex((t) => t.traceId === selectedTraceId);
@@ -1158,6 +1266,9 @@ export function mountRootgarden(
     loadBundleBytes,
     loadAnswerBytes,
     setKeyVisible: setKeyVisibleState,
-    dispose: () => backend.dispose(),
+    dispose: () => {
+      resizeWatch?.disconnect();
+      backend.dispose();
+    },
   };
 }
