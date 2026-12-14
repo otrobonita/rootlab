@@ -1,0 +1,314 @@
+#!/usr/bin/env node
+// The browser test: `npm run test:browser` (after `npm run build`). Serves dist/ with `vite preview` under the full
+// security headers of security-headers.json, opens it in a real browser, loads a bundle in the Web Worker, checks that
+// the answer key stays completely out of the DOM until turned on, follows span links forward and back, and loads an
+// answer with hostile strings. Fails on any CSP violation, outside request, console error or broken step.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { zipSync } from 'fflate';
+import { chromium } from 'playwright';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PREVIEW_PORT = 4474;
+const APP = `http://127.0.0.1:${PREVIEW_PORT}`;
+const problems = [];
+const fail = (why) => problems.push(why);
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+const utf8 = (s) => Buffer.from(s, 'utf8');
+
+function buildFixture() {
+  const bundleId = '47e04b13d4d0';
+  const sharedTrace = '11111111111111111111111111111111';
+  const sharedSpan = 'aaaa1111aaaa1111';
+  const flowTrace = '22222222222222222222222222222222';
+  const flowRoot = 'bbbb1111bbbb1111';
+  const flowRead = 'bbbb2222bbbb2222';
+  const flowDecoy = 'bbbb3333bbbb3333';
+
+  const tracesLines = [
+    JSON.stringify({
+      resourceSpans: [
+        {
+          resource: { attributes: [{ key: 'service.name', value: { stringValue: 'feed-sync' } }] },
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: sharedTrace,
+                  spanId: sharedSpan,
+                  name: 'sync_snapshot',
+                  startTimeUnixNano: '1700000000000000000',
+                  endTimeUnixNano: '1700000000020000000',
+                  attributes: [{ key: 'gen_ai.tool.name', value: { stringValue: 'bureau_feed_sync' } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+    JSON.stringify({
+      resourceSpans: [
+        {
+          resource: { attributes: [{ key: 'service.name', value: { stringValue: 'credit-service' } }] },
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: flowTrace,
+                  spanId: flowRoot,
+                  name: 'evaluate',
+                  startTimeUnixNano: '1700000001000000000',
+                  endTimeUnixNano: '1700000001060000000',
+                  attributes: [{ key: 'gen_ai.agent.name', value: { stringValue: 'policy_agent' } }],
+                },
+                {
+                  traceId: flowTrace,
+                  spanId: flowRead,
+                  parentSpanId: flowRoot,
+                  name: 'read_feed',
+                  startTimeUnixNano: '1700000001010000000',
+                  endTimeUnixNano: '1700000001030000000',
+                  links: [{ traceId: sharedTrace, spanId: sharedSpan }],
+                  attributes: [{ key: 'gen_ai.agent.name', value: { stringValue: 'kyc_agent' } }],
+                },
+                {
+                  traceId: flowTrace,
+                  spanId: flowDecoy,
+                  parentSpanId: flowRoot,
+                  name: 'audit_flush',
+                  startTimeUnixNano: '1700000001035000000',
+                  endTimeUnixNano: '1700000001050000000',
+                  status: { code: 2 },
+                  attributes: [{ key: 'gen_ai.tool.name', value: { stringValue: 'audit_writer' } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  ].join('\n') + '\n';
+
+  const gt = {
+    schema_version: '0.2',
+    scenario_name: 'browser_canary_scenario',
+    template: 'credit',
+    seed: 7,
+    fault_type: 'stale_cache',
+    path_length: 1,
+    target_outcome: 'policy_agent.credit.decision=deny',
+    root_cause: {
+      traceId: sharedTrace,
+      spanId: sharedSpan,
+      service: 'feed-sync',
+      origin: 'tool:bureau_feed_sync',
+      signal: { attributes: { stale: true } },
+      event_name: null,
+      timestamp_unix_nano: '1700000000000000000',
+      description: 'BROWSER_CANARY_CAUSE_ORIGIN',
+    },
+    chain: [
+      {
+        hop: 1,
+        step: 'read_feed',
+        agent: 'kyc_agent',
+        service: 'credit-service',
+        cross_trace: true,
+        traceId: flowTrace,
+        spanId: flowRead,
+        mechanism: 'state',
+        signal: { attributes: { stale: true } },
+        explanation: 'BROWSER_CANARY_CHAIN_HOP',
+      },
+    ],
+    symptoms: [
+      {
+        traceId: flowTrace,
+        spanId: flowRoot,
+        observable: 'BROWSER_CANARY_SYMPTOM',
+      },
+    ],
+    decoys: [
+      {
+        decoy_id: 'audit_decoy',
+        traceId: flowTrace,
+        spanId: flowDecoy,
+        why_not_causal: 'BROWSER_CANARY_DECOY_WHY',
+      },
+    ],
+    affected_trace_ids: [flowTrace],
+  };
+
+  const tracesBuf = utf8(tracesLines);
+  const gtBuf = utf8(JSON.stringify(gt));
+  const scBuf = utf8('schema_version: "0.2"\ntemplate: credit\n');
+  const manifest = {
+    manifest_version: '0.3',
+    bundle_id: bundleId,
+    template: 'credit',
+    annotation_mode: 'blind',
+    files: {
+      'traces.otlp.json': { sha256: sha256(tracesBuf), bytes: tracesBuf.length, format: 'json' },
+      'ground-truth.json': { sha256: sha256(gtBuf), bytes: gtBuf.length, format: 'json' },
+      'scenario.yaml': { sha256: sha256(scBuf), bytes: scBuf.length, format: 'yaml' },
+    },
+  };
+  const zipBytes = Buffer.from(
+    zipSync({
+      'manifest.json': new Uint8Array(utf8(JSON.stringify(manifest))),
+      'traces.otlp.json': new Uint8Array(tracesBuf),
+      'ground-truth.json': new Uint8Array(gtBuf),
+      'scenario.yaml': new Uint8Array(scBuf),
+    }),
+  );
+
+  const answerBytes = utf8(
+    JSON.stringify({
+      answer_version: '0.1',
+      bundle_id: bundleId,
+      target_outcome: 'policy_agent.credit.decision=deny',
+      tool: { name: 'dowhy', version: '0.14' },
+      status: 'found',
+      suspects: [
+        {
+          component: 'tool:bureau_feed_sync',
+          span: { traceId: sharedTrace, spanId: sharedSpan },
+          reason: 'Suspect reason with <script>window.__xss=1</script> and <img src=x onerror=alert(1)>',
+        },
+      ],
+    }),
+  );
+
+  return { zipBytes, answerBytes, flowTrace, flowRead, sharedTrace };
+}
+
+const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+const preview = spawn(process.execPath, [viteBin, 'preview', '--port', String(PREVIEW_PORT), '--strictPort'], {
+  cwd: root,
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+preview.stderr.on('data', (d) => process.stderr.write(d));
+await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('vite preview did not start')), 20000);
+  preview.stdout.on('data', (d) => {
+    if (String(d).includes(String(PREVIEW_PORT))) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+});
+
+async function launch() {
+  for (const channel of ['chrome', 'msedge', undefined]) {
+    try {
+      return await chromium.launch({ channel, headless: true });
+    } catch {
+      // try next browser
+    }
+  }
+  throw new Error('No browser found: install Chrome or Edge, or run npx playwright install chromium');
+}
+
+const fixture = buildFixture();
+const browser = await launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') fail(`console error: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => fail(`page error: ${err.message}`));
+  page.on('request', (req) => {
+    const url = req.url();
+    if (!url.startsWith(APP)) fail(`request to another server: ${url}`);
+  });
+  await page.addInitScript(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) =>
+      window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+    );
+  });
+
+  const response = await page.goto(APP, { waitUntil: 'networkidle' });
+  if (!response?.headers()['content-security-policy']) {
+    fail('the page was served without a Content-Security-Policy');
+  }
+
+  // Load bundle through the real Web Worker
+  const fileInputs = page.locator('input[type="file"]');
+  await fileInputs.nth(0).setInputFiles({
+    name: 'sample-bundle.zip',
+    mimeType: 'application/zip',
+    buffer: fixture.zipBytes,
+  });
+
+  await page.getByRole('status').filter({ hasText: 'Verified bundle 47e04b13d4d0' }).waitFor({ timeout: 15000 });
+
+  // RG-ACC-001: zero ground-truth text in DOM while key is hidden
+  const htmlWhileHidden = await page.content();
+  for (const canary of [
+    'BROWSER_CANARY_CAUSE_ORIGIN',
+    'BROWSER_CANARY_CHAIN_HOP',
+    'BROWSER_CANARY_SYMPTOM',
+    'BROWSER_CANARY_DECOY_WHY',
+    'browser_canary_scenario',
+  ]) {
+    if (htmlWhileHidden.includes(canary)) fail(`ground-truth string leaked while key hidden: ${canary}`);
+  }
+
+  // RG-011: select flow trace, select read_feed span, follow link to shared-state run and back
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).click();
+  await page.locator(`[data-span-id="${fixture.flowRead}"]`).click();
+  await page.getByRole('button', { name: /Follow link to span/ }).click();
+  await page.locator('[data-section="waterfall"]').filter({ hasText: fixture.sharedTrace }).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: /Follow back to reader/ }).click();
+  await page.locator('[data-section="waterfall"]').filter({ hasText: fixture.flowTrace }).waitFor({ timeout: 5000 });
+
+  // RG-014: reveal answer key
+  await page.getByRole('switch').click();
+  await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_DECOY_WHY' }).waitFor({ timeout: 5000 });
+
+  // RG-015 & RG-ACC-004: load tool answer with hostile HTML strings
+  await fileInputs.nth(1).setInputFiles({
+    name: 'sample.answer.json',
+    mimeType: 'application/json',
+    buffer: fixture.answerBytes,
+  });
+  await page.locator('[data-section="tool-answer"]').filter({ hasText: 'dowhy 0.14' }).waitFor({ timeout: 5000 });
+  if (await page.evaluate(() => Boolean(window.__xss))) fail('script tag inside reason ran code');
+
+  // Mobile layout check: no horizontal page overflow, and no non-scrollable control leaves the screen
+  await page.setViewportSize({ width: 390, height: 844 });
+  const offscreen = await page.evaluate(() => {
+    const out = [];
+    if (document.documentElement.scrollWidth > window.innerWidth + 1) {
+      out.push(`page overflows mobile width (${document.documentElement.scrollWidth} > ${window.innerWidth})`);
+    }
+    const items = [...document.querySelectorAll('.rp-chassis button, .rp-chassis input')]
+      .filter((el) => !el.classList.contains('rg-visually-hidden') && !el.closest('.rg-table-wrap'))
+      .map((el) => ({
+        text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24),
+        r: el.getBoundingClientRect(),
+      }))
+      .filter(({ r }) => r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1))
+      .map(({ text }) => `${text} leaves the mobile screen`);
+    return [...out, ...items];
+  });
+  for (const issue of offscreen) fail(issue);
+
+  for (const v of await page.evaluate(() => window.__csp)) fail(`Content-Security-Policy violation: ${v}`);
+} catch (err) {
+  fail(`a step failed: ${err.message.split('\n')[0]}`);
+} finally {
+  await browser.close();
+  preview.kill();
+}
+
+for (const p of problems) console.log(`FAIL  ${p}`);
+console.log(
+  problems.length ? `\n${problems.length} problems in the browser` : 'OK: Rootgarden works under its security headers',
+);
+process.exit(problems.length ? 1 : 0);

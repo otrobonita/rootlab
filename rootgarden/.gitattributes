@@ -1,0 +1,9 @@
+# Text sources are always LF in the repo, whatever core.autocrlf says on the machine (Windows checkouts).
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary

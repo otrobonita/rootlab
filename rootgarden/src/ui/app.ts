@@ -1,0 +1,1163 @@
+/**
+ * Rootgarden v0.1 Main UI (RG-001, RG-004, RG-005, RG-010, RG-011, RG-014, RG-015, RG-018..021).
+ */
+
+import { ROOTGARDEN_VERSION } from '../core/version.ts';
+import type { BundleViewData, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
+import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
+import { buildKeyIndex, type KeyIndex, type SpanKeyAnnotations } from './key-index.ts';
+import { BackendError, createDefaultBackend, type GardenBackend } from './worker-client.ts';
+
+const ROW_HEIGHT = 54;
+const DEFAULT_VIEWPORT_HEIGHT = 540;
+const OVERSCAN = 8;
+
+type TraceFilterKind = 'all' | 'flow' | 'shared' | 'affected';
+
+interface NavTarget {
+  traceId: string;
+  spanId: string | null;
+}
+
+export interface RootgardenController {
+  loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void>;
+  loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void>;
+  setKeyVisible(visible: boolean): Promise<void>;
+  dispose(): void;
+}
+
+export function mountRootgarden(
+  container: HTMLElement,
+  options: { backend?: GardenBackend } = {},
+): RootgardenController {
+  const backend = options.backend ?? createDefaultBackend();
+
+  let bundle: BundleViewData | null = null;
+  let traceById = new Map<string, TraceRecord>();
+  let keyVisible = false;
+  let keyIndex: KeyIndex | null = null;
+  let answer: ToolAnswer | null = null;
+  let answerFileName = '';
+
+  let overviewExpanded = true;
+  let filterKind: TraceFilterKind = 'all';
+  let searchQuery = '';
+  let filteredTraces: TraceRecord[] = [];
+  let selectedTraceId: string | null = null;
+  let selectedSpanId: string | null = null;
+  let navHistory: NavTarget[] = [];
+
+  container.replaceChildren();
+
+  const main = el('main', 'rp-shell');
+  const chassis = el('div', 'rp-chassis');
+  main.append(chassis);
+  container.append(main);
+
+  // Top hardware bar
+  const topbar = el('header', 'rp-topbar');
+  const brand = el('div', 'rg-brand');
+  const h1 = el('h1', 'rp-wordmark', 'Rootgarden');
+  const subtitle = el('span', 'rg-subtitle', `Bundle & trace viewer · ${ROOTGARDEN_VERSION}`);
+  brand.append(h1, subtitle);
+
+  const toolbar = el('div', 'rg-toolbar');
+
+  const bundleInput = el('input', 'rg-visually-hidden');
+  bundleInput.type = 'file';
+  bundleInput.accept = '.zip,application/zip';
+  bundleInput.tabIndex = -1;
+  bundleInput.setAttribute('aria-hidden', 'true');
+
+  const openBundleBtn = el('button', 'rp-btn-primary', 'Open bundle (.zip)');
+  openBundleBtn.type = 'button';
+  openBundleBtn.addEventListener('click', () => bundleInput.click());
+
+  const answerInput = el('input', 'rg-visually-hidden');
+  answerInput.type = 'file';
+  answerInput.accept = '.json,application/json';
+  answerInput.tabIndex = -1;
+  answerInput.setAttribute('aria-hidden', 'true');
+
+  const openAnswerBtn = el('button', 'rp-btn', 'Open answer (.json)');
+  openAnswerBtn.type = 'button';
+  openAnswerBtn.disabled = true;
+  openAnswerBtn.addEventListener('click', () => answerInput.click());
+
+  const clearAnswerBtn = el('button', 'rp-btn', 'Clear answer');
+  clearAnswerBtn.type = 'button';
+  clearAnswerBtn.hidden = true;
+
+  const keySwitch = el('button', 'rg-key-switch');
+  keySwitch.type = 'button';
+  keySwitch.setAttribute('role', 'switch');
+  keySwitch.setAttribute('aria-checked', 'false');
+  keySwitch.disabled = true;
+  const keyLed = el('span', 'rg-led');
+  keyLed.setAttribute('aria-hidden', 'true');
+  const keyLabel = el('span', '', 'Show answer key');
+  keySwitch.append(keyLed, keyLabel);
+
+  toolbar.append(bundleInput, openBundleBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch);
+  topbar.append(brand, toolbar);
+
+  // Status / error banner
+  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip) to verify its manifest and inspect its traces.');
+  banner.setAttribute('role', 'status');
+  banner.setAttribute('aria-live', 'polite');
+
+  // Empty state drop area
+  const emptyDrop = el('section', 'rg-empty-drop');
+  emptyDrop.setAttribute('aria-label', 'Open bundle');
+  const emptyTitle = el('h2', 'rg-empty-title', 'No bundle open');
+  const emptyNote = el(
+    'p',
+    'rg-empty-note',
+    'Open a bundle .zip made by Rootplant. Every entry is checked against manifest.json in a Web Worker before any trace is shown, and the answer key stays hidden until you turn it on.',
+  );
+  const emptyOpenBtn = el('button', 'rp-btn-primary', 'Choose bundle (.zip)');
+  emptyOpenBtn.type = 'button';
+  emptyOpenBtn.addEventListener('click', () => bundleInput.click());
+  emptyDrop.append(emptyTitle, emptyNote, emptyOpenBtn);
+
+  // Dynamic sections container
+  const contentArea = el('div', 'rg-content');
+  contentArea.hidden = true;
+
+  const overviewSection = el('section', 'rp-module');
+  overviewSection.dataset.section = 'overview';
+
+  const keySection = el('section', 'rp-module');
+  keySection.dataset.section = 'answer-key';
+
+  const answerSection = el('section', 'rp-module');
+  answerSection.dataset.section = 'tool-answer';
+  answerSection.hidden = true;
+
+  const workspace = el('div', 'rg-workspace');
+  const traceListSection = el('section', 'rp-module');
+  traceListSection.dataset.section = 'traces';
+  const waterfallSection = el('section', 'rp-module');
+  waterfallSection.dataset.section = 'waterfall';
+  workspace.append(traceListSection, waterfallSection);
+
+  contentArea.append(overviewSection, keySection, answerSection, workspace);
+  chassis.append(topbar, banner, emptyDrop, contentArea);
+
+  // Virtual trace list persistent elements so scrolling is fast without rebuilding the whole left module
+  const traceHeader = el('div', 'rp-section-header');
+  const traceTitle = el('h2', 'rp-section-title', 'Traces');
+  traceHeader.append(traceTitle);
+
+  const filterBar = el('div', 'rg-filter-bar');
+  const searchInput = el('input', 'rg-search-input');
+  searchInput.type = 'search';
+  searchInput.placeholder = 'Filter by trace id, component, span or attribute…';
+  searchInput.setAttribute('aria-label', 'Filter traces');
+
+  const traceCountLine = el('div', 'rg-trace-count');
+  const traceViewport = el('div', 'rg-trace-viewport');
+  traceViewport.setAttribute('role', 'region');
+  traceViewport.setAttribute('aria-label', 'Trace list');
+  traceViewport.tabIndex = 0;
+
+  const topSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
+  const rowsHost = el('div', 'rg-trace-rows');
+  const bottomSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
+  traceViewport.append(topSpacer, rowsHost, bottomSpacer);
+  traceListSection.append(traceHeader, filterBar, searchInput, traceCountLine, traceViewport);
+
+  function setStatus(text: string, isError = false): void {
+    banner.textContent = text;
+    banner.classList.toggle('is-error', isError);
+    banner.setAttribute('role', isError ? 'alert' : 'status');
+  }
+
+  function updateKeySwitchUi(): void {
+    keySwitch.disabled = bundle === null;
+    keySwitch.setAttribute('aria-checked', keyVisible ? 'true' : 'false');
+    keyLabel.textContent = keyVisible ? 'Answer key: Shown' : 'Show answer key';
+  }
+
+  function matchesSearch(t: TraceRecord, q: string): boolean {
+    if (!q) return true;
+    if (t.traceId.toLowerCase().includes(q)) return true;
+    if (t.rootComponent.toLowerCase().includes(q) || t.rootService.toLowerCase().includes(q)) return true;
+    for (const sp of t.spans) {
+      if (sp.spanId.toLowerCase().includes(q)) return true;
+      if (sp.name.toLowerCase().includes(q) || sp.component.toLowerCase().includes(q) || sp.service.toLowerCase().includes(q)) {
+        return true;
+      }
+      for (const attr of sp.attributes) {
+        if (attr.key.toLowerCase().includes(q) || attr.value.toLowerCase().includes(q)) return true;
+      }
+    }
+    return false;
+  }
+
+  function recomputeFilteredTraces(keepScroll = false): void {
+    if (!bundle) {
+      filteredTraces = [];
+      return;
+    }
+    if (filterKind === 'affected' && !keyVisible) {
+      filterKind = 'all';
+    }
+    const q = searchQuery.trim().toLowerCase();
+    filteredTraces = bundle.traces.filter((t) => {
+      if (filterKind === 'flow' && t.kind !== 'flow') return false;
+      if (filterKind === 'shared' && t.kind !== 'shared') return false;
+      if (filterKind === 'affected') {
+        if (!keyIndex || !keyIndex.affectedTraceSet.has(t.traceId)) return false;
+      }
+      return matchesSearch(t, q);
+    });
+
+    if (!keepScroll) {
+      traceViewport.scrollTop = 0;
+    }
+
+    if (selectedTraceId === null || !traceById.has(selectedTraceId)) {
+      const first = filteredTraces[0] ?? bundle.traces[0] ?? null;
+      selectedTraceId = first ? first.traceId : null;
+      selectedSpanId = first?.spans[0]?.spanId ?? null;
+    }
+
+    traceCountLine.textContent =
+      filteredTraces.length === bundle.traces.length
+        ? `${filteredTraces.length} traces (${bundle.meta.flowCount} flows, ${bundle.meta.sharedRunCount} shared-state runs)`
+        : `Showing ${filteredTraces.length} of ${bundle.traces.length} traces`;
+
+    renderFilterButtons();
+    renderVirtualTraceRows();
+  }
+
+  function renderFilterButtons(): void {
+    filterBar.replaceChildren();
+    if (!bundle) return;
+    const optionsList: Array<{ kind: TraceFilterKind; label: string }> = [
+      { kind: 'all', label: `All (${bundle.traces.length})` },
+      { kind: 'flow', label: `Flows (${bundle.meta.flowCount})` },
+      { kind: 'shared', label: `Shared state (${bundle.meta.sharedRunCount})` },
+    ];
+    if (keyVisible && keyIndex) {
+      optionsList.push({ kind: 'affected', label: `Affected (${keyIndex.affectedTraceSet.size})` });
+    }
+    for (const opt of optionsList) {
+      const btn = el('button', 'rp-btn', opt.label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', filterKind === opt.kind ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        filterKind = opt.kind;
+        recomputeFilteredTraces(false);
+      });
+      filterBar.append(btn);
+    }
+  }
+
+  function renderVirtualTraceRows(): void {
+    rowsHost.replaceChildren();
+    const total = filteredTraces.length;
+    if (total === 0) {
+      topSpacer.setAttribute('height', '0');
+      bottomSpacer.setAttribute('height', '0');
+      const emptyMsg = el('p', 'rg-muted', 'No traces match the current filter.');
+      rowsHost.append(emptyMsg);
+      return;
+    }
+
+    const viewH = traceViewport.clientHeight > 0 ? traceViewport.clientHeight : DEFAULT_VIEWPORT_HEIGHT;
+    const scrollTop = traceViewport.scrollTop;
+    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+    const end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + OVERSCAN);
+
+    topSpacer.setAttribute('height', String(start * ROW_HEIGHT));
+    bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * ROW_HEIGHT)));
+
+    for (let i = start; i < end; i++) {
+      const t = filteredTraces[i]!;
+      const row = el('button', 'rg-trace-row');
+      row.type = 'button';
+      row.dataset.traceId = t.traceId;
+      row.setAttribute('aria-pressed', t.traceId === selectedTraceId ? 'true' : 'false');
+
+      const topLine = el('div', 'rg-trace-row-top');
+      const title = el('span', 'rg-trace-row-title', `${t.rootComponent} · ${t.rootSpanName}`);
+      const badges = el('span', 'rg-badges');
+
+      const kindBadge = el(
+        'span',
+        t.kind === 'shared' ? 'rg-badge rg-badge-shared' : 'rg-badge rg-badge-flow',
+        t.kind === 'shared' ? 'shared state' : 'flow',
+      );
+      badges.append(kindBadge);
+
+      if (t.errorCount > 0) {
+        badges.append(el('span', 'rg-badge rg-badge-error', `err ${t.errorCount}`));
+      }
+
+      if (keyVisible && keyIndex) {
+        if (keyIndex.causeTraceId === t.traceId) {
+          badges.append(el('span', 'rg-badge rg-badge-cause', 'cause'));
+        }
+        if (keyIndex.affectedTraceSet.has(t.traceId)) {
+          badges.append(el('span', 'rg-badge rg-badge-hop', 'affected'));
+        }
+        if (keyIndex.decoyTraceSet.has(t.traceId)) {
+          badges.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+        }
+      }
+
+      topLine.append(title, badges);
+
+      const subLine = el('div', 'rg-trace-row-sub');
+      const leftMeta = el('span', '', `${shortId(t.traceId, 12)} · +${formatMs(t.bundleOffsetMs)}`);
+      const linkSummary =
+        t.outgoingLinkCount > 0 || t.incomingLinkCount > 0
+          ? ` · links ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
+          : '';
+      const rightMeta = el('span', '', `${t.spanCount} spans · ${formatMs(t.durationMs)}${linkSummary}`);
+      subLine.append(leftMeta, rightMeta);
+
+      row.append(topLine, subLine);
+      row.addEventListener('click', () => {
+        selectTraceAndSpan(t.traceId, null, false);
+      });
+      rowsHost.append(row);
+    }
+  }
+
+  function scrollTraceIntoView(traceId: string): void {
+    const idx = filteredTraces.findIndex((t) => t.traceId === traceId);
+    if (idx < 0) return;
+    const viewH = traceViewport.clientHeight > 0 ? traceViewport.clientHeight : DEFAULT_VIEWPORT_HEIGHT;
+    const rowTop = idx * ROW_HEIGHT;
+    const rowBottom = rowTop + ROW_HEIGHT;
+    if (rowTop < traceViewport.scrollTop) {
+      traceViewport.scrollTop = rowTop;
+    } else if (rowBottom > traceViewport.scrollTop + viewH) {
+      traceViewport.scrollTop = rowBottom - viewH;
+    }
+  }
+
+  function selectTraceAndSpan(traceId: string, spanId: string | null, recordHistory: boolean): void {
+    const targetTrace = traceById.get(traceId);
+    if (!targetTrace) return;
+    if (recordHistory && selectedTraceId) {
+      navHistory.push({ traceId: selectedTraceId, spanId: selectedSpanId });
+      if (navHistory.length > 30) navHistory.shift();
+    }
+    selectedTraceId = traceId;
+    const foundSpan = spanId ? targetTrace.spans.find((s) => s.spanId === spanId) : undefined;
+    selectedSpanId = foundSpan ? foundSpan.spanId : (targetTrace.spans[0]?.spanId ?? null);
+
+    // If the target trace is hidden by a filter, widen to 'all' so the jump always shows the target span.
+    if (!filteredTraces.some((t) => t.traceId === traceId)) {
+      filterKind = 'all';
+      searchQuery = '';
+      searchInput.value = '';
+      recomputeFilteredTraces(false);
+    }
+    scrollTraceIntoView(traceId);
+    renderVirtualTraceRows();
+    renderWaterfall();
+  }
+
+  function renderOverview(): void {
+    overviewSection.replaceChildren();
+    if (!bundle) return;
+
+    const header = el('div', 'rp-section-header');
+    const title = el('h2', 'rp-section-title', `Bundle overview · ${bundle.meta.bundleId}`);
+    const toggleBtn = el('button', 'rp-btn', overviewExpanded ? 'Hide files' : 'Show files');
+    toggleBtn.type = 'button';
+    toggleBtn.setAttribute('aria-expanded', overviewExpanded ? 'true' : 'false');
+    toggleBtn.addEventListener('click', () => {
+      overviewExpanded = !overviewExpanded;
+      renderOverview();
+    });
+    header.append(title, toggleBtn);
+    overviewSection.append(header);
+
+    const facts = el('ul', 'rg-facts');
+    const factItems: Array<[string, string]> = [
+      ['Bundle ID', bundle.meta.bundleId],
+      ['Template', bundle.meta.template],
+      ['Annotation', bundle.meta.annotationMode],
+      ['Flows', String(bundle.meta.flowCount)],
+      ['Shared-state runs', String(bundle.meta.sharedRunCount)],
+      ['Spans', String(bundle.meta.spanCount)],
+      ['Archive size', formatBytes(bundle.meta.archiveBytes)],
+      ['Generator', bundle.meta.generatorVersion],
+      ['Manifest', `v${bundle.meta.manifestVersion}`],
+    ];
+    for (const [label, val] of factItems) {
+      const li = el('li');
+      const strong = el('strong', '', `${label}: `);
+      li.append(strong, document.createTextNode(val));
+      facts.append(li);
+    }
+    overviewSection.append(facts);
+
+    if (!overviewExpanded) return;
+
+    const wrap = el('div', 'rg-table-wrap');
+    const table = el('table', 'rg-table');
+    const thead = el('thead');
+    const htr = el('tr');
+    for (const col of ['File', 'Required', 'What it is for', 'Size', 'Checksum check', 'Schema']) {
+      const th = el('th', '', col);
+      th.scope = 'col';
+      htr.append(th);
+    }
+    thead.append(htr);
+
+    const tbody = el('tbody');
+    for (const row of bundle.overview) {
+      const tr = el('tr');
+      tr.append(
+        el('td', 'rg-mono', row.name),
+        el('td', '', row.required ? 'Yes' : 'No'),
+        el('td', '', row.purpose),
+        el('td', 'rg-mono', formatBytes(row.bytes)),
+        el(
+          'td',
+          'rg-mono',
+          row.check === 'manifest'
+            ? `manifest (${shortId(row.sha256, 12)})`
+            : `verified (${shortId(row.sha256, 12)})`,
+        ),
+        el('td', 'rg-mono', row.schema),
+      );
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    wrap.append(table);
+    overviewSection.append(wrap);
+  }
+
+  function makeSpanJumpButton(label: string, traceId: string, spanId: string): HTMLButtonElement {
+    const btn = el('button', 'rp-btn', label);
+    btn.type = 'button';
+    if (!traceById.has(traceId)) {
+      btn.disabled = true;
+      btn.title = 'Trace is not present in traces.otlp.json';
+    } else {
+      btn.addEventListener('click', () => selectTraceAndSpan(traceId, spanId, true));
+    }
+    return btn;
+  }
+
+  function renderAnswerKeySection(): void {
+    keySection.replaceChildren();
+    const header = el('div', 'rp-section-header');
+    const title = el('h2', 'rp-section-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)');
+    header.append(title);
+    keySection.append(header);
+
+    if (!keyVisible || !keyIndex) {
+      const note = el(
+        'p',
+        'rg-muted',
+        'Key hidden: nothing from ground-truth.json is loaded into the page until you turn on Show answer key.',
+      );
+      keySection.append(note);
+      return;
+    }
+
+    const gt = keyIndex.groundTruth;
+    const isNegative = gt.root_cause === null || gt.inert === true;
+
+    const facts = el('ul', 'rg-facts');
+    const addFact = (label: string, value: string) => {
+      const li = el('li');
+      li.append(el('strong', '', `${label}: `), renderSafeText(value));
+      facts.append(li);
+    };
+    addFact('Scenario', gt.scenario_name);
+    addFact('Target outcome', gt.target_outcome);
+    addFact('Kind', isNegative ? (gt.inert ? 'Negative control (inert)' : 'Negative control') : 'Planted cause');
+    if (gt.fault_type) addFact('Fault type', gt.fault_type);
+    if (gt.path_length !== undefined) addFact('Path length', String(gt.path_length));
+    addFact('Affected flow traces', String(gt.affected_trace_ids.length));
+    keySection.append(facts);
+
+    const grid = el('div', 'rg-key-grid');
+
+    // Origin card
+    const originCard = el('div', 'rg-card');
+    originCard.append(el('h3', '', 'Planted cause origin'));
+    if (!gt.root_cause) {
+      originCard.append(el('p', '', 'No cause was planted in this negative control.'));
+    } else {
+      if (gt.inert) {
+        originCard.append(el('p', 'rg-muted', 'Inert negative control: the planted change had its causal effect cut.'));
+      }
+      const who = el('p', 'rg-mono');
+      who.append(renderSafeText(gt.root_cause.origin ?? gt.root_cause.service ?? gt.root_cause.spanId));
+      if (gt.root_cause.service && gt.root_cause.origin) {
+        who.append(document.createTextNode(' · service '), renderSafeText(gt.root_cause.service));
+      }
+      const desc = el('p');
+      desc.append(renderSafeText(gt.root_cause.description));
+      originCard.append(
+        who,
+        desc,
+        makeSpanJumpButton(
+          `Go to origin span (${shortId(gt.root_cause.spanId, 16)})`,
+          gt.root_cause.traceId,
+          gt.root_cause.spanId,
+        ),
+      );
+    }
+    grid.append(originCard);
+
+    // Chain card
+    const chainCard = el('div', 'rg-card');
+    chainCard.append(el('h3', '', `Causal chain (${gt.chain.length})`));
+    if (gt.chain.length === 0) {
+      chainCard.append(el('p', 'rg-muted', 'No causal chain hops.'));
+    } else {
+      const list = el('ul', 'rg-list-plain');
+      for (const hop of gt.chain) {
+        const li = el('li');
+        const labelParts = [`Hop ${hop.hop}`, hop.step ?? hop.agent ?? hop.service ?? hop.spanId, `(${hop.mechanism})`];
+        if (hop.cross_trace) labelParts.push('[cross-trace]');
+        const head = el('p', 'rg-mono');
+        head.append(renderSafeText(labelParts.join(' · ')));
+        const exp = el('p');
+        exp.append(renderSafeText(hop.explanation));
+        li.append(head, exp, makeSpanJumpButton(`Hop ${hop.hop} span`, hop.traceId, hop.spanId));
+        list.append(li);
+      }
+      chainCard.append(list);
+    }
+    grid.append(chainCard);
+
+    // Decoys card
+    const decoyCard = el('div', 'rg-card');
+    // the key lists a decoy once per span that shows it: one entry per decoy and service, with how many spans
+    const decoyGroups = new Map<string, { decoy: (typeof gt.decoys)[number]; spans: number }>();
+    for (const decoy of gt.decoys) {
+      const groupKey = JSON.stringify([decoy.decoy_id, decoy.service ?? null]);
+      const group = decoyGroups.get(groupKey);
+      if (group) group.spans += 1;
+      else decoyGroups.set(groupKey, { decoy, spans: 1 });
+    }
+    decoyCard.append(
+      el('h3', '', decoyGroups.size === gt.decoys.length ? `Decoys (${gt.decoys.length})` : `Decoys (${decoyGroups.size}, in ${gt.decoys.length} spans)`),
+    );
+    if (gt.decoys.length === 0) {
+      decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
+    } else {
+      const list = el('ul', 'rg-list-plain');
+      for (const { decoy, spans } of decoyGroups.values()) {
+        const li = el('li');
+        const head = el('p', 'rg-mono');
+        head.append(
+          renderSafeText(decoy.service ? `${decoy.decoy_id} · ${decoy.service}` : decoy.decoy_id),
+        );
+        if (spans > 1) head.append(el('span', 'rg-muted', ` · ${spans} spans`));
+        li.append(head);
+        if (decoy.description) {
+          const d = el('p');
+          d.append(renderSafeText(decoy.description));
+          li.append(d);
+        }
+        const why = el('p');
+        why.append(el('strong', '', 'Why not causal: '), renderSafeText(decoy.why_not_causal));
+        li.append(why, makeSpanJumpButton(spans > 1 ? 'Go to the first decoy span' : 'Go to decoy span', decoy.traceId, decoy.spanId));
+        list.append(li);
+      }
+      decoyCard.append(list);
+    }
+    grid.append(decoyCard);
+
+    // Symptoms card
+    const symptomCard = el('div', 'rg-card');
+    symptomCard.append(el('h3', '', `Symptom spans (${gt.symptoms.length})`));
+    if (gt.symptoms.length === 0) {
+      symptomCard.append(el('p', 'rg-muted', 'No symptom spans recorded.'));
+    } else {
+      const list = el('ul', 'rg-list-plain');
+      for (const sym of gt.symptoms.slice(0, 8)) {
+        const li = el('li');
+        const obs = el('p');
+        obs.append(renderSafeText(sym.observable));
+        li.append(obs, makeSpanJumpButton(`Symptom (${shortId(sym.traceId, 8)})`, sym.traceId, sym.spanId));
+        list.append(li);
+      }
+      if (gt.symptoms.length > 8) {
+        const more = el('li', 'rg-muted', `…and ${gt.symptoms.length - 8} more symptom spans marked in the trace list.`);
+        list.append(more);
+      }
+      symptomCard.append(list);
+    }
+    grid.append(symptomCard);
+
+    keySection.append(grid);
+  }
+
+  function renderToolAnswerSection(): void {
+    answerSection.replaceChildren();
+    if (!answer) {
+      answerSection.hidden = true;
+      clearAnswerBtn.hidden = true;
+      return;
+    }
+    answerSection.hidden = false;
+    clearAnswerBtn.hidden = false;
+
+    const header = el('div', 'rp-section-header');
+    const title = el('h2', 'rp-section-title', 'Tool answer');
+    header.append(title);
+    answerSection.append(header);
+
+    const facts = el('ul', 'rg-facts');
+    const addFact = (label: string, value: string) => {
+      const li = el('li');
+      li.append(el('strong', '', `${label}: `), renderSafeText(value));
+      facts.append(li);
+    };
+    if (answerFileName) addFact('File', answerFileName);
+    addFact('Tool', `${answer.tool.name} ${answer.tool.version}`);
+    if (answer.adapter) addFact('Adapter', `${answer.adapter.name} ${answer.adapter.version}`);
+    addFact('Status', answer.status);
+    addFact('Target outcome', answer.target_outcome);
+    answerSection.append(facts);
+
+    if (answer.status === 'error' && answer.error) {
+      const errBox = el('div', 'rg-banner is-error');
+      errBox.append(el('strong', '', 'Tool error: '), renderSafeText(answer.error));
+      answerSection.append(errBox);
+    } else if (answer.status === 'nothing_found') {
+      answerSection.append(el('p', 'rg-muted', 'The tool reported nothing_found (no suspects named).'));
+    }
+
+    if (answer.suspects.length > 0) {
+      const wrap = el('div', 'rg-table-wrap');
+      const table = el('table', 'rg-table');
+      const thead = el('thead');
+      const htr = el('tr');
+      for (const col of ['Rank', 'Component', 'Attribute / Score', 'Reason', 'Span']) {
+        const th = el('th', '', col);
+        th.scope = 'col';
+        htr.append(th);
+      }
+      thead.append(htr);
+
+      const tbody = el('tbody');
+      answer.suspects.forEach((suspect, index) => {
+        const tr = el('tr');
+        tr.append(el('td', 'rg-mono', `#${index + 1}`));
+
+        const compTd = el('td', 'rg-mono');
+        compTd.append(renderSafeText(suspect.component));
+        tr.append(compTd);
+
+        const metaParts: string[] = [];
+        if (suspect.attribute) metaParts.push(suspect.attribute);
+        if (suspect.score !== undefined) metaParts.push(`score ${suspect.score}`);
+        const metaTd = el('td', 'rg-mono');
+        metaTd.append(renderSafeText(metaParts.length > 0 ? metaParts.join(' · ') : '–'));
+        tr.append(metaTd);
+
+        const reasonTd = el('td');
+        reasonTd.append(renderSafeText(suspect.reason ?? '–'));
+        tr.append(reasonTd);
+
+        const spanTd = el('td');
+        if (suspect.span) {
+          spanTd.append(
+            makeSpanJumpButton(
+              `${shortId(suspect.span.traceId, 8)}:${shortId(suspect.span.spanId, 8)}`,
+              suspect.span.traceId,
+              suspect.span.spanId,
+            ),
+          );
+        } else {
+          spanTd.textContent = '–';
+        }
+        tr.append(spanTd);
+        tbody.append(tr);
+      });
+
+      table.append(thead, tbody);
+      wrap.append(table);
+      answerSection.append(wrap);
+    }
+  }
+
+  function spanAnnotations(traceId: string, spanId: string): SpanKeyAnnotations | null {
+    if (!keyVisible || !keyIndex) return null;
+    return keyIndex.bySpanKey.get(`${traceId}:${spanId}`) ?? null;
+  }
+
+  function renderWaterfall(): void {
+    waterfallSection.replaceChildren();
+    const header = el('div', 'rp-section-header');
+    const trace = selectedTraceId ? (traceById.get(selectedTraceId) ?? null) : null;
+    const title = el(
+      'h2',
+      'rp-section-title',
+      trace
+        ? `${trace.kind === 'shared' ? 'Shared-state run' : 'Flow trace'} · ${shortId(trace.traceId, 16)}`
+        : 'Trace waterfall',
+    );
+    header.append(title);
+
+    if (navHistory.length > 0) {
+      const backBtn = el('button', 'rp-btn', '← Back to previous span');
+      backBtn.type = 'button';
+      backBtn.addEventListener('click', () => {
+        const prev = navHistory.pop();
+        if (prev) selectTraceAndSpan(prev.traceId, prev.spanId, false);
+      });
+      header.append(backBtn);
+    }
+    waterfallSection.append(header);
+
+    if (!trace) {
+      waterfallSection.append(el('p', 'rg-muted', 'Select a trace to inspect its span waterfall.'));
+      return;
+    }
+
+    const facts = el('ul', 'rg-facts');
+    const traceFacts: Array<[string, string]> = [
+      ['Trace ID', trace.traceId],
+      ['Kind', trace.kind === 'shared' ? 'Run of shared state' : 'Flow'],
+      ['Start', `+${formatMs(trace.bundleOffsetMs)}`],
+      ['Duration', formatMs(trace.durationMs)],
+      ['Spans', String(trace.spanCount)],
+    ];
+    for (const [k, v] of traceFacts) {
+      const li = el('li');
+      li.append(el('strong', '', `${k}: `), document.createTextNode(v));
+      facts.append(li);
+    }
+    waterfallSection.append(facts);
+
+    const bay = el('div', 'rg-waterfall-bay');
+    bay.setAttribute('role', 'region');
+    bay.setAttribute('aria-label', 'Span waterfall');
+
+    const totalDur = Math.max(trace.durationMs, 0.001);
+    for (const sp of trace.spans) {
+      const row = el('button', 'rg-wf-row');
+      row.type = 'button';
+      row.dataset.spanId = sp.spanId;
+      row.setAttribute('aria-pressed', sp.spanId === selectedSpanId ? 'true' : 'false');
+
+      const depthClass = `rg-depth-${Math.min(sp.depth, 7)}`;
+      const label = el('span', `rg-wf-label ${depthClass}`);
+      const nameSpan = el('span', 'rg-wf-name');
+      nameSpan.append(renderSafeText(`${sp.component} · ${sp.name}`));
+      label.append(nameSpan);
+
+      if (sp.statusCode === 2) {
+        label.append(el('span', 'rg-badge rg-badge-error', 'error'));
+      }
+      if (sp.links.length > 0) {
+        label.append(el('span', 'rg-badge', `${sp.links.length}↗`));
+      }
+      if (sp.backLinks.length > 0) {
+        label.append(el('span', 'rg-badge', `${sp.backLinks.length}↙`));
+      }
+
+      const ann = spanAnnotations(sp.traceId, sp.spanId);
+      if (ann) {
+        if (ann.rootCause) label.append(el('span', 'rg-badge rg-badge-cause', 'cause origin'));
+        else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-cause', 'fault entry'));
+        for (const h of ann.hops) {
+          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${h.hop}`));
+        }
+        if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
+          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${ann.affectedHopIndex}`));
+        }
+        if (ann.symptoms.length > 0 || ann.affectedSymptom) {
+          label.append(el('span', 'rg-badge rg-badge-symptom', 'symptom'));
+        }
+        if (ann.decoys.length > 0) {
+          label.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+        }
+      }
+
+      // SVG waterfall bar (uses SVG attributes rather than inline CSS styles)
+      const svg = svgEl('svg', {
+        class: 'rg-bar-svg',
+        viewBox: '0 0 1000 16',
+        preserveAspectRatio: 'none',
+        'aria-hidden': 'true',
+      });
+      svg.append(svgEl('rect', { class: 'rg-bar-track', x: 0, y: 2, width: 1000, height: 12, rx: 2 }));
+
+      const x = Math.max(0, Math.min(990, Math.round((sp.startOffsetMs / totalDur) * 1000)));
+      const w = Math.max(10, Math.min(1000 - x, Math.round((sp.durationMs / totalDur) * 1000)));
+      let fillClass = 'rg-bar-fill';
+      if (ann?.rootCause || ann?.affectedOrigin) fillClass += ' is-cause';
+      else if (ann && ann.decoys.length > 0) fillClass += ' is-decoy';
+      else if (sp.statusCode === 2) fillClass += ' is-error';
+      else if (trace.kind === 'shared') fillClass += ' is-shared';
+
+      svg.append(svgEl('rect', { class: fillClass, x, y: 2, width: w, height: 12, rx: 2 }));
+
+      for (const ev of sp.events) {
+        const ex = Math.max(3, Math.min(997, Math.round(((sp.startOffsetMs + ev.offsetMs) / totalDur) * 1000)));
+        svg.append(svgEl('circle', { class: 'rg-bar-event', cx: ex, cy: 8, r: 2.8 }));
+      }
+
+      const dur = el('span', 'rg-wf-dur', formatMs(sp.durationMs));
+      row.append(label, svg, dur);
+      row.addEventListener('click', () => {
+        selectedSpanId = sp.spanId;
+        renderWaterfall();
+      });
+      bay.append(row);
+    }
+    waterfallSection.append(bay);
+
+    const activeSpan = trace.spans.find((s) => s.spanId === selectedSpanId) ?? trace.spans[0];
+    if (activeSpan) {
+      waterfallSection.append(renderSpanDetail(activeSpan));
+    }
+  }
+
+  function renderSpanDetail(sp: TraceSpan): HTMLElement {
+    const detail = el('div', 'rg-span-detail');
+    const title = el('h3');
+    title.append(renderSafeText(`${sp.component} · ${sp.name}`));
+    detail.append(title);
+
+    const facts = el('ul', 'rg-facts');
+    const items: Array<[string, string]> = [
+      ['Span ID', sp.spanId],
+      ['Parent', sp.parentSpanId ?? 'root'],
+      ['Service', sp.service],
+      ['Offset', `+${formatMs(sp.startOffsetMs)}`],
+      ['Duration', formatMs(sp.durationMs)],
+      ['Status', sp.statusCode === 2 ? 'ERROR (2)' : sp.statusCode === 1 ? 'OK (1)' : 'UNSET (0)'],
+    ];
+    for (const [k, v] of items) {
+      const li = el('li');
+      li.append(el('strong', '', `${k}: `), renderSafeText(v));
+      facts.append(li);
+    }
+    detail.append(facts);
+
+    if (sp.statusMessage) {
+      const msgP = el('p');
+      msgP.append(el('strong', '', 'Status message: '), renderSafeText(sp.statusMessage));
+      detail.append(msgP);
+    }
+
+    // Answer key callout on this span when keyVisible is true (RG-014)
+    const ann = spanAnnotations(sp.traceId, sp.spanId);
+    if (ann) {
+      const hasNotes =
+        ann.rootCause ||
+        ann.affectedOrigin ||
+        ann.hops.length > 0 ||
+        ann.affectedHopIndex !== null ||
+        ann.symptoms.length > 0 ||
+        ann.affectedSymptom ||
+        ann.decoys.length > 0;
+      if (hasNotes) {
+        const box = el('div', 'rg-callout-key');
+        box.append(el('h4', '', 'Answer key on this span'));
+        if (ann.rootCause) {
+          const p = el('p');
+          p.append(el('strong', '', 'Cause origin: '), renderSafeText(ann.rootCause.description));
+          box.append(p);
+        } else if (ann.affectedOrigin) {
+          box.append(el('p', '', 'Fault entry span for this affected flow trace.'));
+        }
+        for (const hop of ann.hops) {
+          const p = el('p');
+          p.append(el('strong', '', `Chain hop ${hop.hop} (${hop.mechanism}): `), renderSafeText(hop.explanation));
+          box.append(p);
+        }
+        if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
+          box.append(el('p', '', `Hop ${ann.affectedHopIndex} in this affected flow trace.`));
+        }
+        for (const sym of ann.symptoms) {
+          const p = el('p');
+          p.append(el('strong', '', 'Symptom: '), renderSafeText(sym.observable));
+          box.append(p);
+        }
+        if (ann.symptoms.length === 0 && ann.affectedSymptom) {
+          box.append(el('p', '', 'Symptom span of this affected flow trace.'));
+        }
+        for (const decoy of ann.decoys) {
+          const p = el('p');
+          p.append(el('strong', '', `Decoy (${decoy.decoy_id}) — why not causal: `), renderSafeText(decoy.why_not_causal));
+          box.append(p);
+        }
+        detail.append(box);
+      }
+    }
+
+    // Outgoing span links (RG-011: flow -> shared-state run)
+    if (sp.links.length > 0) {
+      detail.append(el('h4', '', `Span links (${sp.links.length})`));
+      const list = el('ul', 'rg-list-plain');
+      for (const lnk of sp.links) {
+        const li = el('li');
+        const kindText =
+          lnk.targetKind === 'shared'
+            ? 'Shared-state run'
+            : lnk.targetKind === 'flow'
+              ? 'Flow trace'
+              : 'Missing target trace';
+        const desc = el('p', 'rg-mono');
+        const targetTitle = lnk.targetExists
+          ? `${kindText}: ${lnk.targetService ?? ''} · ${lnk.targetSpanName ?? ''} (${shortId(lnk.traceId, 12)}:${lnk.spanId})`
+          : `${kindText} (${lnk.traceId}:${lnk.spanId})`;
+        desc.append(renderSafeText(targetTitle));
+        li.append(desc);
+        if (lnk.targetExists) {
+          const jump = makeSpanJumpButton('Follow link to span →', lnk.traceId, lnk.spanId);
+          li.append(jump);
+        }
+        list.append(li);
+      }
+      detail.append(list);
+    }
+
+    // Incoming back-links (RG-011: shared-state run -> flows that read it)
+    if (sp.backLinks.length > 0) {
+      detail.append(el('h4', '', `Read by (${sp.backLinks.length} linked spans)`));
+      const list = el('ul', 'rg-list-plain');
+      for (const back of sp.backLinks.slice(0, 25)) {
+        const li = el('li');
+        const desc = el('p', 'rg-mono');
+        desc.append(
+          renderSafeText(
+            `${back.fromTraceKind === 'shared' ? 'Shared-state run' : 'Flow'}: ${back.fromService} · ${back.fromSpanName} (${shortId(back.fromTraceId, 12)}:${back.fromSpanId})`,
+          ),
+        );
+        li.append(desc, makeSpanJumpButton('← Follow back to reader', back.fromTraceId, back.fromSpanId));
+        list.append(li);
+      }
+      if (sp.backLinks.length > 25) {
+        list.append(el('li', 'rg-muted', `…and ${sp.backLinks.length - 25} more reader spans.`));
+      }
+      detail.append(list);
+    }
+
+    // Attributes table
+    detail.append(el('h4', '', `Attributes (${sp.attributes.length})`));
+    if (sp.attributes.length === 0) {
+      detail.append(el('p', 'rg-muted', 'No attributes on this span.'));
+    } else {
+      const wrap = el('div', 'rg-table-wrap');
+      const table = el('table', 'rg-table');
+      const thead = el('thead');
+      const htr = el('tr');
+      const thKey = el('th', '', 'Key');
+      thKey.scope = 'col';
+      const thVal = el('th', '', 'Value');
+      thVal.scope = 'col';
+      htr.append(thKey, thVal);
+      thead.append(htr);
+
+      const tbody = el('tbody');
+      for (const attr of sp.attributes) {
+        const tr = el('tr');
+        const kTd = el('td', 'rg-mono');
+        kTd.append(renderSafeText(attr.key));
+        const vTd = el('td', 'rg-mono');
+        vTd.append(renderSafeText(attr.value));
+        tr.append(kTd, vTd);
+        tbody.append(tr);
+      }
+      table.append(thead, tbody);
+      wrap.append(table);
+      detail.append(wrap);
+    }
+
+    // Events
+    if (sp.events.length > 0) {
+      detail.append(el('h4', '', `Events (${sp.events.length})`));
+      const list = el('ul', 'rg-list-plain');
+      for (const ev of sp.events) {
+        const li = el('li');
+        const head = el('p', 'rg-mono');
+        head.append(document.createTextNode(`+${formatMs(ev.offsetMs)} · `), renderSafeText(ev.name));
+        li.append(head);
+        for (const attr of ev.attributes) {
+          const p = el('p', 'rg-mono rg-muted');
+          p.append(renderSafeText(`${attr.key} = `), renderSafeText(attr.value));
+          li.append(p);
+        }
+        list.append(li);
+      }
+      detail.append(list);
+    }
+
+    return detail;
+  }
+
+  async function loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void> {
+    setStatus(`Reading and verifying ${fileName} against manifest.json in Web Worker…`, false);
+    try {
+      const loaded = await backend.openBundle(fileName, bytes);
+      bundle = loaded;
+      traceById = new Map(loaded.traces.map((t) => [t.traceId, t]));
+      keyVisible = false;
+      keyIndex = null;
+      answer = null;
+      answerFileName = '';
+      overviewExpanded = true;
+      filterKind = 'all';
+      searchQuery = '';
+      searchInput.value = '';
+      selectedTraceId = loaded.traces[0]?.traceId ?? null;
+      selectedSpanId = loaded.traces[0]?.spans[0]?.spanId ?? null;
+      navHistory = [];
+
+      emptyDrop.hidden = true;
+      contentArea.hidden = false;
+      openAnswerBtn.disabled = false;
+      updateKeySwitchUi();
+
+      renderOverview();
+      renderAnswerKeySection();
+      renderToolAnswerSection();
+      recomputeFilteredTraces(false);
+      renderWaterfall();
+
+      setStatus(
+        `Verified bundle ${loaded.meta.bundleId} (${loaded.overview.length} files matched manifest.json; ${loaded.meta.flowCount} flows, ${loaded.meta.sharedRunCount} shared-state runs). Answer key is hidden.`,
+        false,
+      );
+    } catch (err) {
+      const msg = err instanceof BackendError || err instanceof Error ? err.message : 'could not open bundle';
+      setStatus(`Bundle refused: ${msg}`, true);
+    }
+  }
+
+  async function loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void> {
+    if (!bundle) {
+      setStatus('Open a bundle before opening an answer.', true);
+      return;
+    }
+    try {
+      const loaded = await backend.openAnswer(fileName, bytes);
+      answer = loaded;
+      answerFileName = fileName;
+      renderToolAnswerSection();
+      setStatus(
+        `Loaded answer from ${loaded.tool.name} ${loaded.tool.version} for bundle ${loaded.bundle_id} (${loaded.suspects.length} suspects).`,
+        false,
+      );
+    } catch (err) {
+      const msg = err instanceof BackendError || err instanceof Error ? err.message : 'could not open answer';
+      setStatus(`Answer refused: ${msg}`, true);
+    }
+  }
+
+  async function setKeyVisibleState(visible: boolean): Promise<void> {
+    if (!bundle) return;
+    try {
+      const res = await backend.setKeyVisible(visible);
+      keyVisible = res.visible;
+      keyIndex = res.visible && res.groundTruth ? buildKeyIndex(res.groundTruth) : null;
+      updateKeySwitchUi();
+      renderAnswerKeySection();
+      recomputeFilteredTraces(true);
+      renderWaterfall();
+      setStatus(
+        keyVisible
+          ? `Answer key revealed for bundle ${bundle.meta.bundleId}.`
+          : `Answer key hidden for bundle ${bundle.meta.bundleId}.`,
+        false,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'could not toggle answer key';
+      setStatus(`Key error: ${msg}`, true);
+    }
+  }
+
+  // Event listeners
+  bundleInput.addEventListener('change', () => {
+    const file = bundleInput.files?.[0];
+    bundleInput.value = '';
+    if (!file) return;
+    void file.arrayBuffer().then((buf) => loadBundleBytes(file.name, new Uint8Array(buf)));
+  });
+
+  answerInput.addEventListener('change', () => {
+    const file = answerInput.files?.[0];
+    answerInput.value = '';
+    if (!file) return;
+    void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
+  });
+
+  clearAnswerBtn.addEventListener('click', () => {
+    void backend.clearAnswer().then(() => {
+      answer = null;
+      answerFileName = '';
+      renderToolAnswerSection();
+      if (bundle) setStatus(`Cleared tool answer for bundle ${bundle.meta.bundleId}.`, false);
+    });
+  });
+
+  keySwitch.addEventListener('click', () => {
+    void setKeyVisibleState(!keyVisible);
+  });
+
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    recomputeFilteredTraces(false);
+  });
+
+  traceViewport.addEventListener('scroll', () => {
+    renderVirtualTraceRows();
+  });
+
+  traceViewport.addEventListener('keydown', (e) => {
+    if (filteredTraces.length === 0) return;
+    const currentIdx = filteredTraces.findIndex((t) => t.traceId === selectedTraceId);
+    let nextIdx = currentIdx >= 0 ? currentIdx : 0;
+    if (e.key === 'ArrowDown') nextIdx = Math.min(filteredTraces.length - 1, nextIdx + 1);
+    else if (e.key === 'ArrowUp') nextIdx = Math.max(0, nextIdx - 1);
+    else if (e.key === 'PageDown') nextIdx = Math.min(filteredTraces.length - 1, nextIdx + 10);
+    else if (e.key === 'PageUp') nextIdx = Math.max(0, nextIdx - 10);
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = filteredTraces.length - 1;
+    else return;
+
+    e.preventDefault();
+    const target = filteredTraces[nextIdx];
+    if (target) selectTraceAndSpan(target.traceId, null, false);
+  });
+
+  // Drag and drop on the chassis (.zip -> bundle, .json -> answer when a bundle is open)
+  chassis.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    chassis.classList.add('is-drag-over');
+  });
+  chassis.addEventListener('dragleave', () => {
+    chassis.classList.remove('is-drag-over');
+  });
+  chassis.addEventListener('drop', (e) => {
+    e.preventDefault();
+    chassis.classList.remove('is-drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    void file.arrayBuffer().then((buf) => {
+      const bytes = new Uint8Array(buf);
+      if (file.name.toLowerCase().endsWith('.json')) {
+        return loadAnswerBytes(file.name, bytes);
+      }
+      return loadBundleBytes(file.name, bytes);
+    });
+  });
+
+  return {
+    loadBundleBytes,
+    loadAnswerBytes,
+    setKeyVisible: setKeyVisibleState,
+    dispose: () => backend.dispose(),
+  };
+}

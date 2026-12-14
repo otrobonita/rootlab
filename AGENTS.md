@@ -5,7 +5,7 @@ code in [rootplant/AGENTS.md](rootplant/AGENTS.md); they apply inside `rootplant
 
 ## What this repository is
 
-Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), the scorer (`rootproof/`: the command is released, the app is planned), and the manifests of datasets (`datasets/`), with the viewer (Rootgarden) planned. What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of every tool that looks for causes. Its formats, generator, viewer and scorer import nothing from any of them; only an adapter runs one (`specs/vision.md`).
+Open tools for testing root-cause analysis on agent traces: the format (`schema/`), the generator (`rootplant/`), the scorer (`rootproof/`: the command is released, the app is planned), the viewer (`rootgarden/`: version 0.1), and the manifests of datasets (`datasets/`). What comes next, in order, is in `specs/next-steps.md`. Rootlab is upstream of every tool that looks for causes. Its formats, generator, viewer and scorer import nothing from any of them; only an adapter runs one (`specs/vision.md`).
 
 ## Rules
 
@@ -37,7 +37,7 @@ Open tools for testing root-cause analysis on agent traces: the format (`schema/
 
 ## Checks
 
-From the repository root: `npm run setup` installs both packages without their install scripts, and `npm run verify` runs
-`check:repo` and the `verify` of `rootplant/` and of `rootproof/`. `npm run verify:fast` leaves out the builds and the browser
+From the repository root: `npm run setup` installs the packages without their install scripts, and `npm run verify` runs
+`check:repo` and the `verify` of `rootplant/`, of `rootproof/` and of `rootgarden/`. `npm run verify:fast` leaves out the builds and the browser
 test. Then `node rootplant/scripts/history-check.mjs --require-signed`.
 Inside one folder: `npm ci --ignore-scripts`, then `npm run verify`.

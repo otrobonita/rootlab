@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rootgarden">
+  <rect width="64" height="64" rx="10" fill="#ECE8DF" stroke="#232524" stroke-width="3"/>
+  <g fill="none" stroke="#1E684B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 46h32M22 46V28m10 18V20m10 26V32"/>
+    <path d="M22 28l10-8 10 12"/>
+  </g>
+  <circle cx="32" cy="20" r="4" fill="#C63F13"/>
+  <circle cx="22" cy="28" r="3.5" fill="#1E684B"/>
+  <circle cx="42" cy="32" r="3.5" fill="#1E684B"/>
+</svg>

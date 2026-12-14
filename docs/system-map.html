@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-14',
-  commit: 'after v2.2.1, rootlab inspect',
+  commit: 'after v2.2.1, Rootgarden 0.1',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -171,7 +171,7 @@ const MAP = {
           { id: 'ord', status: 'external', title: 'Trace gateway', sub: 'an OpenTelemetry Collector on this computer', items: ['Takes the traces by Send, as OTLP/JSON', 'Rootlab imports nothing from it'] },
         ] },
         { id: 'nextz', title: 'Next', children: [
-          { id: 'garden', status: 'planned', tag: 'step 3', title: 'Rootgarden', items: ['Open a bundle: its traces, its key, an answer'] },
+          { id: 'garden', tag: 'step 3', title: 'Rootgarden', sub: '<code>rootgarden/</code>, version 0.1', items: ['Open a bundle in the browser, checked with Rootproof\'s archive reader', 'Traces as a list and a waterfall; span links both ways', 'The key hidden until asked for; an answer beside it', 'Planned: logs, metrics, scorecards, how a suspect reads'] },
           { id: 'results', tag: 'steps 6, 7', title: 'Public results, real traces', sub: '<code>results/</code>, <code>docs/board.html</code>', items: ['The board for <code>rootplant-dev-v3</code>, with <code>rootplant-dev-v2</code> below, each with its fixed sample: five methods, tiers, the runs to make them again', 'Planned: real traces with a cause people reviewed'] },
         ] },
       ] },
@@ -200,7 +200,7 @@ const MAP = {
     { n: 15, from: 'pub@right', to: 'hf@left',   kind: 'build',   label: 'Sets', detail: 'A published set goes to Hugging Face; its manifest, command and hashes stay here.' },
     { n: 16, from: 'rp@top',    to: 'gh@top',    kind: 'build',   label: 'Release', detail: 'A tag <code>vX.Y.Z</code> builds the one-file command; the owner attaches it with its SHA-256.' },
     { n: 17, at: 0.5, from: 'gh@bottom', to: 'vercel@top', kind: 'build',  label: 'Deploy', detail: 'Each change on <code>main</code> builds the app; each pull request gets a preview.' },
-    { n: 18, from: 'bundle@bottom', to: 'garden@left', kind: 'planned', label: 'Look', detail: 'Rootgarden will open a bundle and show where an answer went wrong.' },
+    { n: 18, from: 'bundle@bottom', to: 'garden@left', kind: 'people', label: 'Look', detail: 'Rootgarden opens a bundle in the browser and shows its traces, and on request its answer key and a tool\'s answer. Nothing leaves the computer.' },
   ],
 
   registers: [
@@ -243,6 +243,7 @@ const MAP = {
       ['Audit', 'Known weaknesses in the packages; exceptions have an end date'],
       ['History', 'Every commit signed and signed off'],
       ['Python adapter', 'Its tests with the pinned packages, on <code>ubuntu-24.04</code>, when <code>adapters/python/</code>, <code>schema/</code> or its workflow changes'],
+      ['Rootgarden', 'Its audit, typecheck, file checks, tests, build and browser test under the security headers, when <code>rootgarden/</code>, <code>rootproof/src/core/</code>, <code>schema/</code> or its workflow changes'],
       ['From the root', '<code>npm run verify</code> runs check:repo and both folders\' checks, tests and builds; <code>verify:fast</code> leaves out the builds and the browser test'],
     ] },
     { title: 'Versions and releases', cols: ['What', 'How'], rows: [
@@ -290,7 +291,7 @@ const MAP = {
     ] },
     { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
       ['2', 'A published set with the baseline\'s scorecard to read every score against'],
-      ['3', 'Rootgarden, the viewer'],
+      ['3', 'Rootgarden beyond 0.1: logs and metrics, scorecards, how each suspect reads against the key, help and guides'],
       ['4', 'Adapters for observability platforms: Langfuse first, then Grafana and Datadog'],
       ['5', 'The Rootproof app in a browser'],
       ['6', 'Public results that anyone can make again'],
