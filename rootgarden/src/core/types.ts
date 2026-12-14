@@ -241,15 +241,32 @@ export interface BundleViewData {
   traces: TraceRecord[];
 }
 
+/** How a suspect reads against the key: the sets of scoring.md section 3, or `false_alarm` on a negative control. */
+export type SuspectClass = 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'false_alarm';
+
+/** An answer read against the key of its bundle, by Rootproof's scoring code (RG-015). It exists only while the key shows. */
+export interface AnswerReading {
+  /** One class per suspect, in the order of the answer. */
+  classes: SuspectClass[];
+  /** Scoring.md section 4, for a bundle with a cause; null on a negative control. */
+  rank: number | null;
+  service_rank: number | null;
+  first_suspect: 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'nothing_found' | 'error' | null;
+  /** On a negative control: whether the answer names a suspect, which scoring counts as a false alarm. */
+  false_alarm: boolean | null;
+}
+
 export type WorkerRequest =
   | { id: number; type: 'open_bundle'; fileName: string; bytes: Uint8Array }
   | { id: number; type: 'set_key_visible'; visible: boolean }
   | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
+  | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
 export type WorkerResponse =
   | { id: number; type: 'bundle_loaded'; bundle: BundleViewData }
   | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
+  | { id: number; type: 'answer_reading'; reading: AnswerReading | null }
   | { id: number; type: 'answer_cleared' }
   | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key'; code: string; message: string };

@@ -889,7 +889,8 @@ input:focus-visible,
 }
 
 .rg-span-detail h3,
-.rg-span-detail h4 {
+.rg-span-detail h4,
+.rg-callout-key h4 {
   margin: 10px 0 6px;
   font-family: var(--rp-font-label);
   text-transform: uppercase;

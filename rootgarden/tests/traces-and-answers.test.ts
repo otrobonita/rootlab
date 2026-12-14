@@ -67,6 +67,39 @@ describe('OTLP trace parsing, bidirectional span links & performance (RG-004, RG
     expect(hiddenAgain.groundTruth).toBeNull();
   });
 
+  it('RG-015: reads each suspect against the key with Rootproof\'s scoring code, and only while the key shows', () => {
+    const session = new BundleSession();
+    session.openBundle('sample.zip', makeSampleBundle().bytes);
+    session.openAnswer(
+      makeSampleAnswer(SAMPLE_BUNDLE_ID, {
+        suspects: [
+          { component: 'noisy_audit_writer' },
+          { component: 'agent:kyc_agent' },
+          { component: 'feed-sync-service' },
+          { component: 'Tool:Bureau-Feed-Sync' },
+          { component: 'something_else' },
+        ],
+      }),
+    );
+    // a class of a suspect is a part of the key: none of it leaves the session while the key is hidden
+    expect(session.readAnswer()).toBeNull();
+
+    session.setKeyVisible(true);
+    expect(session.readAnswer()).toEqual({
+      classes: ['decoy', 'path', 'cause_service', 'cause', 'other'],
+      rank: 4,
+      service_rank: 3,
+      first_suspect: 'decoy',
+      false_alarm: null,
+    });
+
+    session.setKeyVisible(false);
+    expect(session.readAnswer()).toBeNull();
+    session.setKeyVisible(true);
+    session.clearAnswer();
+    expect(session.readAnswer()).toBeNull();
+  });
+
   it('RG-004: opens and parses a 4,000-flow bundle well within 10 seconds', () => {
     const largeZip = makeLargeBundle(4000);
     const session = new BundleSession();

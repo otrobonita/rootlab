@@ -35,14 +35,19 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
         reply({ id: req.id, type: 'answer_loaded', fileName: req.fileName, answer });
         return;
       }
+      case 'read_answer': {
+        reply({ id: req.id, type: 'answer_reading', reading: session.readAnswer() });
+        return;
+      }
       case 'clear_answer': {
+        session.clearAnswer();
         reply({ id: req.id, type: 'answer_cleared' });
         return;
       }
     }
   } catch (err) {
     const scope: 'bundle' | 'answer' | 'key' =
-      req.type === 'open_answer' || req.type === 'clear_answer'
+      req.type === 'open_answer' || req.type === 'clear_answer' || req.type === 'read_answer'
         ? 'answer'
         : req.type === 'set_key_visible'
           ? 'key'
