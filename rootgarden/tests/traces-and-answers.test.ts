@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { parseToolAnswer } from '../src/core/answer.ts';
+import { BundleSession } from '../src/core/bundle-session.ts';
+import {
+  FLOW_1_READ_SPAN,
+  FLOW_1_TRACE_ID,
+  FLOW_2_TRACE_ID,
+  makeLargeBundle,
+  makeSampleAnswer,
+  makeSampleBundle,
+  SAMPLE_BUNDLE_ID,
+  SHARED_SPAN_ID,
+  SHARED_TRACE_ID,
+  textBytes,
+} from './fixtures.ts';
+
+describe('OTLP trace parsing, bidirectional span links & performance (RG-004, RG-010, RG-011)', () => {
+  it('separates shared-state runs from flows and wires forward links and reverse back-links', () => {
+    const sample = makeSampleBundle();
+    const session = new BundleSession();
+    const loaded = session.openBundle('sample.zip', sample.bytes);
+
+    expect(loaded.meta.flowCount).toBe(2);
+    expect(loaded.meta.sharedRunCount).toBe(1);
+    expect(loaded.traces.map((t) => [t.traceId, t.kind])).toEqual([
+      [SHARED_TRACE_ID, 'shared'],
+      [FLOW_1_TRACE_ID, 'flow'],
+      [FLOW_2_TRACE_ID, 'flow'],
+    ]);
+
+    const sharedTrace = loaded.traces.find((t) => t.traceId === SHARED_TRACE_ID)!;
+    const sharedSpan = sharedTrace.spans.find((s) => s.spanId === SHARED_SPAN_ID)!;
+    expect(sharedSpan.component).toBe('tool:bureau_feed_sync');
+    expect(sharedSpan.events).toHaveLength(1);
+    expect(sharedSpan.backLinks).toEqual([
+      {
+        fromTraceId: FLOW_1_TRACE_ID,
+        fromSpanId: FLOW_1_READ_SPAN,
+        fromTraceKind: 'flow',
+        fromService: 'credit-orchestrator',
+        fromSpanName: 'read_bureau_profile',
+      },
+    ]);
+
+    const flow1 = loaded.traces.find((t) => t.traceId === FLOW_1_TRACE_ID)!;
+    const readSpan = flow1.spans.find((s) => s.spanId === FLOW_1_READ_SPAN)!;
+    expect(readSpan.depth).toBe(1);
+    expect(readSpan.links).toHaveLength(1);
+    expect(readSpan.links[0]!.targetExists).toBe(true);
+    expect(readSpan.links[0]!.targetKind).toBe('shared');
+    expect(readSpan.links[0]!.traceId).toBe(SHARED_TRACE_ID);
+    expect(readSpan.links[0]!.spanId).toBe(SHARED_SPAN_ID);
+  });
+
+  it('keeps groundTruth sealed until setKeyVisible(true) is requested', () => {
+    const sample = makeSampleBundle();
+    const session = new BundleSession();
+    const view = session.openBundle('sample.zip', sample.bytes);
+    expect(JSON.stringify(view)).not.toContain('SECRET_CANARY');
+
+    const revealed = session.setKeyVisible(true);
+    expect(revealed.visible).toBe(true);
+    expect(revealed.groundTruth?.root_cause?.origin).toBe('tool:bureau_feed_sync');
+
+    const hiddenAgain = session.setKeyVisible(false);
+    expect(hiddenAgain.visible).toBe(false);
+    expect(hiddenAgain.groundTruth).toBeNull();
+  });
+
+  it('RG-004: opens and parses a 4,000-flow bundle well within 10 seconds', () => {
+    const largeZip = makeLargeBundle(4000);
+    const session = new BundleSession();
+    const t0 = performance.now();
+    const loaded = session.openBundle('large-4000.zip', largeZip);
+    const elapsedMs = performance.now() - t0;
+
+    expect(loaded.meta.flowCount).toBe(4000);
+    expect(loaded.meta.spanCount).toBe(8000);
+    expect(elapsedMs).toBeLessThan(10_000);
+  });
+});
+
+describe('Tool answer validation (RG-015)', () => {
+  it('accepts a valid answer matching bundle_id and refuses a mismatched bundle_id', () => {
+    const parsed = parseToolAnswer(makeSampleAnswer(SAMPLE_BUNDLE_ID), SAMPLE_BUNDLE_ID);
+    expect(parsed.suspects).toHaveLength(2);
+    expect(parsed.suspects[0]!.component).toBe('tool:bureau_feed_sync');
+
+    expect(() => parseToolAnswer(makeSampleAnswer('000011112222'), SAMPLE_BUNDLE_ID)).toThrow(
+      /bundle_id mismatch: answer is for bundle 000011112222, open bundle is 47e04b13d4d0/,
+    );
+  });
+
+  it('refuses invalid JSON or answers that violate answer.schema.json', () => {
+    expect(() => parseToolAnswer(textBytes('{not json'), SAMPLE_BUNDLE_ID)).toThrow(/not valid JSON/);
+    const badStatus = textBytes(
+      JSON.stringify({
+        answer_version: '0.1',
+        bundle_id: SAMPLE_BUNDLE_ID,
+        target_outcome: 'policy_agent.credit.decision=deny',
+        tool: { name: 't', version: '1' },
+        status: 'nothing_found',
+        suspects: [{ component: 'agent:x' }],
+      }),
+    );
+    expect(() => parseToolAnswer(badStatus, SAMPLE_BUNDLE_ID)).toThrow(/answer\.schema\.json/);
+  });
+});

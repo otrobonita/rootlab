@@ -1,0 +1,255 @@
+export interface ManifestFileEntry {
+  sha256: string;
+  bytes: number;
+  format?: string;
+}
+
+export interface ManifestCounts {
+  flow_traces?: number;
+  flow_spans?: number;
+  shared_state_traces?: number;
+  shared_state_spans?: number;
+  traces_id?: string;
+}
+
+export interface Manifest {
+  manifest_version: string;
+  rootplant_version?: string;
+  generator_version?: string;
+  bundle_name?: string;
+  bundle_id: string;
+  scenario_name?: string;
+  template?: string;
+  organization?: string;
+  seed?: number;
+  semconv_version?: string;
+  annotation_mode?: 'blind' | 'annotated' | string;
+  generated_at?: string;
+  counts?: ManifestCounts;
+  files: Record<string, ManifestFileEntry>;
+}
+
+/** Safe summary of a bundle's manifest shown even while the answer key is hidden. */
+export interface PublicBundleMeta {
+  archiveBytes: number;
+  bundleId: string;
+  manifestVersion: string;
+  generatorVersion: string;
+  template: string;
+  organization: string;
+  seed: number | null;
+  semconvVersion: string;
+  annotationMode: string;
+  generatedAt: string;
+  manifestSha256: string;
+  flowCount: number;
+  sharedRunCount: number;
+  spanCount: number;
+}
+
+/** One row in the ZIP overview table (RG-005, bundle-format.md §1). */
+export interface FileOverviewRow {
+  name: string;
+  required: boolean;
+  purpose: string;
+  schema: string;
+  bytes: number;
+  sha256: string;
+  check: 'manifest' | 'verified';
+}
+
+export interface SpanAttribute {
+  key: string;
+  value: string;
+  kind: 'string' | 'number' | 'boolean' | 'complex';
+}
+
+export interface SpanEvent {
+  name: string;
+  timeNano: string;
+  offsetMs: number;
+  attributes: SpanAttribute[];
+}
+
+export interface SpanLink {
+  traceId: string;
+  spanId: string;
+  attributes: SpanAttribute[];
+  targetExists: boolean;
+  targetKind: 'flow' | 'shared' | 'missing';
+  targetService: string | null;
+  targetSpanName: string | null;
+}
+
+export interface SpanBackLink {
+  fromTraceId: string;
+  fromSpanId: string;
+  fromTraceKind: 'flow' | 'shared';
+  fromService: string;
+  fromSpanName: string;
+}
+
+export interface TraceSpan {
+  traceId: string;
+  spanId: string;
+  parentSpanId: string | null;
+  depth: number;
+  name: string;
+  service: string;
+  component: string;
+  startNano: string;
+  endNano: string;
+  /** Offset from the start of this trace, in milliseconds. */
+  startOffsetMs: number;
+  durationMs: number;
+  statusCode: 0 | 1 | 2;
+  statusMessage: string;
+  attributes: SpanAttribute[];
+  events: SpanEvent[];
+  links: SpanLink[];
+  backLinks: SpanBackLink[];
+}
+
+export interface TraceRecord {
+  traceId: string;
+  kind: 'flow' | 'shared';
+  rootSpanName: string;
+  rootService: string;
+  rootComponent: string;
+  startNano: string;
+  endNano: string;
+  /** Offset from the earliest trace in the bundle, in milliseconds. */
+  bundleOffsetMs: number;
+  durationMs: number;
+  spanCount: number;
+  errorCount: number;
+  outgoingLinkCount: number;
+  incomingLinkCount: number;
+  spans: TraceSpan[];
+}
+
+export interface SignalCarrier {
+  attributes?: Record<string, unknown>;
+  duration_ms?: number;
+  status_code?: 1 | 2;
+}
+
+export interface GroundTruthRootCause {
+  traceId: string;
+  spanId: string;
+  service?: string;
+  origin?: string;
+  signal: SignalCarrier;
+  event_name: string | null;
+  timestamp_unix_nano: string;
+  timestamp_iso?: string;
+  description: string;
+}
+
+export interface GroundTruthHop {
+  hop: number;
+  step?: string;
+  agent?: string;
+  service?: string;
+  cross_trace?: boolean;
+  traceId: string;
+  spanId: string;
+  mechanism: 'data' | 'state' | 'message' | 'config' | 'model';
+  signal: SignalCarrier;
+  explanation: string;
+}
+
+export interface GroundTruthSymptom {
+  traceId: string;
+  spanId: string;
+  step?: string;
+  service?: string;
+  signal?: SignalCarrier;
+  observable: string;
+}
+
+export interface GroundTruthDecoy {
+  decoy_id: string;
+  traceId: string;
+  spanId: string;
+  service?: string;
+  description?: string;
+  why_not_causal: string;
+}
+
+export interface GroundTruthAffectedTrace {
+  traceId: string;
+  origin_span_id: string;
+  hop_span_ids: string[];
+  symptom_span_id: string;
+}
+
+export interface GroundTruth {
+  schema_version: string;
+  scenario_name: string;
+  template: string;
+  seed: number;
+  fault_type?: string;
+  path_length?: number;
+  target_outcome: string;
+  root_cause: GroundTruthRootCause | null;
+  chain: GroundTruthHop[];
+  symptoms: GroundTruthSymptom[];
+  decoys: GroundTruthDecoy[];
+  affected_trace_ids: string[];
+  affected_traces?: GroundTruthAffectedTrace[];
+  inert?: boolean;
+}
+
+export interface AnswerSuspectSpan {
+  traceId: string;
+  spanId: string;
+}
+
+export interface AnswerSuspect {
+  component: string;
+  score?: number;
+  attribute?: string;
+  span?: AnswerSuspectSpan;
+  reason?: string;
+}
+
+export interface ToolAnswer {
+  answer_version: string;
+  bundle_id: string;
+  target_outcome: string;
+  tool: {
+    name: string;
+    version: string;
+    settings?: Record<string, unknown>;
+  };
+  adapter?: {
+    name: string;
+    version: string;
+    settings?: Record<string, unknown>;
+  };
+  status: 'found' | 'nothing_found' | 'error';
+  suspects: AnswerSuspect[];
+  chain?: string[];
+  error?: string;
+  extensions?: Record<string, unknown>;
+}
+
+export interface BundleViewData {
+  meta: PublicBundleMeta;
+  overview: FileOverviewRow[];
+  traces: TraceRecord[];
+}
+
+export type WorkerRequest =
+  | { id: number; type: 'open_bundle'; fileName: string; bytes: Uint8Array }
+  | { id: number; type: 'set_key_visible'; visible: boolean }
+  | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
+  | { id: number; type: 'clear_answer' };
+
+export type WorkerResponse =
+  | { id: number; type: 'bundle_loaded'; bundle: BundleViewData }
+  | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
+  | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
+  | { id: number; type: 'answer_cleared' }
+  | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key'; code: string; message: string };
