@@ -11,6 +11,7 @@
     "directory": "cli"
   },
   "bugs": "https://github.com/otrobonita/rootlab/issues",
+  "mcpName": "io.github.otrobonita/rootlab",
   "keywords": ["root-cause-analysis", "opentelemetry", "benchmark", "ai-agents", "observability", "traces"],
   "type": "module",
   "bin": {

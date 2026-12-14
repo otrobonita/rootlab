@@ -67,6 +67,21 @@ test('every manifest carries the package version and starts rootlab mcp with npx
   }
 });
 
+test('the MCP Registry entry names the package, and the package names the entry (RLA-060)', () => {
+  const pkgJson = JSON.parse(readFileSync(path.join(pkg, 'package.json'), 'utf8'));
+  const server = JSON.parse(readFileSync(path.join(pkg, 'server.json'), 'utf8'));
+  assert.equal(server.name, 'io.github.otrobonita/rootlab');
+  assert.equal(pkgJson.mcpName, server.name);
+  assert.equal(server.version, pkgJson.version);
+  assert.ok(server.description.length <= 100);
+  const [npm] = server.packages;
+  assert.equal(npm.registryType, 'npm');
+  assert.equal(npm.identifier, pkgJson.name);
+  assert.equal(npm.version, pkgJson.version);
+  assert.deepEqual(npm.transport, { type: 'stdio' });
+  assert.deepEqual(npm.packageArguments, [{ type: 'positional', value: 'mcp' }]);
+});
+
 test('the Gemini CLI extension is named rootlab and takes the shared skills (RLA-041)', { skip: !inCheckout }, () => {
   const ext = JSON.parse(readFileSync(path.join(root, 'gemini-extension.json'), 'utf8'));
   assert.equal(ext.name, 'rootlab');

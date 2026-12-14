@@ -24,6 +24,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   `list`, `schema`, `validate`, `generate`, `suite`, `prepare`, `baseline`, `score` and `compare`, with JSON in and each
   command's `--json` document out. It opens no port, imports neither part and runs each command in a process of its own.
   `--tools` limits what it offers ([specs/rootlab-agents-spec.md](specs/rootlab-agents-spec.md)).
+- The npm package names its entry in the MCP Registry, `io.github.otrobonita/rootlab` (`mcpName`), and `cli/server.json` holds
+  the entry, for the owner to publish after the release. The repository is also a Claude Code plugin marketplace and a Gemini
+  CLI extension that install the server and the skill `skills/rootlab/SKILL.md`.
 
 ## v2.2.1 — 2026-12-14
 
