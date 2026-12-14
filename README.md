@@ -29,7 +29,7 @@ flowchart LR
 | Rootgarden *(planned)* | The viewer: opens a bundle and shows its traces, and on request its answer key and a tool's answer | Planned |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
-| [`examples/`](examples/python/) | A Python notebook that goes from bundles to a scorecard with pandas, with one function to replace by your own method ([first-scorecard.ipynb](examples/python/first-scorecard.ipynb)) | Example |
+| [`examples/`](examples/python/) | Python notebooks: your own method on the 30 bundles of `rootplant-dev-v3-sample` beside the board ([dev-v3-sample.ipynb](examples/python/dev-v3-sample.ipynb)), and the whole path from making bundles to a scorecard with pandas ([first-scorecard.ipynb](examples/python/first-scorecard.ipynb)) | Example |
 | [`docs/`](docs/) | The front page at [otrobonita.github.io/rootlab](https://otrobonita.github.io/rootlab/), and the system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
 
 ## Datasets
@@ -74,7 +74,8 @@ npm run rootplant -- generate --template credit --fault stale_cache --seed 31 --
 
 To score a tool: write the blind folder it reads, let it write one answer per bundle, then score the answers. Each step, with
 an example answer and scorecard, is in [rootproof/README.md](rootproof/README.md#from-bundles-to-a-scorecard-powershell). The same
-path in Python, with pandas, is the notebook in [examples/python/](examples/python/).
+path in Python is in [examples/python/](examples/python/): the quickest start is your own method on the fixed sample of
+`rootplant-dev-v3`, scored beside the board.
 
 ```powershell
 cd rootproof
