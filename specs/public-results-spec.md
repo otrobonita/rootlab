@@ -1,6 +1,6 @@
 # Public results
 
-Step 6 of [next-steps.md](next-steps.md). Draft 0.2, 2026-12-13: the first board is published, for `rootplant-dev-v2`.
+Step 6 of [next-steps.md](next-steps.md). Draft 0.3, 2026-12-14: the board is published for `rootplant-dev-v3`, with `rootplant-dev-v2` below it.
 
 ## What it is for
 
@@ -39,22 +39,38 @@ What it showed, and what the next set must fix:
   while every method names components as `kind:name`. Scoring rules 0.3 match both forms (open question 4), and the board shows
   both again: `econml-dml` names a decoy first in 59 of 216 cases, the others in 2 or fewer.
 
-## Next: `rootplant-dev-v3` (planned, not made)
+## The board for `rootplant-dev-v3`
 
-A larger development set, sized for the board. Proposed:
+Made, answered and scored on 2026-12-14 with Rootlab `v2.2.0` (scoring rules 0.3): the same five methods, on the whole set (432
+bundles) and its fixed sample (30 bundles, seed 2027). The board shows it above `rootplant-dev-v2`.
 
-| | `dev-v2` | `dev-v3`, proposed |
+| | `dev-v2` | `dev-v3` |
 | --- | --- | --- |
 | Flows per bundle | 200 and 800 | 400, and 800 for a part, to keep the effect of size in view |
-| Seeds per fault type and template | 1 clean (two sizes) and 1 noisy | 3 clean at 400, 1 noisy at 400, 1 clean at 800 |
-| Cases with a cause | 216 | 288 at 400 flows, 72 at 800: 360 in all, about ±5 points near 35 % |
-| Negative controls | 18 | 72: 12 of each arm per template, about ±12 points on false alarms |
-| Decoys | the templates' defaults | the same, with scoring rules that count them (open question 4) |
-| Made by | Rootplant `v2.0.0` | the release that brings the new scoring rules, if they change |
+| Seeds per fault type and template | 1 clean (two sizes) and 1 noisy | 3 clean at 400 (3031 to 3033), 1 noisy at 400 (3042), 1 clean at 800 (3051) |
+| Cases with a cause | 216 | 288 at 400 flows, 72 at 800: 360 in all, about ±5 points near 40 % |
+| Negative controls | 18 | 72: 12 of each arm per template (seeds 3101 to 3112), about ±11 points on false alarms |
+| Decoys | the templates' defaults | the same, counted by scoring rules 0.3 |
+| Made by | Rootplant `v2.0.0` | Rootlab `v2.2.0` |
 
-Steps, each with the owner's yes: the scoring question first; then the commands written into a manifest and the set made;
-the owner uploads it to Hugging Face; then the board is run on it. With 64 cores and the cases split over processes,
-`dowhy-gcm` and `econml-dml` take about an hour each on 432 cases.
+What it showed:
+
+- **The tiers part.** AC@1 has four tiers where `dev-v2` had two: `dowhy-gcm` alone (209 of 360, 52.9 to 63.0 %), then the
+  baseline and `baro-scipy` (about 40 %), then `econml-dml` (26 %), then `causallearn-pc` (17 %).
+- **Distance decides.** Every method finds a cause one or two steps from the outcome; only `dowhy-gcm` finds one three steps away
+  (34 of 45), and no method finds one four or more steps away, except `econml-dml` in 2 of 30 cases five steps away.
+- **400 flows are enough here.** No method finds the cause more often with 800 flows than with 400 (the baseline 35 % against
+  41 %). In `dev-v2` the step from 200 to 800 helped most methods.
+- **False alarms stay high.** On the 72 negative controls the baseline, `baro-scipy` and `dowhy-gcm` name a suspect in about
+  half, `econml-dml` in 62 and `causallearn-pc` in 69.
+- **The noisy part scores higher than the clean one** for most methods (the baseline 50 % against 37 %). It is one seed, so this
+  may say more about that seed than about noise.
+- **One seed in two makes no noisy bundle at 400 flows.** With noise, seeds 3041, 3044, 3045 and 2027 give none: a dropped link
+  can leave a flow that reads shared state with no link at all, and Rootplant refuses such a bundle (`RP-GEN-032`). The set uses
+  seed 3042, which gives all 72.
+- **A scorecard does not tell the arms of the negative controls apart** when the folder has no `index.json`, as with a copy made
+  by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
+  `dev-v2` too. Rootproof could read the arm from `scenario.yaml` (`shuffle: true`), in a change of its own.
 
 ## Open questions
 
