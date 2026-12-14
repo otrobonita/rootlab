@@ -72,6 +72,35 @@ What it showed:
   by `scripts/fixed-sample.mjs`: every control is counted as `inert`. The totals are right; only `by_arm` is wrong, on
   `dev-v2` too. After `v2.2.0`, Rootproof reads the arm from `scenario.yaml` (`causal_model.shuffle`) when there is no index.
 
+## Next: a set with traces, logs and metrics (planned, not made)
+
+Measured on 2026-12-14 on bundles made with `--signals traces,logs,metrics`, before anything is built:
+
+- **The logs repeat the traces.** There is one log record per span, with its `traceId` and `spanId`. Its body is the step's
+  name with `_completed`. Its severity is `ERROR` exactly when the span has status code 2. Its attributes are the template's
+  name and the operation's name. Nothing in them is missing from the traces.
+- **The metrics are totals.** Each service has one cumulative histogram of `gen_ai.client.operation.duration` over the whole
+  window, with a few exemplars. It says nothing about one flow, and nothing about before and after the fault.
+- **The noise leaves logs and metrics as they were** (`rootplant/specs/realism-spec.md`). The tabular projection reads
+  `traces.otlp.json` only (`schema/tabular.md`).
+
+So a set made today with all three signals would give every method the same table, and the same scores, as one with traces
+alone. It would measure nothing new. Three steps make it worth making, each a change of its own with the owner's yes:
+
+1. **Rootplant: evidence that only logs or metrics carry.**
+   - Under noise, a signal attribute left out of a span stays in the log record of that span, as when an instrumentation
+     logs more than it traces.
+   - Metrics become time series per service, in buckets of a few minutes, so a fault shows as a change at its start.
+   - Without noise, the bundles stay byte for byte as they are.
+2. **The tabular projection 0.2.**
+   - Columns from the log records of each flow, joined by `traceId`: their attributes and severities, by the rules of
+     section 4 of `schema/tabular.md`.
+   - Columns from the metrics of the bucket in which each flow starts.
+   - A change of version, since the table is part of what is measured.
+3. **A set and a board.**
+   - The same design as `dev-v3`, made with all three signals, and run on the board beside a copy with traces alone.
+   - The difference between the two boards is what the extra signals are worth to each method.
+
 ## Open questions
 
 1. **Where.** Decided for now: in this repository (`results/`) and on GitHub Pages (`docs/board.html`). The card of the dataset on
