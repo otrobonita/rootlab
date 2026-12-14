@@ -22,13 +22,18 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   so that a method can compare a calm period with the one around the outcome without reading the raw traces. Every column, `y`
   and the graph are as before. A table of 0.1 no longer validates: run `rootlab prepare` again on the same bundles. Answers and
   scorecards are not touched; the baseline and the Python adapter now write `tabular_version` 0.2 in their settings.
+- **One word for the hops: the path.** The way a fault takes from its cause to the symptom is called the path everywhere:
+  in the glossary, in the descriptions of `chain` in `schema/ground-truth.schema.json` and of `narrative` in
+  `schema/template.schema.json`, in Rootplant's help and in Rootgarden. Some texts said causal chain for the same thing.
+  Only words change: the field is still named `chain`, and no file or score is touched.
 
 ### Tools
 
 - **New: Rootgarden 0.1** (`rootgarden/`), the viewer, as a browser app. It opens a bundle `.zip` with Rootproof's archive
   reader, under the browser limits, and checks every file against `manifest.json`; shows the files, the traces as a list and
   a waterfall, and span links both ways; keeps the answer key out of the page until it is asked for; and shows a tool's
-  answer beside it. It sends nothing anywhere. What 0.1 holds and leaves out is in
+  answer beside it. The traces, the waterfall and the details (span, key, answer, files) sit side by side and scroll each
+  by itself, so the waterfall stays in view. It sends nothing anywhere. What 0.1 holds and leaves out is in
   [specs/rootgarden-v0.1.md](specs/rootgarden-v0.1.md).
 - **New: `rootlab inspect`** shows one bundle beside one answer: the planted origin, the path of harm and the decoys, and each
   suspect read by the scoring rules (the cause, on the path, a decoy, other, or a false alarm on a negative control), with the

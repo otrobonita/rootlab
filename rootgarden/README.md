@@ -35,7 +35,7 @@ Included in `rootgarden/` today:
 - Bundle `.zip` verification against `manifest.json` under the browser archive limits (`RG-001`, `RG-ACC-003`), parsed off the main thread in a Web Worker (`RG-004`).
 - Overview of the files in the `.zip` with their roles, requirements, sizes, SHA-256 checks and schemas from `schema/bundle-format.md` (`RG-005`).
 - Virtual trace list of flows and shared-state runs, with span waterfalls, attributes, status, events and bidirectional span links (`RG-004`, `RG-010`, `RG-011`).
-- Answer key hidden on open (`RG-014`, `RG-ACC-001`): zero strings from `ground-truth.json` enter the DOM until toggled on, after which origin, causal chain hops, symptoms, decoys (`why_not_causal`) and affected traces are marked.
+- Answer key hidden on open (`RG-014`, `RG-ACC-001`): zero strings from `ground-truth.json` enter the DOM until toggled on, after which origin, the hops of the path, symptoms, decoys (`why_not_causal`) and affected traces are marked.
 - Opening a tool's `answer.json` (`schema/answer.schema.json`), checking `bundle_id`, and showing suspects with rank, reason and jump-to-span (`RG-015`, without suspect classification).
 - Plain-text rendering with 2,000-character truncation/expansion, strict CSP, no network calls, and keyboard + WCAG 2.1 accessibility (`RG-018`..`RG-021`, `RG-ACC-004`).
 

@@ -84,7 +84,7 @@ sections:
       - >
         Rootplant runs the world twice: once with the fault and once without it.
         A trace is affected when its decision differs between the two runs. The
-        answer key, the chain and the size of the effect come from that comparison,
+        answer key, the path and the size of the effect come from that comparison,
         so they are measured, not chosen. Blast radius and path length are then not used.
       - >
         In the world, some values move with the outcome without causing it. That

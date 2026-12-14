@@ -129,7 +129,7 @@
           },
           "narrative": {
             "type": "array",
-            "description": "One entry per hop of the chain, in order.",
+            "description": "One entry per hop of the path, in order.",
             "items": {
               "type": "object",
               "required": [

@@ -217,7 +217,7 @@ export function scenarioFromFlags(flags: ParsedArgs['flags'], io: ScenarioIo): S
       if (flags[name] !== undefined) {
         throw new CliError(
           'flag_without_effect',
-          `--${name} sets nothing here: ${scenario.fault.type} in ${scenario.template} is generated from a causal world, where who is affected and the chain are measured (RP-SCN-058). Leave the flag out, or add --set generation=legacy.`,
+          `--${name} sets nothing here: ${scenario.fault.type} in ${scenario.template} is generated from a causal world, where who is affected and the path are measured (RP-SCN-058). Leave the flag out, or add --set generation=legacy.`,
         );
       }
     }

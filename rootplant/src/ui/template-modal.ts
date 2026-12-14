@@ -159,7 +159,7 @@ export class TemplateModalController {
       ),
       section('syncs', 'Shared state', text('These flows keep data that many traces read. A fault in one of them reaches traces made later.'), rows(v.syncs.map((s) => [s.id, s.agent, `every ${s.cadence}`]))),
       section('symptom', 'The symptom', text(`Every fault ends at ${v.symptom.step}: ${v.symptom.outcome}.`), text(v.symptom.observable), rows(v.reasonCodes.map((r) => [r.code, r.meaning]))),
-      section('faults', 'The faults', text('Each fault has one root cause and a chain of hops. The answer key lists the same chain, with the real span ids.'), ...v.faults.map(fault)),
+      section('faults', 'The faults', text('Each fault has one root cause and a path of hops. The answer key lists the same path, with the real span ids.'), ...v.faults.map(fault)),
       section(
         'decoys',
         'Decoys',

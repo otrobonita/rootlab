@@ -77,6 +77,16 @@
 }
 
 html,
+body,
+#app {
+  height: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
 body {
   margin: 0;
   padding: 0;
@@ -107,9 +117,10 @@ input:focus-visible,
 }
 
 .rp-shell {
-  max-width: 1480px;
-  margin: 0 auto;
-  padding: 14px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 520px;
+  padding: 10px;
 }
 
 .rp-chassis {
@@ -123,8 +134,12 @@ input:focus-visible,
   border: 2px solid var(--rp-border-dark);
   border-radius: 10px;
   box-shadow: var(--rp-elev-chassis);
-  padding: 16px 18px 20px;
+  padding: 10px 14px 12px;
   position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .rp-chassis.is-drag-over {
@@ -136,9 +151,9 @@ input:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  margin-bottom: 12px;
+  gap: 6px 12px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
   border-bottom: 2px groove var(--rp-border);
 }
 
@@ -152,7 +167,7 @@ input:focus-visible,
 .rp-wordmark {
   margin: 0;
   font-family: var(--rp-font-label);
-  font-size: 1.85rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--rp-ink);
@@ -310,13 +325,14 @@ input:focus-visible,
 
 .rg-banner {
   font-family: var(--rp-font-mono);
-  font-size: 0.8rem;
-  padding: 8px 12px;
+  font-size: 0.76rem;
+  padding: 4px 10px;
   border-radius: 5px;
   border: 1px solid var(--rp-border-dark);
   background: var(--rp-paper);
   color: var(--rp-ink);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
 }
 
 .rg-banner.is-error {
@@ -327,6 +343,7 @@ input:focus-visible,
 }
 
 .rg-empty-drop {
+  flex: 1;
   background: var(--rp-paper);
   border: 2px dashed var(--rp-border-dark);
   border-radius: 6px;
@@ -464,22 +481,19 @@ input:focus-visible,
   color: #ffffff;
 }
 
-.rg-key-grid {
+.rg-key-stack {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 10px;
 }
 
 .rg-card {
-  background: var(--rp-paper);
-  border: 1px solid var(--rp-border);
-  border-radius: 4px;
-  padding: 9px 11px;
+  border-top: 2px solid var(--rp-border-dark);
+  padding-top: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.rg-card h3 {
+.rg-card h4 {
   margin: 0 0 6px;
   font-family: var(--rp-font-label);
   font-size: 0.95rem;
@@ -507,17 +521,129 @@ input:focus-visible,
   border-bottom: 0;
 }
 
-.rg-workspace {
-  display: grid;
-  grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
+.rg-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-@media (max-width: 960px) {
-  .rg-workspace {
-    grid-template-columns: 1fr;
+/* Three panes side by side, each scrolling by itself: the page does not scroll, so the waterfall stays in view */
+.rg-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) minmax(320px, 430px);
+  gap: 10px;
+}
+
+.rg-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+}
+
+.rg-view-nav {
+  display: none;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.rg-view-nav .rp-btn {
+  flex: 1;
+}
+
+/* A narrow screen shows one pane at a time */
+@media (max-width: 1000px) {
+  .rg-view-nav {
+    display: flex;
   }
+  .rg-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rg-workspace .rg-pane {
+    display: none;
+  }
+  .rg-workspace[data-view='traces'] [data-pane='traces'],
+  .rg-workspace[data-view='waterfall'] [data-pane='waterfall'],
+  .rg-workspace[data-view='inspect'] [data-pane='inspect'] {
+    display: flex;
+  }
+}
+
+.rg-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--rp-border-dark);
+  flex: none;
+}
+
+.rg-tab {
+  flex: 1;
+  font-family: var(--rp-font-label);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  border: 1px solid var(--rp-border);
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  color: var(--rp-ink-muted);
+  cursor: pointer;
+}
+
+.rg-tab:hover {
+  color: var(--rp-ink);
+}
+
+.rg-tab[aria-selected='true'] {
+  background: var(--rp-paper);
+  border-color: var(--rp-border-dark);
+  color: var(--rp-ink);
+  box-shadow: inset 0 3px 0 var(--rp-orange);
+}
+
+.rg-tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border-dark);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.rg-tabpanel p {
+  margin: 4px 0;
+  font-size: 0.84rem;
+}
+
+.rg-panel-title,
+.rg-panel-sub {
+  margin: 0 0 8px;
+  font-family: var(--rp-font-label);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.rg-panel-sub {
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+
+.rg-file-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
 }
 
 .rg-filter-bar {
@@ -547,7 +673,8 @@ input:focus-visible,
 }
 
 .rg-trace-viewport {
-  height: 540px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   background: var(--rp-paper);
   border: 1px solid var(--rp-border-dark);
@@ -620,6 +747,30 @@ input:focus-visible,
   align-items: center;
 }
 
+/* a row of the list has a fixed height, as the list draws only the rows that show: nothing in it may wrap */
+.rg-trace-row {
+  overflow: hidden;
+}
+
+.rg-trace-row .rg-badges {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.rg-trace-row-title {
+  min-width: 0;
+}
+
+.rg-trace-row-sub span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rg-trace-row-sub span:last-child {
+  flex: none;
+}
+
 .rg-waterfall-bay {
   background: var(--rp-crt-bg);
   border: 2px solid #070908;
@@ -627,9 +778,10 @@ input:focus-visible,
   box-shadow: var(--rp-inset-bay);
   padding: 8px;
   color: #e6ece8;
-  margin-bottom: 10px;
-  max-height: 360px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  position: relative;
 }
 
 .rg-wf-row {
@@ -733,10 +885,7 @@ input:focus-visible,
 }
 
 .rg-span-detail {
-  background: var(--rp-paper);
-  border: 1px solid var(--rp-border);
-  border-radius: 4px;
-  padding: 10px 12px;
+  min-width: 0;
 }
 
 .rg-span-detail h3,

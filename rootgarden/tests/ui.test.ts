@@ -87,6 +87,46 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(text.split('Why not causal:').length - 1).toBe(2);
   });
 
+  it('RG-010 & RG-014: keeps the waterfall beside the key: a jump selects the span, keeps the tab and keeps the focus', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+
+    // one tab shows at a time, and the waterfall is not inside any of them
+    const waterfall = host.querySelector<HTMLElement>('[data-section="waterfall"]')!;
+    const keyPanel = host.querySelector<HTMLElement>('[data-section="answer-key"]')!;
+    expect(keyPanel.hidden).toBe(true);
+    expect(host.querySelector('[role="tabpanel"] [data-section="waterfall"]')).toBeNull();
+    expect(host.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
+
+    // turning the key on opens its tab
+    host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(keyPanel.hidden).toBe(false);
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
+
+    const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => /decoy span/.test(b.textContent ?? ''))!;
+    jump.focus();
+    jump.click();
+    expect(keyPanel.hidden).toBe(false);
+    expect(document.activeElement).toBe(jump);
+    const pressed = waterfall.querySelector('button[data-span-id][aria-pressed="true"]');
+    expect(pressed).not.toBeNull();
+    expect(pressed!.querySelector('.rg-badge-decoy')).not.toBeNull();
+
+    // a span picked in the waterfall opens its details, and the waterfall is not drawn again
+    const other = [...waterfall.querySelectorAll<HTMLButtonElement>('button[data-span-id]')].find((b) => b !== pressed) ?? (pressed as HTMLButtonElement);
+    other.click();
+    expect(other.isConnected).toBe(true);
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Span');
+    expect(keyPanel.hidden).toBe(true);
+
+    // the tabs answer to the arrow keys
+    const tabs = host.querySelector<HTMLElement>('[role="tablist"]')!;
+    tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
+  });
+
   it('RG-011: follows a span link from a flow span to shared state, and follows back-links to the reader flow', async () => {
     const host = freshHost();
     const app = mountRootgarden(host, { backend: new SessionBackend() });
