@@ -108,6 +108,12 @@ A loose file is shown as **unsealed**: there is no manifest to check it against,
 | RG-ACC-007 | A loose traces file opens, is marked unsealed and offers no key. |
 | RG-ACC-008 | Rootplant's largest bundle meets RG-004. |
 | RG-ACC-009 | A first-time reader can say what each file of a bundle is for after reading the overview and the guide. |
+| RG-ACC-010 | For every row of the scorecards in `results/dev-v3-sample/`, opening the row opens the bundle whose `bundle_id` the row names, and that tool's answer for it; with the key on, the rank, the service rank and the first suspect shown equal the row's `rank`, `service_rank` and `first_suspect` (RG-016). |
+| RG-ACC-011 | A row whose bundle or answer is not in the opened folder says which file is missing, and opens nothing else. A held-out scorecard shows its totals, no rows, and says held-out (RG-016, RG-017). |
+| RG-ACC-012 | On a bundle of `dev-v3-sample`, the flows left by a filter on the outcome are the same flows, by trace id, as the rows with `y = 1` in the `tabular.json` that `rootlab prepare` makes from that bundle; a filter on time equals the rows selected by `start_ms` (RG-012). |
+| RG-ACC-013 | A filter on an attribute gives the same flows as a reference script over `traces.otlp.json`. On Rootplant's largest bundle a filter meets RG-004, and the address holds no value of a filter (RG-012, RG-020). |
+| RG-ACC-014 | On a bundle made with logs and metrics, every log record with a trace and span id shows under that span, and the number shown per span equals the number in `logs.otlp.json`; a record with no span id is listed apart, not dropped (RG-013). |
+| RG-ACC-015 | Every exemplar in `metrics.otlp.json` leads to the span with its trace and span id; an exemplar whose span is not in the traces says so and leads nowhere. Log bodies holding `<script>` and Markdown links stay text (RG-013, RG-019). |
 
 ## Decided
 
