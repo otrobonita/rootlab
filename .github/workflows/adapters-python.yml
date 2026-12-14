@@ -1,0 +1,52 @@
+# Runs the tests of the Python adapter (adapters/python/run_adapter.py) when it, the formats it reads or this file change.
+# It uses no action from another project: every step is a command, as in rootplant.yml, and the same two rules keep the token safe:
+# - The token is never part of an address. It is sent as a header, for one command only, and nothing stores it.
+# - A value from the event, such as the name of a branch, is never written into a command. It reaches a step as an
+#   environment variable, so a branch with a harmful name cannot run code.
+name: Python adapter
+on:
+  pull_request:
+    paths:
+      - "adapters/python/**"
+      - "schema/**"
+      - ".github/workflows/adapters-python.yml"
+  push:
+    branches: [main]
+    paths:
+      - "adapters/python/**"
+      - "schema/**"
+      - ".github/workflows/adapters-python.yml"
+permissions:
+  contents: read
+jobs:
+  pytest:
+    # A fixed runner image, so the same commit runs on the same system later. Its Python is 3.12, as the pins are checked on.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # The token lives in this step only: the steps below run code from the change (install, tests)
+      - name: Get the change
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          git init --quiet .
+          git -c "http.extraheader=$header" fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$REF"
+          git checkout --quiet FETCH_HEAD
+      - name: Python is version 3.11 or later
+        run: |
+          python3 --version
+          python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 'Python 3.11 or later is needed.')"
+      - name: Install the pinned packages, as wheels only, with no build or install scripts
+        run: |
+          python3 -m venv adapters/python/.venv
+          adapters/python/.venv/bin/python -m pip install --quiet --only-binary=:all: -r adapters/python/requirements.txt
+      - name: The tests of the Python adapter
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: adapters/python/.venv/bin/python -m pytest adapters/python/tests -q

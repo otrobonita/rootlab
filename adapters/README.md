@@ -67,5 +67,6 @@ something that is not a valid answer gets `status: "error"` for that case.
 ## Tests
 
 - `rootproof/tests/external-adapters.test.ts` and `rootproof/tests/adapter-registry.test.ts` run with `npm run verify`.
-- `adapters/python/.venv/Scripts/python -m pytest adapters/python/tests` runs the Python tests. CI does not run them: they need
-  the packages above, which take minutes to install.
+- `adapters/python/.venv/Scripts/python -m pytest adapters/python/tests` runs the Python tests. CI runs them in
+  [`.github/workflows/adapters-python.yml`](../.github/workflows/adapters-python.yml) when `adapters/python/`, `schema/` or that
+  file changes, since the packages above take minutes to install.
