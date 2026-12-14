@@ -72,6 +72,21 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     }
   });
 
+  it('RG-014: lists a decoy once, with how many spans show it', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    const one = makeSampleBundle();
+    const decoy = JSON.parse(new TextDecoder().decode(one.files['ground-truth.json']!)).decoys[0];
+    const sample = makeSampleBundle({ groundTruthOverride: { decoys: [decoy, decoy, { ...decoy, decoy_id: 'other_decoy' }] } });
+    await app.loadBundleBytes('bundle.zip', sample.bytes);
+    host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    await new Promise((r) => setTimeout(r, 10));
+    const text = host.textContent ?? '';
+    expect(text).toContain('Decoys (2, in 3 spans)');
+    expect(text).toContain('2 spans');
+    expect(text.split('Why not causal:').length - 1).toBe(2);
+  });
+
   it('RG-011: follows a span link from a flow span to shared state, and follows back-links to the reader flow', async () => {
     const host = freshHost();
     const app = mountRootgarden(host, { backend: new SessionBackend() });

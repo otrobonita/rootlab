@@ -536,17 +536,28 @@ export function mountRootgarden(
 
     // Decoys card
     const decoyCard = el('div', 'rg-card');
-    decoyCard.append(el('h3', '', `Decoys (${gt.decoys.length})`));
+    // the key lists a decoy once per span that shows it: one entry per decoy and service, with how many spans
+    const decoyGroups = new Map<string, { decoy: (typeof gt.decoys)[number]; spans: number }>();
+    for (const decoy of gt.decoys) {
+      const groupKey = JSON.stringify([decoy.decoy_id, decoy.service ?? null]);
+      const group = decoyGroups.get(groupKey);
+      if (group) group.spans += 1;
+      else decoyGroups.set(groupKey, { decoy, spans: 1 });
+    }
+    decoyCard.append(
+      el('h3', '', decoyGroups.size === gt.decoys.length ? `Decoys (${gt.decoys.length})` : `Decoys (${decoyGroups.size}, in ${gt.decoys.length} spans)`),
+    );
     if (gt.decoys.length === 0) {
       decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
     } else {
       const list = el('ul', 'rg-list-plain');
-      for (const decoy of gt.decoys) {
+      for (const { decoy, spans } of decoyGroups.values()) {
         const li = el('li');
         const head = el('p', 'rg-mono');
         head.append(
           renderSafeText(decoy.service ? `${decoy.decoy_id} · ${decoy.service}` : decoy.decoy_id),
         );
+        if (spans > 1) head.append(el('span', 'rg-muted', ` · ${spans} spans`));
         li.append(head);
         if (decoy.description) {
           const d = el('p');
@@ -555,7 +566,7 @@ export function mountRootgarden(
         }
         const why = el('p');
         why.append(el('strong', '', 'Why not causal: '), renderSafeText(decoy.why_not_causal));
-        li.append(why, makeSpanJumpButton(`Go to decoy span`, decoy.traceId, decoy.spanId));
+        li.append(why, makeSpanJumpButton(spans > 1 ? 'Go to the first decoy span' : 'Go to decoy span', decoy.traceId, decoy.spanId));
         list.append(li);
       }
       decoyCard.append(list);
