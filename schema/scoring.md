@@ -179,7 +179,7 @@ a rule or a name may still change, and a scorecard is compared only with one of 
   for a tool that names components with their kind. AC@1, AC@3 and MRR do not change; service AC, on the path, misled and other
   may.
 
-  From the release after v2.2.0, a negative control in a folder without `index.json` takes its arm from `scenario.yaml` (section 2).
+  From v2.2.1, a negative control in a folder without `index.json` takes its arm from `scenario.yaml` (section 2).
   Before, every such control was counted as `inert`. Only `by_arm` of the negative controls changes; no figure that a
   comparison reads does, so the version stays 0.3.
 - **0.2**: the first version published.
