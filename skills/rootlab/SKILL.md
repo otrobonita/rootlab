@@ -11,7 +11,7 @@ Rootplant makes **bundles**: OpenTelemetry traces (and logs, metrics) of an AI-a
 answer key `ground-truth.json` inside. Rootproof writes the **blind folder** a method reads, and **scores** its answers.
 
 Use the `rootlab` MCP tools when they are there (`list`, `schema`, `validate`, `generate`, `suite`, `prepare`, `baseline`,
-`score`, `compare`). Otherwise run the same verbs as commands: `npx -y rootlab <verb> ... --json`. Both take the same
+`score`, `compare`, `inspect`). Otherwise run the same verbs as commands: `npx -y rootlab <verb> ... --json`. Both take the same
 settings; a tool's property `time_anchor` is the flag `--time-anchor`.
 
 ## The path
@@ -89,6 +89,14 @@ settings; a tool's property `time_anchor` is the flag `--time-anchor`.
 
 Read `card/scorecard.md` and `compared/` and report the figures with their counts and intervals, beside the baseline.
 
+9. **See why a case was missed.** `inspect` shows one bundle beside its answer: the planted origin, the path of harm and the
+   decoys, and each suspect read by the scoring rules (the cause, on the path, a decoy, other, or a false alarm on a negative
+   control). It prints the key, so it is for the person improving the method, after scoring, never for the method itself.
+
+   ```
+   npx -y rootlab inspect --bundle bundles/<one>.zip --answer answers
+   ```
+
 ## Rules for a fair result
 
 - **The method never sees the key.** Give it only the blind folder: never a bundle, `ground-truth.json`, `scenario.yaml`,
@@ -112,6 +120,7 @@ Read `card/scorecard.md` and `compared/` and report the figures with their count
 | `baseline` | one answer per case in `<out>/` | no |
 | `score` | `<out>/scorecard.json`, `<out>/scorecard.md` | figures only |
 | `compare` | the comparison in `<out>/` | no |
+| `inspect` | nothing; prints the key beside an answer | yes |
 | `list`, `schema`, `validate` | nothing | no |
 
 Every verb refuses to write over an earlier run unless `force` (`--force`) is given. Exit 0 is done, 1 a check failed, 2 the

@@ -149,6 +149,7 @@ them apart. `compared/comparison.json` follows [`comparison.schema.json`](../sch
 | `baseline` | Answers every case of a blind folder with the reference baseline |
 | `score` | Scores a folder of answers against a folder of bundles |
 | `compare` | Lays two or more scorecards of one set side by side, without ranking figures whose intervals overlap |
+| `inspect` | Shows one bundle beside one answer: what was planted, and how the scoring rules read each suspect. It prints the key and writes nothing |
 | `validate` | Checks an answer, a folder of answers, a scorecard or a comparison against its schema |
 
 `rootproof <verb> --help` lists every flag. Every verb takes `--json`.

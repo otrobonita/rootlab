@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-14',
-  commit: 'after v2.2.1, tabular 0.2 with the start of each row',
+  commit: 'after v2.2.1, rootlab inspect',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -156,7 +156,7 @@ const MAP = {
 
       { id: 'rpf', title: 'Rootproof', note: 'the judge · <code>rootproof/</code>', grid: true, children: [
         { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, table, baseline, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap'] },
-        { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>baseline</code>, <code>score</code>, <code>compare</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
+        { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>baseline</code>, <code>score</code>, <code>compare</code>, <code>inspect</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
         { id: 'blind', title: 'Blind folder', sub: 'from <code>prepare</code>', items: ['<code>cases/&lt;bundle_id&gt;/</code>: traces, the same as a table, and <code>query.json</code>', '<code>blind-index.json</code>; no key, no file name that tells'] },
         { id: 'card', title: 'Scorecard', sub: 'from <code>score</code>', items: ['JSON and Markdown, the same bytes anywhere', 'AC@1, AC@3, MRR, misled, false alarms, each with its interval'] },
         { id: 'cmp', title: 'Comparison', sub: 'from <code>compare</code>', items: ['Same rules, same set, or refused', 'Tiers, no rank, no winner'] },
@@ -215,6 +215,7 @@ const MAP = {
       ['rootlab baseline', 'A blind folder in, the answers of the reference baseline out'],
       ['rootlab score', 'Bundles and answers in, a scorecard out'],
       ['rootlab compare', 'Scorecards in, tiers out'],
+      ['rootlab inspect', 'One bundle beside one answer: the key, and how each suspect reads; writes nothing'],
       ['rootlab mcp', 'The commands above as MCP tools for a coding agent; each call runs one in a process of its own'],
       ['rootlab help', 'The same as <code>--help</code>'],
     ] },

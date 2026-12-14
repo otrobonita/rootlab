@@ -105,7 +105,7 @@ test('the stateless version: server/discover, and _meta on every request (RLA-00
   assert.equal(listed.resultType, 'complete');
   assert.equal(listed.cacheScope, 'public');
   assert.ok(listed.ttlMs > 0);
-  assert.equal(listed.tools.length, 9);
+  assert.equal(listed.tools.length, 10);
   const called = (await c.request('tools/call', { _meta: meta(), name: 'list', arguments: { kind: 'faults' } })).result;
   assert.equal(called.resultType, 'complete');
   assert.equal(called.isError, false);
@@ -120,13 +120,13 @@ test('the stateless version: server/discover, and _meta on every request (RLA-00
 test('tools/list offers one tool per verb, with a closed input schema (RLA-005, RLA-006)', async () => {
   const c = client();
   const { tools } = (await c.request('tools/list')).result;
-  assert.deepEqual(tools.map((t) => t.name), ['list', 'schema', 'validate', 'generate', 'suite', 'prepare', 'baseline', 'score', 'compare']);
+  assert.deepEqual(tools.map((t) => t.name), ['list', 'schema', 'validate', 'generate', 'suite', 'prepare', 'baseline', 'score', 'compare', 'inspect']);
   for (const t of tools) {
     assert.equal(t.inputSchema.type, 'object');
     assert.equal(t.inputSchema.additionalProperties, false);
     for (const r of t.inputSchema.required) assert.ok(r in t.inputSchema.properties, `${t.name}: ${r}`);
     assert.equal(t.annotations.openWorldHint, false);
-    assert.equal(t.annotations.readOnlyHint, ['list', 'schema', 'validate'].includes(t.name));
+    assert.equal(t.annotations.readOnlyHint, ['list', 'schema', 'validate', 'inspect'].includes(t.name));
   }
   await c.close();
 });

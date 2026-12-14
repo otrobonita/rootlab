@@ -12,6 +12,7 @@ import { baselineAnswer, BASELINE_NAME } from '../core/baseline.ts';
 import { canonicalJson } from '../core/canonical-json.ts';
 import { CheckError, CLI_LIMITS, readArchive } from '../core/archive.ts';
 import { compare, COMPARED, CompareError } from '../core/compare.ts';
+import { inspect, inspectionText } from '../core/inspect.ts';
 import { score, ScoreError, type NamedBytes, type SetKind } from '../core/scorer.ts';
 import type { Tabular } from '../core/tabular.ts';
 import type { Validator, Validators } from '../core/types.ts';
@@ -389,6 +390,59 @@ const VERBS: Record<string, Verb> = {
           { path: targets[1]!, content: result.markdown },
         ],
       };
+    },
+  },
+  inspect: {
+    about: 'Shows one bundle beside one answer: what was planted, and how the scoring rules read each suspect. It reads the answer key; it writes nothing.',
+    usage: 'rootproof inspect --bundle <file.zip> [--answer <file or folder>] [--json]',
+    example: 'rootproof inspect --bundle set1/rootplant-credit-clipped_answer-400-3042-08f065abe28d.zip --answer answers1',
+    flags: {
+      bundle: { kind: 'string', value: '<file.zip>', help: 'One bundle archive.' },
+      answer: { kind: 'string', value: '<file or folder>', help: 'An answer to it, or a folder of answers that holds one with its bundle_id.' },
+      ...COMMON_FLAGS,
+    },
+    run: (argv, io) => {
+      const { positionals, flags } = parseFlags(argv, VERBS.inspect!.flags);
+      if (positionals.length > 0) throw new CliError('usage', `"inspect" takes flags only; got "${positionals[0]}".`);
+      const file = required(flags, 'bundle', 'inspect');
+      if (io.listFolder(file) !== null) throw new CliError('usage', `${file} is a folder. Give one bundle .zip with --bundle.`);
+      const answerPath = flags.answer as string | undefined;
+      const parse = (path: string): unknown => {
+        try {
+          return JSON.parse(decoder.decode(io.readBytes(path)));
+        } catch (err) {
+          if (err instanceof CliError) throw err;
+          throw new CliError('invalid_answer', 'It is not JSON.', { subject: path });
+        }
+      };
+      const answerFor = (bundleId: string): { file: string; value: unknown } | null => {
+        if (answerPath === undefined) return null;
+        const names = io.listFolder(answerPath);
+        if (names === null) return { file: answerPath, value: parse(answerPath) };
+        // the name rootproof baseline and the adapters write first, then any .json in the folder that answers this bundle
+        const named = `${bundleId}.answer.json`;
+        if (names.includes(named)) return { file: joinPath(answerPath, named), value: parse(joinPath(answerPath, named)) };
+        for (const name of names.filter((n) => /\.json$/i.test(n)).sort()) {
+          let value: unknown;
+          try {
+            value = JSON.parse(decoder.decode(io.readBytes(joinPath(answerPath, name))));
+          } catch {
+            continue;
+          }
+          if (typeof value === 'object' && value !== null && (value as { bundle_id?: unknown }).bundle_id === bundleId) {
+            return { file: joinPath(answerPath, name), value };
+          }
+        }
+        throw new CliError('not_found', `${answerPath} holds no answer to bundle ${bundleId}.`);
+      };
+      const result = inspect({
+        file,
+        bytes: io.readBytes(file),
+        answer: answerFor,
+        validators: { groundTruth: VALIDATORS.groundTruth, answer: VALIDATORS.answer },
+        limits: CLI_LIMITS,
+      });
+      return { plain: inspectionText(result), json: { inspection: result } };
     },
   },
   validate: {

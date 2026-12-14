@@ -29,6 +29,7 @@ It needs Node.js 22.12 or later, and nothing else: no dependencies, no install s
 | `baseline` | Answers every case of a blind folder with the reference baseline |
 | `score` | Scores answers against bundles and writes a scorecard |
 | `compare` | Compares scorecards of one set, in tiers, without rank |
+| `inspect` | Shows one bundle beside one answer: what was planted, and how each suspect reads; prints the key |
 | `mcp` | Serves these commands as tools of the Model Context Protocol, for a coding agent |
 | `help [command]` | The same as `--help` |
 
@@ -37,7 +38,7 @@ It needs Node.js 22.12 or later, and nothing else: no dependencies, no install s
 ## From a coding agent
 
 `rootlab mcp` serves the commands as tools of the [Model Context Protocol](https://modelcontextprotocol.io), on standard input
-and output: `list`, `schema`, `validate`, `generate`, `suite`, `prepare`, `baseline`, `score` and `compare`, each with JSON in
+and output: `list`, `schema`, `validate`, `generate`, `suite`, `prepare`, `baseline`, `score`, `compare` and `inspect`, each with JSON in
 and the command's `--json` document out. It opens no port. Add it to an agent:
 
 ```

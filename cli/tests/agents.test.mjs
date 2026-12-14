@@ -50,7 +50,7 @@ test('every rootlab command in the skill uses verbs and flags that exist (RLA-03
 
 test('llms-full.txt holds the help of every verb as it is now (RLA-050)', { skip: !inCheckout }, () => {
   const text = readFileSync(path.join(root, 'docs', 'llms-full.txt'), 'utf8').replace(/\r\n/g, '\n');
-  for (const verb of ['list', 'scenario', 'generate', 'suite', 'validate', 'schema', 'prepare', 'baseline', 'score', 'compare', 'mcp']) {
+  for (const verb of ['list', 'scenario', 'generate', 'suite', 'validate', 'schema', 'prepare', 'baseline', 'score', 'compare', 'inspect', 'mcp']) {
     assert.ok(text.includes(helpOf(verb).replace(/\r\n/g, '\n').trimEnd()), `the help of ${verb} in docs/llms-full.txt is not the help of now: write it again`);
   }
   assert.match(readFileSync(path.join(root, 'docs', 'llms.txt'), 'utf8'), /llms-full\.txt/);

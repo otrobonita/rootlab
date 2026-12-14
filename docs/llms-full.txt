@@ -44,6 +44,7 @@ rootlab baseline --blind blind --out answers-baseline
 rootlab score --bundles bundles --answers answers --set my-set --out card
 rootlab score --bundles bundles --answers answers-baseline --set my-set --out card-baseline
 rootlab compare --scorecards card,card-baseline --out compared
+rootlab inspect --bundle bundles/<one>.zip --answer answers   # why one case was missed; prints the key
 ```
 
 `rl` is the same command. Every verb takes `--json` (one JSON document on standard output, with `"tool": "rootlab"` and `ok`)
@@ -86,8 +87,8 @@ verb refuses to write over an earlier run without `--force`.
 ## From a coding agent: the MCP server
 
 `rootlab mcp` serves the verbs as tools of the Model Context Protocol on standard input and output. It opens no port, and runs
-each call as one `rootlab <verb> --json` in a process of its own. Tools: `list`, `schema`, `validate` (read only), `generate`,
-`suite`, `prepare`, `baseline`, `score`, `compare`. A tool's properties are the verb's flags with `_` for `-` (`time_anchor` is
+each call as one `rootlab <verb> --json` in a process of its own. Tools: `list`, `schema`, `validate`, `inspect` (read only),
+`generate`, `suite`, `prepare`, `baseline`, `score`, `compare`. A tool's properties are the verb's flags with `_` for `-` (`time_anchor` is
 `--time-anchor`); lists are JSON arrays. Each call returns the verb's JSON document as text and as structured content, with
 `exit_code`. `--tools prepare,validate,schema,list` offers only those, for an agent that is itself the method under test.
 
@@ -333,13 +334,29 @@ Example:
 ```
 
 ```
+Usage: rootlab inspect --bundle <file.zip> [--answer <file or folder>] [--json]
+
+Shows one bundle beside one answer: what was planted, and how the scoring rules read each suspect. It reads the answer key; it writes nothing.
+
+Flags:
+  --bundle <file.zip>        One bundle archive.
+  --answer <file or folder>  An answer to it, or a folder of answers that holds one with its bundle_id.
+  --json                     Print one JSON document.
+  --quiet                    Print nothing on standard error except an error.
+  --help                     Print this help.
+
+Example:
+  rootlab inspect --bundle set1/rootplant-credit-clipped_answer-400-3042-08f065abe28d.zip --answer answers1
+```
+
+```
 Usage: rootlab mcp [--tools <t,t>]
 
 Serves the commands of rootlab as tools of the Model Context Protocol on standard input and output, for a coding agent to
 start. It opens no port. Each call runs one rootlab command in a process of its own and returns its JSON document.
 
 Flags:
-  --tools <t,t>  Offer only these tools (default: all): list, schema, validate, generate, suite, prepare, baseline, score, compare.
+  --tools <t,t>  Offer only these tools (default: all): list, schema, validate, generate, suite, prepare, baseline, score, compare, inspect.
   --help         Print this help.
 
 Example, in a project .mcp.json:

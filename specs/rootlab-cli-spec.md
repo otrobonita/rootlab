@@ -44,6 +44,7 @@ By the owner, 2026-12-13:
 | `baseline` | Answers every case of a blind folder with the reference baseline | Rootproof |
 | `score` | Scores answers against bundles and writes a scorecard | Rootproof |
 | `compare` | Compares scorecards of one set, in tiers, without rank | Rootproof |
+| `inspect` | Shows one bundle beside one answer: what was planted, and how the scoring rules read each suspect | Rootproof |
 | `help [verb]` | The same as `--help`, for the command or for one verb | new |
 
 `view` is kept for Rootgarden.

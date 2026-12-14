@@ -19,7 +19,7 @@ const run = (args, cwd = pkg) => {
   const out = spawnSync(process.execPath, [bin, ...args], { cwd, env, encoding: 'utf8', timeout: 120_000 });
   return { code: out.status, stdout: out.stdout, stderr: out.stderr };
 };
-const VERBS = ['list', 'scenario', 'generate', 'suite', 'validate', 'schema', 'prepare', 'baseline', 'score', 'compare', 'help'];
+const VERBS = ['list', 'scenario', 'generate', 'suite', 'validate', 'schema', 'prepare', 'baseline', 'score', 'compare', 'inspect', 'help'];
 
 test('rootlab and rl are one program (RLC-001)', () => {
   const { bin: bins } = JSON.parse(readFileSync(path.join(pkg, 'package.json'), 'utf8'));

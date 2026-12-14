@@ -25,6 +25,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **New: `rootlab inspect`** shows one bundle beside one answer: the planted origin, the path of harm and the decoys, and each
+  suspect read by the scoring rules (the cause, on the path, a decoy, other, or a false alarm on a negative control), with the
+  rank of the origin. `--answer` takes a file or a folder of answers. It prints the key and writes nothing; `rootlab mcp` offers
+  it as a read-only tool.
 - **Changed: the reference board is scored with `rootlab` 2.2.1** (`results/`, `docs/board.html`), on the same answers. Each
   negative control is now counted in its own arm: every method raises an alarm on all inert controls, and PC and Double ML on
   most shuffled ones too. Every other figure is the same.

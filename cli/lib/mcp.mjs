@@ -178,6 +178,16 @@ export const TOOLS = {
     },
     required: ['scorecards', 'out'],
   },
+  inspect: {
+    title: 'Show one bundle beside one answer',
+    description: 'Shows what was planted in one bundle (origin, path of harm, decoys) and how the scoring rules read each suspect of an answer to it: the cause, on the path, a decoy, other, or a false alarm on a negative control. Writes nothing. The result holds the answer key: never show it to the method under test.',
+    readOnly: true,
+    props: {
+      bundle: str('One bundle archive (.zip).', '--bundle'),
+      answer: str('An answer to it, or a folder of answers that holds one with its bundle_id.', '--answer'),
+    },
+    required: ['bundle'],
+  },
 };
 
 /** The tools as tools/list gives them (RLA-005, RLA-006). */
@@ -284,8 +294,9 @@ function packageVersion() {
 const INSTRUCTIONS = [
   'Rootlab tests root-cause analysis on traces of AI agents. The path: generate (or suite) makes bundles with a planted fault and',
   'its answer key; prepare writes the blind folder; the method under test reads only the blind folder and writes one answer per',
-  'case (schema "answer"); baseline answers with the reference baseline; score writes a scorecard; compare puts scorecards in tiers.',
-  'Never show a bundle, ground-truth.json, scenario.yaml or the result of generate to the method under test. Paths are relative to',
+  'case (schema "answer"); baseline answers with the reference baseline; score writes a scorecard; compare puts scorecards in tiers;',
+  'inspect shows one bundle beside one answer, to see why a case was missed.',
+  'Never show a bundle, ground-truth.json, scenario.yaml or the result of generate or inspect to the method under test. Paths are relative to',
   'the folder the server was started in.',
 ].join(' ');
 
