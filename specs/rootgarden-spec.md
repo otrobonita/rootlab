@@ -114,6 +114,7 @@ A loose file is shown as **unsealed**: there is no manifest to check it against,
 | RG-ACC-013 | A filter on an attribute gives the same flows as a reference script over `traces.otlp.json`. On Rootplant's largest bundle a filter meets RG-004, and the address holds no value of a filter (RG-012, RG-020). |
 | RG-ACC-014 | On a bundle made with logs and metrics, every log record with a trace and span id shows under that span, and the number shown per span equals the number in `logs.otlp.json`; a record with no span id is listed apart, not dropped (RG-013). |
 | RG-ACC-015 | Every exemplar in `metrics.otlp.json` leads to the span with its trace and span id; an exemplar whose span is not in the traces says so and leads nowhere. Log bodies holding `<script>` and Markdown links stay text (RG-013, RG-019). |
+| RG-ACC-016 | A blind folder with `"held_out": true` has a `ground-truth.json` beside every case, each string in it a unique canary. After the folder is opened and every view, filter and scorecard row has been used, no canary appears in the page, in any message between the page and the worker, on the console, in the address, or in the browser's storage (IndexedDB, OPFS, `localStorage`): in held-out mode the file is never read (RG-017). |
 
 ## Decided
 
