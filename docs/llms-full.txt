@@ -138,7 +138,7 @@ Flags:
   --fault <type>             Fault type; sets where it starts and the path length too. See "list faults".
   --seed <n>                 Seed, 0 to 4294967295.
   --traces <n>               Number of flow traces (size.traces). Sync traces come on top.
-  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now to end it now.
   --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
   --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
   --blast-radius <0..1>      Share of later traces affected. Legacy generation only.
@@ -172,7 +172,7 @@ Flags:
   --fault <type>             Fault type; sets where it starts and the path length too. See "list faults".
   --seed <n>                 Seed, 0 to 4294967295.
   --traces <n>               Number of flow traces (size.traces). Sync traces come on top.
-  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now to end it now.
   --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
   --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
   --blast-radius <0..1>      Share of later traces affected. Legacy generation only.
@@ -213,7 +213,7 @@ Flags:
   --negative-seeds <n,n>     Seeds of the negative controls (default: the same as --seeds).
   --names <plain|opaque>     File names that tell the fault (plain, default) or tell nothing (opaque).
   --names-seed <n>           Seed of the order of opaque names (default 0).
-  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.
+  --time-anchor <time|now>   Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now to end it now.
   --window <duration>        Length of the window, ISO 8601, e.g. PT12H.
   --at <duration>            When the fault starts, from the start of the window, e.g. PT5H20M.
   --blast-radius <0..1>      Share of later traces affected. Legacy generation only.

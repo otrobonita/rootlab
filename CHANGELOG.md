@@ -15,7 +15,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **Fixed: `--time-anchor now` ends the window now** (`rootplant/specs/cli-spec.md`, RP-CLI-016). It used to start the window now,
+  so almost all of a bundle had times up to 12 hours in the future, which a tool for traces may drop or hide. A bundle made
+  from a scenario file, or with a time given, keeps its bytes.
 
 ## v2.3.0 — 2026-12-14
 

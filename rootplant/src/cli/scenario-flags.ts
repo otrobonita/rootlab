@@ -4,6 +4,7 @@
  * It holds no default of its own: every value comes from a template, a preset or the caller (RP-CLI-010).
  */
 
+import { parseIsoDurationMs } from '../core/duration.ts';
 import { causalModelOf } from '../core/fault-catalogue.ts';
 import { applyJsonPatch, parseScenarioYaml, validateScenario } from '../core/scenario.ts';
 import { BUILTIN_PATCHES, INSTALLED_TEMPLATES, createDefaultScenario, getMinFlowSpans, getOfferedPathLengths, mustGetTemplate } from '../core/templates.ts';
@@ -30,7 +31,7 @@ export const SCENARIO_FLAGS: FlagTable = {
   fault: { kind: 'string', value: '<type>', help: 'Fault type; sets where it starts and the path length too. See "list faults".' },
   seed: { kind: 'string', value: '<n>', help: 'Seed, 0 to 4294967295.' },
   traces: { kind: 'string', value: '<n>', help: 'Number of flow traces (size.traces). Sync traces come on top.' },
-  'time-anchor': { kind: 'string', value: '<time|now>', help: 'Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now.' },
+  'time-anchor': { kind: 'string', value: '<time|now>', help: 'Start of the window, a UTC time such as 2026-12-02T09:00:00Z, or now to end it now.' },
   window: { kind: 'string', value: '<duration>', help: 'Length of the window, ISO 8601, e.g. PT12H.' },
   at: { kind: 'string', value: '<duration>', help: 'When the fault starts, from the start of the window, e.g. PT5H20M.' },
   'blast-radius': { kind: 'string', value: '<0..1>', help: 'Share of later traces affected. Legacy generation only.' },
@@ -55,14 +56,16 @@ export interface ScenarioIo {
 
 const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 
+const wholeSecond = (time: Date): string => time.toISOString().replace(/\.\d+Z$/, 'Z');
+
 /**
- * `--time-anchor`: a UTC time, or `now` to the whole second. A tool that takes no old data needs a window near the present; the
- * scenario holds the time that was used, so the same scenario file still makes the same bytes (RP-CLI-016).
+ * `--time-anchor`: a UTC time, or `now`, the clock to the whole second. A tool that takes no old data needs a window near the
+ * present; the scenario holds the time that was used, so the same scenario file still makes the same bytes (RP-CLI-016).
  */
 function timeAnchor(value: string, io: ScenarioIo): string {
   if (value === 'now') {
     if (!io.now) throw new CliError('internal', '--time-anchor now needs a clock, and this caller gives none.');
-    return io.now().toISOString().replace(/\.\d+Z$/, 'Z');
+    return wholeSecond(io.now());
   }
   if (!UTC_TIME.test(value) || !Number.isFinite(Date.parse(value))) {
     throw new CliError('usage', `--time-anchor takes a UTC time such as 2026-12-02T09:00:00Z, or now; got "${value}".`);
@@ -178,8 +181,9 @@ export function scenarioFromFlags(flags: ParsedArgs['flags'], io: ScenarioIo): S
   if (seed !== undefined) scenario.seed = wholeNumber('seed', seed, 0, 4294967295);
   const traces = given('traces');
   if (traces !== undefined) scenario.size.traces = wholeNumber('traces', traces, 1, 10_000_000);
-  const anchor = given('time-anchor');
-  if (anchor !== undefined) scenario.time_anchor = timeAnchor(anchor, io);
+  const anchorFlag = given('time-anchor');
+  const anchor = anchorFlag === undefined ? undefined : timeAnchor(anchorFlag, io);
+  if (anchor !== undefined) scenario.time_anchor = anchor;
   if (given('window') !== undefined) scenario.size.window = given('window')!;
   if (given('at') !== undefined) scenario.fault.at = given('at')!;
   const blast = given('blast-radius');
@@ -209,6 +213,12 @@ export function scenarioFromFlags(flags: ParsedArgs['flags'], io: ScenarioIo): S
 
   const findings = validateScenario(scenario);
   if (findings.some((f) => f.severity === 'error')) throw invalid(findings, start.source);
+
+  // `now` is the end of the window: from its start on, most of the bundle would lie in the future, where a tool drops or hides
+  // it. Moved here, when `--window` and `--set` have had their say; a start that `--set` gave stays (RP-CLI-016)
+  if (anchorFlag === 'now' && scenario.time_anchor === anchor) {
+    scenario.time_anchor = wholeSecond(new Date(Date.parse(anchor) - parseIsoDurationMs(scenario.size.window)));
+  }
 
   // A flag that sets nothing is refused, not ignored (RP-CLI-013): in a causal generation the affected share and the chain
   // are measured, not dialled in (RP-SCN-058)

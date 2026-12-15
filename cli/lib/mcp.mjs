@@ -40,7 +40,7 @@ const force = bool('Write over the files of an earlier run.', '--force');
 
 /** The scenario flags that generate and suite share (rootplant generate --help). */
 const SCENARIO = {
-  time_anchor: str('Start of the window: a UTC time such as 2026-12-02T09:00:00Z, or now.', '--time-anchor'),
+  time_anchor: str('Start of the window: a UTC time such as 2026-12-02T09:00:00Z, or now to end it now.', '--time-anchor'),
   window: str('Length of the window, ISO 8601, e.g. PT12H.', '--window'),
   at: str('When the fault starts, from the start of the window, e.g. PT5H20M.', '--at'),
   signals: strings('Signals to write: traces, logs, metrics.', '--signals'),
