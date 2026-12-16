@@ -299,6 +299,13 @@ class FakeConn:
         return self.inbox.pop(0)
 
 
+def test_a_folder_without_a_query_is_no_case(tmp_path: Path) -> None:
+    case = write_case(tmp_path, make_table(PLANTED, 20, True, 1))
+    (tmp_path / "cases" / "0123456789ab").mkdir()  # what an earlier `rootproof prepare --force` left behind
+    (tmp_path / "cases" / "notes").mkdir()
+    assert run_adapter.list_cases(tmp_path) == [case]
+
+
 def test_never_opens_anything_but_query_and_tabular(blind: Path) -> None:
     sys.addaudithook(_audit)  # cannot be removed; it only records
     cases = run_adapter.list_cases(blind)

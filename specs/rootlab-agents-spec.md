@@ -75,6 +75,7 @@ calls `generate` has the key in its result. Two things keep a test fair:
 | --- | --- |
 | RLA-020 | The skill MUST tell the agent to give a method under test only the blind folder, and when the agent is itself the method under test, to have the bundles made by another process or a person, and to work only with `--tools prepare,validate,schema,list` or a blind folder it is given. |
 | RLA-021 | A scorecard made through the server MUST be the same bytes as one made by the command with the same input. The server adds nothing to what the verbs write. |
+| RLA-022 | `validate` MUST say nothing of the answer key beyond whether it is sound (RP-CLI-041), and the server MUST NOT offer `show_key`: a method under test may call it. It repeats the file names it is given, which tell the fault unless the bundles were made with `--names opaque`. |
 
 ### The skill
 

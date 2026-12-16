@@ -4,21 +4,24 @@
  */
 
 import type { BundleSession } from './bundle-session.ts';
-import type { OpenedHead, TraceRecord } from './types.ts';
+import type { TraceIndex } from './trace-index.ts';
+import { CaseSet } from './case-set.ts';
+import type { OpenedHead, SetFile, SetView, ToolAnswer, TraceRecord, TraceSummary } from './types.ts';
+import { GardenError } from './utf8.ts';
 
 export type OpenKind = 'bundle' | 'traces';
 
 export interface OpenParts {
   /** Bytes read so far of a file that is read as a stream. */
   progress?: (bytesRead: number) => void;
-  /** The file is what it says and its counts are known. It comes once, before the first batch. */
-  opened: (head: OpenedHead) => void;
-  /** The next traces, in the order of the list. */
-  traces: (batch: TraceRecord[]) => void;
+  /** The file is what it says and its counts are known. It comes once, before the rows, with the first trace to show. */
+  opened: (head: OpenedHead, first: TraceRecord | null) => void;
+  /** The next rows of the list, in order. The spans of a trace are asked for when it is opened. */
+  rows: (batch: TraceSummary[]) => void;
 }
 
-/** Traces in one message: few enough that the page takes one in without missing more than a frame or two. */
-const BATCH = 100;
+/** Rows in one message: few enough that the page takes one in within a frame. */
+const BATCH = 500;
 /** Bytes read between two reports of progress. */
 const REPORT_EVERY = 4 * 1024 * 1024;
 
@@ -48,7 +51,7 @@ export async function openFile(
   parts: OpenParts,
   check: () => void = () => {},
 ): Promise<void> {
-  let opened: { head: OpenedHead; records: Iterable<TraceRecord> };
+  let opened: { head: OpenedHead; index: TraceIndex };
   if (kind === 'bundle') {
     session.checkArchiveSize(fileName, isBytes(input) ? input.length : input.size);
     const bytes = isBytes(input) ? input : new Uint8Array(await input.arrayBuffer());
@@ -63,14 +66,55 @@ export async function openFile(
       parts.progress?.(bytesRead);
     });
   }
-  parts.opened(opened.head);
-  let batch: TraceRecord[] = [];
-  for (const record of opened.records) {
-    batch.push(record);
-    if (batch.length === BATCH) {
-      parts.traces(batch);
-      batch = [];
-    }
+  session.set = null;
+  sendOut(opened, parts);
+}
+
+/** Opens a case of the open folder: its bundle, or the telemetry of a blind case. */
+export async function openCase(session: BundleSession, at: number, parts: OpenParts, check: () => void = () => {}): Promise<void> {
+  const set = openSet(session);
+  if (set.isBlind(at)) {
+    const { traces, ...blind } = set.blindOf(at);
+    sendOut(await session.openTraces('traces.otlp.json', chunksOf(traces), check, blind), parts);
+    return;
   }
-  if (batch.length > 0) parts.traces(batch);
+  const { bytes, expected } = await set.bundleOf(at, (size) => session.checkArchiveSize('the bundle', size));
+  check();
+  sendOut(session.readBundle('the bundle', bytes, expected), parts);
+}
+
+export function openSet(session: BundleSession): CaseSet {
+  if (!session.set) throw new GardenError('invalid_folder', 'open a folder first');
+  return session.set;
+}
+
+/** Opens a folder, and closes the one before it. */
+export async function openFolder(session: BundleSession, name: string, files: SetFile[], check: () => void = () => {}): Promise<SetView> {
+  const set = await CaseSet.open(name, files, check);
+  check();
+  session.set = set;
+  return set.view(set.cardCount > 0 ? 0 : null);
+}
+
+/** Adds a scorecard to the open folder, or opens it by itself. */
+export async function openCard(session: BundleSession, fileName: string, file: SetFile['file']): Promise<SetView> {
+  if (!session.set) {
+    session.set = await CaseSet.ofCard(fileName, file);
+    return session.set.view(0);
+  }
+  return session.set.view(await session.set.addCard(fileName, file));
+}
+
+/** Opens the answer of a tool to the case that is open, or null when the folder has none. */
+export async function openCaseAnswer(session: BundleSession, at: number, tool: number): Promise<{ fileName: string; answer: ToolAnswer } | null> {
+  const found = await openSet(session).answerOf(at, tool);
+  return found && { fileName: found.fileName, answer: session.openAnswer(found.bytes) };
+}
+
+function sendOut({ head, index }: { head: OpenedHead; index: TraceIndex }, parts: OpenParts): void {
+  const [top] = index.rows(0, 1);
+  parts.opened(head, top ? index.trace(top.traceId) : null);
+  for (let at = 0; at < index.length; at += BATCH) parts.rows(index.rows(at, at + BATCH));
+  // the list is on its way to the page; what the filters need comes after it
+  index.build();
 }

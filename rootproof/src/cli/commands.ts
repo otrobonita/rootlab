@@ -38,7 +38,10 @@ export const VALIDATORS: Validators = {
 export interface CliIo {
   /** The version of this checkout or of the built file. */
   version: string;
-  /** The bytes of a file. Throws a `CliError` (`not_found` or `unreadable`) when it cannot be had. */
+  /**
+   * The bytes of a file. Throws a `CliError` (`not_found` or `unreadable`) when it cannot be had, with the path as its subject
+   * and not in its message: on a held-out set the name of a bundle can name its fault (SC-006).
+   */
   readBytes: (path: string) => Uint8Array;
   exists: (path: string) => boolean;
   /** The names in a folder, or null when the path is not a folder. */
@@ -62,6 +65,8 @@ export interface CliOutput {
   files: OutputFile[];
   /** Files to remove after the writing: what an earlier run left under `--out` that this one does not write (`--force`). */
   remove: string[];
+  /** Folders to remove after that, each only when it is empty by then. */
+  removeEmpty: string[];
 }
 
 interface Done {
@@ -69,6 +74,7 @@ interface Done {
   json: Record<string, unknown>;
   files?: OutputFile[];
   remove?: string[];
+  removeEmpty?: string[];
   /** The input was read and the work failed (exit 1); the result is still printed, since it says what failed. */
   failure?: { code: 'validation_failed'; message: string };
 }
@@ -242,11 +248,18 @@ const VERBS: Record<string, Verb> = {
       // what an earlier run left in cases/ and this one does not write goes, so the folder is this set and nothing more
       const keep = new Set(files.map((f) => f.path));
       const remove: string[] = [];
+      const removeEmpty: string[] = [];
+      const now = new Set(folder.index.cases.map((c) => c.bundle_id));
       for (const id of io.listFolder(joinPath(out, 'cases')) ?? []) {
-        for (const name of io.listFolder(joinPath(joinPath(out, 'cases'), id)) ?? []) {
-          const path = joinPath(joinPath(joinPath(out, 'cases'), id), name);
-          if (!keep.has(path)) remove.push(path);
+        const caseFolder = joinPath(joinPath(out, 'cases'), id);
+        const names = io.listFolder(caseFolder);
+        if (names === null) continue;
+        for (const name of names) {
+          const path = joinPath(caseFolder, name);
+          // a folder inside a case is none of ours
+          if (!keep.has(path) && io.listFolder(path) === null) remove.push(path);
         }
+        if (!now.has(id)) removeEmpty.push(caseFolder);
       }
       const n = folder.index.cases.length;
       return {
@@ -254,6 +267,7 @@ const VERBS: Record<string, Verb> = {
         json: { out, cases: n, projection, annotated: folder.index.annotated, held_out: folder.index.held_out },
         files,
         remove,
+        removeEmpty,
       };
     },
   },
@@ -532,7 +546,7 @@ export function runCli(argv: readonly string[], io: CliIo): CliOutput {
   const [first, ...rest] = argv;
   const command = first !== undefined && Object.hasOwn(VERBS, first) ? first : null;
   const document = (body: Record<string, unknown>): string => `${JSON.stringify({ tool: 'rootproof', version: io.version, command, ...body }, null, 2)}\n`;
-  const none = { files: [], remove: [] };
+  const none = { files: [], remove: [], removeEmpty: [] };
   try {
     if (first === '--version' && rest.length === 0) return { exitCode: 0, stdout: `${io.version}\n`, stderr: '', ...none };
     if ((first === '--help' || first === '-h') && rest.length === 0) {
@@ -560,10 +574,12 @@ export function runCli(argv: readonly string[], io: CliIo): CliOutput {
       stderr: '',
       files: done.files ?? [],
       remove: done.remove ?? [],
+      removeEmpty: done.removeEmpty ?? [],
     };
   } catch (err) {
-    const error =
-      err instanceof CliError ? err : (fromCore(err) ?? new CliError('internal', err instanceof Error ? err.message : String(err)));
+    // what an unforeseen error says may hold a name too
+    const unforeseen = () => (heldOut ? 'Something failed that was not foreseen. What it says is left out on a held-out set.' : err instanceof Error ? err.message : String(err));
+    const error = err instanceof CliError ? err : (fromCore(err) ?? new CliError('internal', unforeseen()));
     const detail = heldOut ? {} : error.detail;
     const where = detail.subject ? `${detail.subject}: ` : '';
     return {

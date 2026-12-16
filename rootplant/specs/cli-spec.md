@@ -72,7 +72,7 @@ rootplant list <kind> [--template <id>] [--json]
 rootplant scenario [scenario flags] [--out <file>]
 rootplant generate [scenario flags] --out <folder> [--unpack] [--twin] [--formats <f,f>]
 rootplant suite --templates <t,t> --faults <f,f|all|none> --seeds <n,n> --sizes <n,n> --out <folder> [...]
-rootplant validate <zip> [<zip> ...] | <folder> [--level <1|2>] [--json]
+rootplant validate <zip> [<zip> ...] | <folder> [--level <1|2>] [--show-key] [--json]
 rootplant schema <scenario|ground-truth|template|taxonomy|index>
 ```
 
@@ -177,6 +177,10 @@ rootplant suite --templates credit,logistics --faults stale_cache,hot_swap --see
 bundle, its SHA-256, the status of each level and the findings: level, rule id, severity, file, pointer, message. Exit 1
 when any bundle has an error finding (code `invalid_bundle`), 0 otherwise; the findings are printed either way. `--level 1`
 reports Level 1 only: OTLP validity.
+
+| ID | Requirement |
+| --- | --- |
+| RP-CLI-041 | Without `--show-key`, the output MUST be the same whatever a sound answer key holds: no finding that comes from `ground-truth.json` or `scenario.yaml`, also one that points at the traces, and a fixed line that says its warnings are left out, if there are any. Their number tells that there is a cause. A key or a scenario with an error gives one error in fixed words, and the exit is 1. `--show-key` shows every finding. With `--json`, `answer_key` is `hidden` or `shown`. `generate` shows every finding: whoever makes a bundle has its key. |
 
 Given one folder instead of zips, `validate` checks a bundle folder: every bundle in it as above, and the folder against
 its `index.json`. The index must hold to its schema and have an `index_version` that starts with `1` (CLI-053); every bundle

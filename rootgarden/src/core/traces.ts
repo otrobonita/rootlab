@@ -1,12 +1,12 @@
 /**
  * Reads OTLP/JSON Lines into sorted flows and runs of shared state, waterfall spans, and bidirectional span links
  * (RG-010, RG-011, bundle-format.md §4, tabular.md §1–§2). The bytes come in pieces and the traces go out one at a time
- * (RG-004): neither the text of the file nor the finished traces are ever held as a whole here.
+ * (RG-004): the text of the file is never held as a whole, and a waterfall is built only when its trace is opened.
  */
 
 import { CheckError } from '../../../rootproof/src/core/archive.ts';
 import { LineReader } from './line-reader.ts';
-import type { SpanAttribute, SpanBackLink, SpanEvent, SpanLink, TraceRecord, TraceSpan } from './types.ts';
+import type { SpanAttribute, SpanBackLink, SpanEvent, SpanLink, TraceRecord, TraceSpan, TraceSummary } from './types.ts';
 
 interface OtlpAnyValue {
   stringValue?: string;
@@ -92,7 +92,7 @@ function formatAnyValue(val: OtlpAnyValue | undefined): { value: string; kind: S
   if (val.doubleValue !== undefined) {
     return Number.isFinite(val.doubleValue) ? { value: String(val.doubleValue), kind: 'number' } : null;
   }
-  if (val.bytesValue !== undefined) return { value: String(val.bytesValue), kind: 'string' };
+  if (val.bytesValue !== undefined) return { value: String(val.bytesValue), kind: 'complex' };
   if (val.arrayValue !== undefined) {
     const items = (val.arrayValue.values ?? []).map((item) => formatAnyValue(item)?.value ?? 'null');
     return { value: `[${items.join(', ')}]`, kind: 'complex' };
@@ -140,9 +140,22 @@ export interface CollectedTraces {
   flowCount: number;
   sharedRunCount: number;
   spanCount: number;
-  /** Every trace by its start, each built when it is asked for. It can be gone through once. */
-  records(): Generator<TraceRecord, void, undefined>;
+  /** How many traces there are. They are numbered by their place in the list: by the start of their root, then by id. */
+  length: number;
+  /** The place of a trace, or undefined when the file does not hold it. */
+  placeOf(traceId: string): number | undefined;
+  /** The row of one trace, without its spans. */
+  row(at: number): TraceSummary;
+  /** The spans of one trace as they were read, for the index. */
+  spans(at: number): readonly IndexedSpan[];
+  /** The places of the other traces that one trace links to. */
+  reads(at: number): number[];
+  /** One trace with its waterfall, built now. */
+  record(at: number): TraceRecord;
 }
+
+/** What the index reads of a span. */
+export type IndexedSpan = Pick<RawSpan, 'spanId' | 'name' | 'component' | 'service' | 'attributes'>;
 
 /** Takes the bytes of a file of traces in pieces, and parses each line when it is whole. */
 export class TraceCollector {
@@ -273,7 +286,8 @@ const PIECE = 1024 * 1024;
 
 /** Every trace of a file whose bytes are all here. */
 export function parseTracesOtlp(bytes: Uint8Array): TraceRecord[] {
-  return [...collectTraces(bytes).records()];
+  const traces = collectTraces(bytes);
+  return Array.from({ length: traces.length }, (_, at) => traces.record(at));
 }
 
 /** The same, with the traces left to build. */
@@ -326,23 +340,17 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
     }
   }
 
-  // Compute global earliest start time across all traces.
-  let globalMinStart: bigint | null = null;
-  for (const spans of byTrace.values()) {
-    for (const sp of spans) {
-      if (globalMinStart === null || sp.start < globalMinStart) globalMinStart = sp.start;
-    }
-  }
-  const bundleStart = globalMinStart ?? 0n;
-
   // The order of the list: by the start of the first root, then by id.
   const order = [...byTrace].map(([traceId, spans]) => ({ traceId, spans, rootStart: rootStartOf(spans) }));
   order.sort((a, b) =>
     a.rootStart < b.rootStart ? -1 : a.rootStart > b.rootStart ? 1 : a.traceId.localeCompare(b.traceId),
   );
 
-  // Build the ordered waterfall of one trace.
-  const build = (traceId: string, rawSpans: readonly RawSpan[]): TraceRecord => {
+  // The clock starts with the first flow, as `start_ms` of tabular.md section 2 does
+  const firstFlow = (order.find((t) => !sharedTraces.has(t.traceId)) ?? order[0])?.rootStart ?? 0n;
+
+  // The ordered waterfall of one trace.
+  const build = (traceId: string, rawSpans: readonly RawSpan[]): TraceSpan[] => {
     const idsInTrace = new Set(rawSpans.map((s) => s.spanId));
     const sortedByStart = [...rawSpans].sort((a, b) =>
       a.start < b.start ? -1 : a.start > b.start ? 1 : a.spanId.localeCompare(b.spanId),
@@ -363,13 +371,7 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
       }
     }
 
-    let traceStart = sortedByStart[0]!.start;
-    let traceEnd = sortedByStart[0]!.end;
-    for (const sp of sortedByStart) {
-      if (sp.start < traceStart) traceStart = sp.start;
-      if (sp.end > traceEnd) traceEnd = sp.end;
-    }
-    const primaryRoot = roots[0] ?? sortedByStart[0]!;
+    const traceStart = sortedByStart[0]!.start;
 
     // Pre-order DFS traversal with cycle guard so even malformed parent cycles never loop.
     const ordered: Array<{ raw: RawSpan; depth: number }> = [];
@@ -387,12 +389,7 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
       if (!visited.has(leftover.spanId)) visit(leftover, 0);
     }
 
-    let errorCount = 0;
-    let outgoingLinkCount = 0;
-    let incomingLinkCount = 0;
-
-    const traceSpans: TraceSpan[] = ordered.map(({ raw, depth }) => {
-      if (raw.statusCode === 2) errorCount++;
+    return ordered.map(({ raw, depth }) => {
       const links: SpanLink[] = raw.links.map((lnk) => {
         const target = spanLookup.get(`${lnk.traceId}:${lnk.spanId}`);
         const targetKind: SpanLink['targetKind'] = !target
@@ -411,8 +408,6 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
         };
       });
       const backLinks = backLinksByTarget.get(`${traceId}:${raw.spanId}`) ?? [];
-      outgoingLinkCount += links.length;
-      incomingLinkCount += backLinks.length;
 
       const events: SpanEvent[] = raw.events.map((ev) => ({
         name: ev.name,
@@ -441,39 +436,75 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
         backLinks,
       };
     });
+  };
 
+  // The row of one trace: the same figures as its waterfall gives, without building it.
+  const summarise = (traceId: string, all: readonly RawSpan[], rootStart: bigint): TraceSummary => {
+    const ids = new Set<string>();
+    const spans = all.filter((s) => !ids.has(s.spanId) && ids.add(s.spanId));
+    let root: RawSpan | null = null;
+    let start = spans[0]!.start;
+    let end = spans[0]!.end;
+    let errorCount = 0;
+    let outgoingLinkCount = 0;
+    let incomingLinkCount = 0;
+    for (const sp of spans) {
+      if (sp.start < start) start = sp.start;
+      if (sp.end > end) end = sp.end;
+      if (sp.statusCode === 2) errorCount++;
+      outgoingLinkCount += sp.links.length;
+      incomingLinkCount += backLinksByTarget.get(`${traceId}:${sp.spanId}`)?.length ?? 0;
+      const isFirst = sp.start === rootStart && (root === null || sp.spanId.localeCompare(root.spanId) < 0);
+      if (isFirst && (isRoot(sp, ids) || !spans.some((s) => isRoot(s, ids)))) root = sp;
+    }
     return {
       traceId,
       kind: sharedTraces.has(traceId) ? 'shared' : 'flow',
-      rootSpanName: primaryRoot.name,
-      rootService: primaryRoot.service,
-      rootComponent: primaryRoot.component,
-      startNano: traceStart.toString(),
-      endNano: traceEnd.toString(),
-      bundleOffsetMs: Math.max(0, nanoDiffMs(traceStart, bundleStart)),
-      durationMs: Math.max(0, nanoDiffMs(traceEnd, traceStart)),
-      spanCount: traceSpans.length,
+      rootSpanName: root!.name,
+      rootService: root!.service,
+      rootComponent: root!.component,
+      startNano: start.toString(),
+      endNano: end.toString(),
+      startMs: wholeMs(rootStart - firstFlow),
+      durationMs: Math.max(0, nanoDiffMs(end, start)),
+      spanCount: spans.length,
       errorCount,
       outgoingLinkCount,
       incomingLinkCount,
-      spans: traceSpans,
     };
   };
 
+  const places = new Map(order.map((t, at) => [t.traceId, at]));
+  const row = (at: number) => summarise(order[at]!.traceId, order[at]!.spans, order[at]!.rootStart);
   return {
     flowCount: byTrace.size - sharedTraces.size,
     sharedRunCount: sharedTraces.size,
     spanCount,
-    *records() {
-      for (const { traceId, spans } of order) yield build(traceId, spans);
+    length: order.length,
+    placeOf: (traceId) => places.get(traceId),
+    row,
+    spans: (at) => order[at]!.spans,
+    reads: (at) => {
+      const { traceId, spans } = order[at]!;
+      const links = spans.flatMap((s) => s.links).filter((l) => l.traceId !== traceId && spanLookup.has(`${l.traceId}:${l.spanId}`));
+      return [...new Set(links.map((l) => places.get(l.traceId)!))];
     },
+    record: (at) => ({ ...row(at), spans: build(order[at]!.traceId, order[at]!.spans) }),
   };
 }
+
+/** Whole milliseconds, rounded down, also below 0. */
+function wholeMs(nanos: bigint): number {
+  const ms = nanos / 1_000_000n;
+  return Number(ms * 1_000_000n > nanos ? ms - 1n : ms);
+}
+
+const isRoot = (s: RawSpan, ids: ReadonlySet<string>): boolean =>
+  !s.parentSpanId || !ids.has(s.parentSpanId) || s.parentSpanId === s.spanId;
 
 /** The start of the first span without a parent in its trace, or of the first span when every one has a parent. */
 function rootStartOf(spans: readonly RawSpan[]): bigint {
   const ids = new Set(spans.map((s) => s.spanId));
-  const isRoot = (s: RawSpan) => !s.parentSpanId || !ids.has(s.parentSpanId) || s.parentSpanId === s.spanId;
-  const roots = spans.filter(isRoot);
+  const roots = spans.filter((s) => isRoot(s, ids));
   return (roots.length > 0 ? roots : spans).reduce((first, s) => (s.start < first ? s.start : first), (roots[0] ?? spans[0]!).start);
 }

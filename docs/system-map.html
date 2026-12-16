@@ -113,8 +113,8 @@
    THE DATA. Edit here. Text may hold <code>…</code>. Ids are free words; flows refer to them.
    ============================================================================================ */
 const MAP = {
-  asOf: '2026-12-14',
-  commit: 'v2.3.0',
+  asOf: '2026-12-16',
+  commit: 'v2.3.0 + 8e3d172',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -154,13 +154,18 @@ const MAP = {
         ] },
       ] },
 
+      { id: 'rpfcol', kind: 'col', children: [
       { id: 'rpf', title: 'Rootproof', note: 'the judge · <code>rootproof/</code>', grid: true, children: [
-        { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, table, baseline, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap'] },
+        { id: 'rpf-core', title: 'Pure core', sub: '<code>src/core/</code>: no Node, no clock', items: ['Archive reader under fixed limits', 'Blind folder, table, baseline, scorer, Wilson intervals', 'Canonical JSON (RFC 8785), SHA-256', 'Compare: tiers where intervals overlap; on the path, neither end better'] },
         { id: 'rpf-cli', title: 'Command line', sub: '<code>src/cli/</code>, <code>bin/shell.mjs</code>', items: ['<code>list</code>, <code>prepare</code>, <code>baseline</code>, <code>score</code>, <code>compare</code>, <code>inspect</code>, <code>validate</code>', 'Only <code>shell.mjs</code> touches files', 'Built as one file, <code>rootproof.mjs</code>'] },
         { id: 'blind', title: 'Blind folder', sub: 'from <code>prepare</code>', items: ['<code>cases/&lt;bundle_id&gt;/</code>: traces, the same as a table, and <code>query.json</code>', '<code>blind-index.json</code>; no key, no file name that tells'] },
         { id: 'card', title: 'Scorecard', sub: 'from <code>score</code>', items: ['JSON and Markdown, the same bytes anywhere', 'AC@1, AC@3, MRR, misled, false alarms, each with its interval'] },
-        { id: 'cmp', title: 'Comparison', sub: 'from <code>compare</code>', items: ['Same rules, same set, or refused', 'Tiers, no rank, no winner'] },
+        { id: 'cmp', title: 'Comparison', sub: 'from <code>compare</code>', items: ['Same rules, same set, or refused', 'Tiers, no rank, no winner; none on the path'] },
         { id: 'rpf-app', status: 'planned', tag: 'step 5', title: 'Rootproof app', items: ['The same core in a browser worker', 'Scorecards side by side'] },
+      ] },
+      { id: 'gardenz', title: 'Viewer', note: 'the browser, nothing sent', children: [
+        { id: 'garden', tag: 'step 3', title: 'Rootgarden', sub: '<code>rootgarden/</code>, version 0.1', items: ['A bundle, checked by Rootproof\'s reader, or a loose trace file, unsealed', 'Traces as a list and a waterfall; filters answered by the worker from an index', 'The key hidden until asked for; an answer classed by Rootproof\'s scoring code', 'A folder and its scorecard: a case opens with its answer; held out, no key is read'] },
+      ] },
       ] },
 
       { id: 'right', kind: 'col', children: [
@@ -171,8 +176,7 @@ const MAP = {
           { id: 'ord', status: 'external', title: 'Trace gateway', sub: 'an OpenTelemetry Collector on this computer', items: ['Takes the traces by Send, as OTLP/JSON', 'Rootlab imports nothing from it'] },
         ] },
         { id: 'nextz', title: 'Next', children: [
-          { id: 'garden', tag: 'step 3', title: 'Rootgarden', sub: '<code>rootgarden/</code>, version 0.1', items: ['Open a bundle in the browser, checked with Rootproof\'s archive reader', 'A loose file of traces, read as a stream and marked unsealed, with no key', 'Traces as a list and a waterfall; span links both ways', 'The key hidden until asked for; an answer beside it, each suspect classed by Rootproof\'s scoring code', 'Planned: logs, metrics, scorecards'] },
-          { id: 'results', tag: 'steps 6, 7', title: 'Public results, real traces', sub: '<code>results/</code>, <code>docs/board.html</code>', items: ['The board for <code>rootplant-dev-v3</code>, with <code>rootplant-dev-v2</code> below, each with its fixed sample: five methods, tiers, the runs to make them again', 'Planned: real traces with a cause people reviewed'] },
+          { id: 'results', tag: 'steps 6, 7', title: 'Public results, real traces', sub: '<code>results/</code>, <code>docs/board.html</code>', items: ['Boards for <code>rootplant-dev-v3</code> and <code>-v2</code>, each on its fixed sample: five methods, tiers, the runs to make them again', 'Planned: real traces with a cause people reviewed'] },
         ] },
       ] },
     ] },
@@ -201,6 +205,7 @@ const MAP = {
     { n: 16, from: 'rp@top',    to: 'gh@top',    kind: 'build',   label: 'Release', detail: 'A tag <code>vX.Y.Z</code> builds the one-file command; the owner attaches it with its SHA-256.' },
     { n: 17, at: 0.5, from: 'gh@bottom', to: 'vercel@top', kind: 'build',  label: 'Deploy', detail: 'Each change on <code>main</code> builds the app; each pull request gets a preview.' },
     { n: 18, from: 'bundle@bottom', to: 'garden@left', kind: 'people', label: 'Look', detail: 'Rootgarden opens a bundle, or a loose file of traces marked unsealed, in the browser and shows its traces, and on request its answer key and a tool\'s answer. Nothing leaves the computer.' },
+    { n: 19, from: 'card@right', to: 'garden@right', kind: 'score', label: 'Cases', detail: 'Rootgarden opens a folder of bundles, answers and a scorecard, lists the cases by bundle id and opens the one asked for with the answer that was scored.' },
   ],
 
   registers: [
@@ -209,7 +214,7 @@ const MAP = {
       ['rootlab scenario', 'Writes a scenario from flags'],
       ['rootlab generate', 'One bundle; <code>--twin</code> adds the counterfactual run'],
       ['rootlab suite', 'Many bundles: templates × faults × seeds × sizes'],
-      ['rootlab validate', 'Bundles at levels 1 and 2; answers, scorecards, comparisons by schema'],
+      ['rootlab validate', 'Bundles at levels 1 and 2; answers, scorecards, comparisons by schema; says whether a key is sound, and what it holds only with <code>--show-key</code>'],
       ['rootlab schema', 'Prints a published schema'],
       ['rootlab prepare', 'Bundles in, a blind folder out'],
       ['rootlab baseline', 'A blind folder in, the answers of the reference baseline out'],
@@ -223,7 +228,7 @@ const MAP = {
       ['Scoring rules', '0.3', '<code>scoring.md</code>; below 1.0 a rule may still change'],
       ['Answer', '0.1', '<code>answer.schema.json</code>'],
       ['Scorecard', '0.1', '<code>scorecard.schema.json</code>'],
-      ['Comparison', '0.1', '<code>comparison.schema.json</code>'],
+      ['Comparison', '0.2', '<code>comparison.schema.json</code>; 0.2 ranks neither end of on the path, and 0.1 still validates'],
       ['Table', '0.2', '<code>tabular.schema.json</code>, rules in <code>tabular.md</code>; 0.2 adds the start of each row'],
       ['Blind folder', '0.1', 'in <code>query.json</code> and <code>blind-index.json</code>'],
       ['Bundle', '0.3', '<code>bundle-format.md</code> (<code>manifest_version</code>), ground truth, bundle index; plain OpenTelemetry, no vendor profile'],
@@ -244,7 +249,7 @@ const MAP = {
       ['History', 'Every commit signed and signed off'],
       ['Python adapter', 'Its tests with the pinned packages, on <code>ubuntu-24.04</code>, when <code>adapters/python/</code>, <code>schema/</code> or its workflow changes'],
       ['Rootgarden', 'Its audit, typecheck, file checks, tests, build and browser test under the security headers, when <code>rootgarden/</code>, <code>rootproof/src/core/</code>, <code>schema/</code> or its workflow changes'],
-      ['From the root', '<code>npm run verify</code> runs check:repo and both folders\' checks, tests and builds; <code>verify:fast</code> leaves out the builds and the browser test'],
+      ['From the root', '<code>npm run verify</code> runs check:repo and the folders\' checks, tests and builds, and Rootgarden\'s filters against reference scripts (<code>npm run oracle</code>); <code>verify:fast</code> leaves out the builds and the browser test'],
     ] },
     { title: 'Versions and releases', cols: ['What', 'How'], rows: [
       ['A release', 'A signed tag <code>vX.Y.Z</code> on <code>main</code>, placed by the owner; a release of all of Rootlab'],
@@ -292,7 +297,7 @@ const MAP = {
     ] },
     { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
       ['2', 'A published set with the baseline\'s scorecard to read every score against'],
-      ['3', 'Rootgarden beyond 0.1: logs and metrics, scorecards, help and guides'],
+      ['3', 'Rootgarden: logs and metrics beside the traces, help and guides'],
       ['4', 'Adapters for observability platforms: Langfuse first, then Grafana and Datadog'],
       ['5', 'The Rootproof app in a browser'],
       ['6', 'Public results that anyone can make again'],

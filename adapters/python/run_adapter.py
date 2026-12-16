@@ -841,10 +841,11 @@ class Worker:
 
 
 def list_cases(blind: Path) -> list[Path]:
+    """The folders of the cases. One without query.json is none: a run before may have left it empty."""
     cases = blind / "cases"
     if not cases.is_dir():
         raise SystemExit(f"error: {cases} is not a folder")
-    return sorted(p for p in cases.iterdir() if p.is_dir() and BUNDLE_ID.match(p.name))
+    return sorted(p for p in cases.iterdir() if BUNDLE_ID.match(p.name) and (p / "query.json").is_file())
 
 
 def write_answer(out: Path, answer: dict) -> None:

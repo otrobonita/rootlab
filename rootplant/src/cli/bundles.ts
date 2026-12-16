@@ -28,6 +28,7 @@ export const GENERATE_FLAGS: FlagTable = {
 
 export const VALIDATE_FLAGS: FlagTable = {
   level: { kind: 'string', value: '<1|2>', help: 'Check up to this level: 1 is OTLP validity, 2 (default) adds the compatibility profile.' },
+  'show-key': { kind: 'boolean', help: 'Also show what the checks say of the answer key and the scenario. That gives parts of the answer away.' },
   ...COMMON_FLAGS,
 };
 
@@ -57,6 +58,25 @@ const findingRows = (findings: ValidationFinding[]): FindingRow[] =>
 const count = (rows: FindingRow[], severity: string): number => rows.filter((r) => r.severity === severity).length;
 const findingLines = (rows: FindingRow[]): string[] => rows.map((r) => `  ${r.severity} ${r.rule} ${r.file}${r.pointer === '/' ? '' : ` ${r.pointer}`}: ${r.message}`);
 const size = (bytes: number): string => (bytes < 1e6 ? `${(bytes / 1e3).toFixed(1)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
+
+const KEY_FAILS = 'The answer key or the scenario does not pass its checks. --show-key says why, and gives parts of the answer away.';
+
+/**
+ * The findings without what they say of the answer key (RP-CLI-041). Its errors become one, in the same words whatever is
+ * wrong, since a broken bundle has to fail. Its warnings are left out: that they are there, and how many, tells that there is
+ * a cause. `validate` says so in the same words, whether there were any or not.
+ */
+function withoutKey(findings: ValidationFinding[]): ValidationFinding[] {
+  const rest = findings.filter((f) => !f.ofKey);
+  const broken = findings.find((f) => f.ofKey && f.severity === 'error');
+  if (!broken) return rest;
+  return [...rest, { ruleId: 'L2-001', profile: 'L2', profileVersion: '0.1', severity: 'error', location: { file: 'ground-truth.json', pointer: '/' }, message: KEY_FAILS }];
+}
+
+const statusOf = (rows: FindingRow[], level: string): 'pass' | 'warn' | 'fail' => {
+  const at = rows.filter((r) => r.level === level);
+  return count(at, 'error') > 0 ? 'fail' : count(at, 'warning') > 0 ? 'warn' : 'pass';
+};
 
 /**
  * One bundle from a scenario, as the page makes it: generated, validated, then with the chosen trace formats added. The
@@ -147,7 +167,7 @@ interface IndexProblem {
  * A bundle folder against its index (cli-spec section 4.6): the index holds to its schema, every bundle it names is there
  * with the bytes it says, and no bundle is there that it does not name.
  */
-function checkIndex(folder: string, names: string[], io: CliIo): { zips: string[]; problems: IndexProblem[]; index: { version?: string; bundles: number; skipped: number } | null } {
+function checkIndex(folder: string, names: string[], io: CliIo, showKey: boolean): { zips: string[]; problems: IndexProblem[]; index: { version?: string; bundles: number; skipped: number } | null } {
   const zipsThere = names.filter((n) => n.endsWith('.zip')).sort();
   const at = (problem: string, file = 'index.json'): IndexProblem => ({ file, problem });
   if (!names.includes('index.json')) return { zips: zipsThere, problems: [at('The folder has no index.json: it is not a bundle folder, or the run that made it did not finish.')], index: null };
@@ -156,7 +176,7 @@ function checkIndex(folder: string, names: string[], io: CliIo): { zips: string[
     index = JSON.parse(io.readFile(joinPath(folder, 'index.json')));
   } catch (err) {
     if (err instanceof CliError) throw err;
-    return { zips: zipsThere, problems: [at(`index.json is not JSON: ${(err as Error).message}`)], index: null };
+    return { zips: zipsThere, problems: [at(showKey ? `index.json is not JSON: ${(err as Error).message}` : 'index.json is not JSON.')], index: null };
   }
   const major = typeof (index as { index_version?: unknown })?.index_version === 'string' ? (index as { index_version: string }).index_version.split('.')[0] : null;
   if (major !== null && major !== '1') return { zips: zipsThere, problems: [at(`index.json has index_version ${(index as { index_version: string }).index_version}, which this version does not read (CLI-053).`)], index: null };
@@ -182,22 +202,24 @@ export function validateCommand(argv: readonly string[], io: CliIo): Done {
   const { positionals, flags } = parseFlags(argv, VALIDATE_FLAGS);
   if (positionals.length === 0) throw new CliError('usage', 'Give the zip of a bundle, several, or a bundle folder.');
   const level = oneOf('level', (flags.level as string | undefined) ?? '2', ['1', '2'] as const);
+  const showKey = flags['show-key'] === true;
   const folderNames = positionals.length === 1 ? io.listFolder(positionals[0]) : null;
   if (positionals.length > 1 && positionals.some((p) => io.listFolder(p) !== null)) throw new CliError('usage', 'Give one bundle folder, or zips, not both.');
-  const folder = folderNames ? checkIndex(positionals[0], folderNames, io) : null;
+  const folder = folderNames ? checkIndex(positionals[0], folderNames, io, showKey) : null;
   const paths = folder ? folder.zips.map((zip) => joinPath(positionals[0], zip)) : positionals;
   const bundles = paths.map((path) => {
     const bytes = io.readBytes(path);
     const report = validateZipBytes(bytes);
-    const findings = findingRows(report.findings.filter((f) => level === '2' || f.profile === 'L1'));
+    const told = showKey ? report.findings : withoutKey(report.findings);
+    const findings = findingRows(told.filter((f) => level === '2' || f.profile === 'L1'));
     const errors = count(findings, 'error');
     return {
       file: baseName(path),
       sha256: sha256Hex(bytes),
       bytes: bytes.length,
       valid: errors === 0,
-      level_1: report.l1Status,
-      ...(level === '2' ? { level_2: report.l2Status } : {}),
+      level_1: statusOf(findings, 'L1'),
+      ...(level === '2' ? { level_2: statusOf(findings, 'L2') } : {}),
       errors,
       warnings: count(findings, 'warning'),
       findings,
@@ -208,12 +230,13 @@ export function validateCommand(argv: readonly string[], io: CliIo): Done {
   const plain = [
     ...bundles.flatMap((b) => [`${b.file}  ${b.valid ? 'valid' : 'NOT VALID'}  level 1 ${b.level_1}${b.level_2 ? `, level 2 ${b.level_2}` : ''}  ${b.errors} errors, ${b.warnings} warnings`, ...findingLines(b.findings)]),
     ...(folder ? [`index.json  ${problems.length === 0 ? `agrees with the ${bundles.length} bundles in the folder` : 'DOES NOT AGREE with the folder'}`, ...problems.map((p) => `  ${p.file}: ${p.problem}`)] : []),
+    ...(level === '2' && !showKey ? ['Warnings about the answer key are left out, if there are any. --show-key shows them.'] : []),
     '',
   ].join('\n');
   const wrong = [...bad.map((b) => b.file), ...(problems.length ? ['index.json'] : [])];
   return {
     plain,
-    json: { level: Number(level), ...(folder ? { index: { ...folder.index, agrees: problems.length === 0, problems } } : {}), bundles },
+    json: { level: Number(level), answer_key: showKey ? 'shown' : 'hidden', ...(folder ? { index: { ...folder.index, agrees: problems.length === 0, problems } } : {}), bundles },
     ...(wrong.length ? { failure: { code: 'invalid_bundle' as const, message: `${wrong.length > 4 ? `${wrong.length} files do` : `${wrong.join(', ')} ${wrong.length === 1 ? 'does' : 'do'}`} not pass validation.` } } : {}),
   };
 }

@@ -78,10 +78,7 @@ Higher is better. Tiers from the better end:
 
 ## On the path
 
-Higher is better. Tiers from the better end:
-
-- rootproof-baseline-rank-corr 2.2.0, scipy 1.15.3 via rootproof-python-adapter 0.1.0 (overlapping)
-- causal-learn 0.1.4.8 via rootproof-python-adapter 0.1.0, dowhy 0.14 via rootproof-python-adapter 0.1.0, econml 0.17.1 via rootproof-python-adapter 0.1.0 (overlapping)
+Neither end is better, so there are no tiers: it says where a tool points when it does not name the cause.
 
 | Scorecard | Share (count) [95 % Wilson] |
 |---|---|

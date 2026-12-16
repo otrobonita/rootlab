@@ -15,6 +15,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SCHEMAS = [
   { schema: '../schema/ground-truth.schema.json', out: 'src/generated/ground-truth-schema.validate.js' },
   { schema: '../schema/answer.schema.json', out: 'src/generated/answer-schema.validate.js' },
+  { schema: '../schema/scorecard.schema.json', out: 'src/generated/scorecard-schema.validate.js' },
+  { schema: '../schema/bundle-index.schema.json', out: 'src/generated/bundle-index-schema.validate.js' },
 ];
 
 const HEADER = (schema) =>
