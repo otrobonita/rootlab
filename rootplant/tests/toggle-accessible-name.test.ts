@@ -27,4 +27,20 @@ describe('toggle accessible names', () => {
     expect(sw.hasAttribute('aria-label')).toBe(false);
     expect(sw.textContent).toContain('MODE: BLIND');
   });
+
+  it('createSafetyCoverModeSwitch: the cover button is named by its visible text in both states', () => {
+    for (const coverOpen of [false, true]) {
+      const el = createSafetyCoverModeSwitch({
+        mode: 'blind',
+        coverOpen,
+        onToggleCover: () => {},
+        onChangeMode: () => {},
+      });
+      const btn = el.querySelector<HTMLButtonElement>('.rp-safety-cover-btn')!;
+      const visible = coverOpen ? 'SAFETY COVER OPEN (CLOSE)' : 'LIFT SAFETY COVER';
+      expect(btn.hasAttribute('aria-label')).toBe(false);
+      expect(btn.textContent!.startsWith(visible)).toBe(true);
+      expect(btn.getAttribute('aria-expanded')).toBe(String(coverOpen));
+    }
+  });
 });
