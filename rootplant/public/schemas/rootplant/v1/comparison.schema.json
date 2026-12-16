@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["comparison_version", "scoring_version", "bundles_sha256", "dataset", "generator_versions", "scorecards", "mrr", "figures", "versions"],
   "properties": {
-    "comparison_version": { "const": "0.1" },
+    "comparison_version": { "enum": ["0.1", "0.2"], "description": "0.2 is what is written now: on_the_path has neither end better and no tiers. In 0.1 it said higher." },
     "scoring_version": {
       "const": "0.3",
       "description": "The version of scoring.md every scorecard compared was scored by. Scorecards of different versions are never compared."
@@ -157,7 +157,10 @@
       "additionalProperties": false,
       "required": ["better", "shares", "tiers"],
       "properties": {
-        "better": { "enum": ["higher", "lower"], "description": "Which end of the figure is better." },
+        "better": {
+          "enum": ["higher", "lower", "neither"],
+          "description": "Which end of the figure is better. Neither, for on_the_path: a tool that names the cause first has 0 there, and so has one that names nothing of the key."
+        },
         "shares": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/Share" },
@@ -165,7 +168,7 @@
         },
         "tiers": {
           "type": "array",
-          "description": "From the better end. A scorecard with no figure is in no tier.",
+          "description": "From the better end. A scorecard with no figure is in no tier, and a figure where neither end is better has no tiers.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -185,7 +188,9 @@
             }
           }
         }
-      }
+      },
+      "if": { "properties": { "better": { "const": "neither" } } },
+      "then": { "properties": { "tiers": { "maxItems": 0 } } }
     },
     "Delta": { "type": ["number", "null"], "minimum": -1, "maximum": 1 }
   }

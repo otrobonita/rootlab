@@ -58,6 +58,34 @@ describe('compare', () => {
     for (const text of [json, markdown]) expect(text).not.toMatch(/rank|winner|best|#1|1st/i);
   });
 
+  it('puts no end of "on the path" first: a tool that always names the cause has 0 there (RF-011)', () => {
+    // every first suspect is the cause, against every first suspect a hop of the path
+    const perfect = scorecard({ name: 'perfect', version: '1' });
+    const near = structuredClone(scorecard({ name: 'near', version: '1' }));
+    near.totals.with_cause.ac_at_1 = share(0, 8);
+    near.totals.with_cause.on_the_path = share(8, 8);
+    const { comparison, markdown } = compare([{ file: 'a.json', value: perfect }, { file: 'b.json', value: near }], validators);
+    expect(comparison.comparison_version).toBe('0.2');
+    expect(comparison.figures.ac_at_1.tiers.map((t) => t.labels)).toEqual([['perfect 1'], ['near 1']]);
+    expect(comparison.figures.on_the_path).toMatchObject({ better: 'neither', tiers: [] });
+    expect(comparison.figures.on_the_path.shares['near 1']).toMatchObject({ share: 1 });
+    const section = markdown.split('## ').find((part) => part.startsWith('On the path'))!;
+    expect(section).toContain('Neither end is better');
+    expect(section).not.toMatch(/Tiers from|- perfect/);
+    expect(section).toContain('| near 1 | 1.0000 (8 of 8)');
+  });
+
+  it('still takes a comparison of version 0.1, and no direction that is none', () => {
+    const a = scorecard({ name: 'tool-a', version: '1.0' });
+    const { comparison } = compare([{ file: 'a.json', value: a }, { file: 'b.json', value: a }], validators);
+    const old = structuredClone(comparison) as unknown as { comparison_version: string; figures: Record<string, { better: string; tiers: unknown[] }> };
+    old.comparison_version = '0.1';
+    old.figures.on_the_path = { ...old.figures.on_the_path!, better: 'higher', tiers: [{ labels: ['tool-a 1.0', 'tool-a 1.0 (2)'], overlapping: true }] };
+    expect(validators.comparison(old)).toBe(true);
+    old.figures.on_the_path!.better = 'neither';
+    expect(validators.comparison(old), 'a figure where neither end is better has no tiers').toBe(false);
+  });
+
   it('joins tools into a tier through a third tool, and keeps apart those that do not overlap', () => {
     const s = (k: number, n: number) => share(k, n);
     // A [0.00, 0.16], B [0.12, 0.46] overlaps both, C [0.40, 0.80]: one tier through B; D [0.86, 1] apart

@@ -15,8 +15,19 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **The comparison, `comparison_version` 0.2** (`schema/comparison.schema.json`). `on_the_path` has `better: "neither"` and no
+  tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
+  and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new
+  word. The comparisons in `results/` are made again. No scorecard and no score changes.
+
 ### Tools
 
+- **Fixed: `rootlab prepare --force` leaves no empty folder** of a case of the set before, which the Python adapter answered with
+  an error. The adapter also passes over a folder without `query.json`.
+- **Fixed: a held-out run no longer names a bundle that cannot be read.** The error of `score` and `prepare` held the path of the
+  file, and a plain file name tells the fault.
 - **Fixed: Rootgarden and `rootlab inspect` read an answer about another outcome as the scorer does:** as an error. Both could
   show rank 1 for an answer that scores nothing. `inspect --json` gains `other_outcome` and `target_outcome` of the answer, and
   the class of a suspect is `null` when the answer is not scored. No score changes: `rootlab score` had it right.
