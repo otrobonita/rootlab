@@ -24,6 +24,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **New: Rootgarden opens folders and scorecards** (RG-002, RG-016, RG-017): bundles with their answers and scorecards, or a blind
+  folder. With a scorecard it shows the totals and a line for each case, and a line opens the bundle with the answer that was
+  scored. A held-out folder says so on every view, and nothing of an answer key in it is read.
 - **Fixed: `rootlab prepare --force` leaves no empty folder** of a case of the set before, which the Python adapter answered with
   an error. The adapter also passes over a folder without `query.json`.
 - **Fixed: a held-out run no longer names a bundle that cannot be read.** The error of `score` and `prepare` held the path of the

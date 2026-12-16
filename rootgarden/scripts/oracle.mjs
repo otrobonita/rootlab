@@ -4,6 +4,7 @@
 //   RG-ACC-012 time       the flows a filter on time keeps are the rows that `start_ms` in `tabular.json` selects
 //   RG-ACC-013 attribute  the traces a filter on an attribute keeps are those of the brute force over `traces.otlp.json`
 //   RG-012 text           the same for text and for the affected traces of the key
+//   RG-ACC-010 scorecard  every row of the baseline's scorecard opens its bundle and the baseline's answer, which reads as the row
 //   RG-015 answer         an answer reads against the key as its row in the scorecard of `rootlab score` does
 // `tabular.json` is made by `rootlab prepare`, and the brute force is `reference-oracle.mjs`; neither shares code with
 // Rootgarden. Which attributes there are is read from `traces.otlp.json` too, so one that the index forgets is found.
@@ -25,7 +26,7 @@ const text = (bytes) => new TextDecoder().decode(bytes);
 
 const ANY_TRACE = { kind: 'all', text: '', attributes: [], fromMs: null, toMs: null, outcome: false };
 const checks = Object.fromEntries(
-  ['RG-ACC-012 outcome', 'RG-ACC-012 time', 'RG-ACC-013 attribute', 'RG-012 text', 'RG-015 answer'].map((name) => [name, { queries: 0, kept: 0, telling: 0, problems: [] }]),
+  ['RG-ACC-012 outcome', 'RG-ACC-012 time', 'RG-ACC-013 attribute', 'RG-012 text', 'RG-015 answer', 'RG-ACC-010 scorecard'].map((name) => [name, { queries: 0, kept: 0, telling: 0, problems: [] }]),
 );
 let bundles = 0;
 
@@ -62,9 +63,11 @@ try {
   const files = readdirSync(folder).filter((f) => f.endsWith('.zip')).sort();
   const entry = (file, name) => text(unzipSync(new Uint8Array(readFileSync(path.join(folder, file))), { filter: (f) => f.name === name })[name]);
   const rows = {};
+  const cards = {};
   const score = (kind, answers) => {
     const card = path.join(work, 'cards', String(Object.keys(rows).length));
     rootlab('score', '--bundles', folder, '--answers', answers, '--out', card, '--quiet');
+    cards[kind] = path.join(card, 'scorecard.json');
     rows[kind] = new Map(JSON.parse(readFileSync(path.join(card, 'scorecard.json'), 'utf8')).rows.map((row) => [row.bundle_id, row]));
   };
   for (const kind of Object.keys(ANSWERS)) {
@@ -78,6 +81,38 @@ try {
   }
   rootlab('baseline', '--blind', path.join(work, 'blind'), '--out', path.join(work, 'baseline'), '--quiet');
   score('the baseline', path.join(work, 'baseline'));
+
+  // RG-ACC-010: the folder a person would open, with the bundles, the answers and the scorecard each in a folder of its own
+  const { openCase, openCaseAnswer, openFolder } = await vite.ssrLoadModule('/src/core/open-file.ts');
+  const from = (dir, at) => readdirSync(dir).map((name) => ({ path: `work/${at}/${name}`, file: new Uint8Array(readFileSync(path.join(dir, name))) }));
+  const whole = new BundleSession();
+  const view = await openFolder(whole, 'work', [
+    ...from(folder, 'set').filter((f) => !/\.sha256$/.test(f.path)),
+    ...from(path.join(work, 'baseline'), 'answers'),
+    { path: 'work/card/scorecard.json', file: new Uint8Array(readFileSync(cards['the baseline'])) },
+  ]);
+  const byRow = checks['RG-ACC-010 scorecard'];
+  const told = JSON.stringify(view);
+  for (const file of files) if (told.includes(file)) byRow.problems.push(`${file}  the list names the file`);
+  if (view.cases.length !== rows['the baseline'].size) byRow.problems.push(`${view.cases.length} cases for ${rows['the baseline'].size} rows`);
+  for (const [at, line] of view.cases.entries()) {
+    const row = rows['the baseline'].get(line.bundleId);
+    let opened = null;
+    byRow.queries += 1;
+    byRow.telling += 1;
+    if (row.rank !== null) byRow.kept += 1;
+    try {
+      await openCase(whole, at, { opened: (head) => (opened = head.meta.bundleId), rows: () => {} });
+      const found = await openCaseAnswer(whole, at, view.cardTool);
+      whole.setKeyVisible(true);
+      const { rank, service_rank, first_suspect } = whole.readAnswer();
+      const got = [opened, found.answer.tool.name, rank, service_rank, first_suspect];
+      const wanted = [row.bundle_id, 'rootproof-baseline-rank-corr', row.rank, row.service_rank, row.first_suspect];
+      if (JSON.stringify(got) !== JSON.stringify(wanted)) byRow.problems.push(`${row.file}  ${JSON.stringify(got)}, the row has ${JSON.stringify(wanted)}`);
+    } catch (err) {
+      byRow.problems.push(`${row.file}  ${err.message}`);
+    }
+  }
 
   for (const file of files) {
     const zip = new Uint8Array(readFileSync(path.join(folder, file)));
@@ -163,7 +198,7 @@ for (const [name, { queries, kept, telling, problems }] of Object.entries(checks
   // a check that asked nothing, or only what keeps every trace or none, has shown nothing
   const passed = problems.length === 0 && telling > 0;
   if (!passed) failed += 1;
-  const of = name === 'RG-015 answer' ? ['answers', 'name the cause'] : ['queries', 'traces to keep'];
+  const of = name === 'RG-015 answer' ? ['answers', 'name the cause'] : name === 'RG-ACC-010 scorecard' ? ['rows   ', 'name the cause'] : ['queries', 'traces to keep'];
   console.log(`${passed ? 'PASS' : 'FAIL'}  ${name.padEnd(21)} ${String(queries).padStart(5)} ${of[0]}, ${String(kept).padStart(7)} ${of[1]}${problems.length ? `, ${problems.length} wrong` : ''}`);
   for (const p of problems.slice(0, 3)) console.log(`        ${p.slice(0, 220)}`);
   if (problems.length > 3) console.log(`        and ${problems.length - 3} more`);

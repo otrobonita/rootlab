@@ -1,3 +1,4 @@
+import type { NegativeFigures, Row, WithCauseFigures } from '../../../rootproof/src/core/types.ts';
 import type { AttributeFacet, TraceQuery } from './query.ts';
 
 export interface ManifestFileEntry {
@@ -252,6 +253,7 @@ export interface BundleHead {
 /** A loose file of traces: no manifest to check it against, no answer key and nothing to score (RG-003). */
 export interface LooseHead {
   sealed: false;
+  blind?: undefined;
   meta: {
     fileName: string;
     fileBytes: number;
@@ -261,8 +263,15 @@ export interface LooseHead {
   };
 }
 
+/** A case of a blind folder: the telemetry a tool was given, and no answer key (RG-017). */
+export interface BlindHead {
+  sealed: false;
+  blind: { bundleId: string; targetOutcome: string; heldOut: boolean };
+  meta: LooseHead['meta'];
+}
+
 /** What is known of an opened file before its first trace reaches the page: the counts are of the whole file. */
-export type OpenedHead = BundleHead | LooseHead;
+export type OpenedHead = BundleHead | LooseHead | BlindHead;
 
 export interface BundleViewData extends BundleHead {
   traces: TraceRecord[];
@@ -286,7 +295,55 @@ export interface AnswerReading {
   other_outcome: boolean;
 }
 
+/** A file of a folder, with its path in it. */
+export interface SetFile {
+  path: string;
+  file: Uint8Array | Blob;
+}
+
+/** One line of the list of cases. It names no file: a file name can name the fault (RG-014). */
+export interface CaseRow {
+  bundleId: string | null;
+  hasBundle: boolean;
+  /** The row of the scorecard, when one shows. */
+  verdict: { kind: Row['kind']; rank: number | null; serviceRank: number | null; firstSuspect: Row['first_suspect'] } | null;
+  /** The tools that answered this case, by their place in `tools`. */
+  answers: number[];
+}
+
+export interface CardView {
+  /** Where the scorecard lies in the folder. */
+  label: string;
+  tool: string;
+  adapter: string | null;
+  set: string | null;
+  heldOut: boolean;
+  scoringVersion: string;
+  scorer: string;
+  totals: { with_cause: WithCauseFigures; negative_controls: NegativeFigures };
+  rows: number;
+}
+
+/** What the page holds of an opened folder. */
+export interface SetView {
+  name: string;
+  kind: 'bundles' | 'blind';
+  heldOut: boolean;
+  cases: CaseRow[];
+  tools: Array<{ label: string; adapter: string | null }>;
+  cards: CardView[];
+  /** The scorecard that shows, and the tool it is of when the folder has answers of it. */
+  card: number | null;
+  cardTool: number | null;
+  notes: string[];
+}
+
 export type WorkerRequest =
+  | { id: number; type: 'open_case'; at: number }
+  | { id: number; type: 'open_set'; name: string; files: SetFile[] }
+  | { id: number; type: 'add_card'; fileName: string; file: Uint8Array | Blob }
+  | { id: number; type: 'view_set'; card: number | null }
+  | { id: number; type: 'case_answer'; at: number; tool: number }
   | { id: number; type: 'open'; kind: 'bundle' | 'traces'; fileName: string; input: Uint8Array | Blob }
   | { id: number; type: 'query'; query: TraceQuery }
   | { id: number; type: 'get_trace'; traceId: string }
@@ -295,15 +352,20 @@ export type WorkerRequest =
   | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
+/** What a failed request was about. */
+export type Scope = 'bundle' | 'answer' | 'key' | 'query' | 'set';
+
 export type WorkerResponse =
   | { id: number; type: 'progress'; bytesRead: number }
   | { id: number; type: 'opened'; head: OpenedHead; first: TraceRecord | null }
   | { id: number; type: 'rows'; rows: TraceSummary[] }
   | { id: number; type: 'open_done'; attributes: AttributeFacet[] }
   | { id: number; type: 'matches'; places: Uint32Array }
+  | { id: number; type: 'set'; view: SetView }
+  | { id: number; type: 'case_answer'; found: { fileName: string; answer: ToolAnswer } | null }
   | { id: number; type: 'trace'; trace: TraceRecord }
   | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
   | { id: number; type: 'answer_reading'; reading: AnswerReading | null }
   | { id: number; type: 'answer_cleared' }
-  | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key' | 'query'; code: string; message: string };
+  | { id: number; type: 'error'; scope: Scope; code: string; message: string };

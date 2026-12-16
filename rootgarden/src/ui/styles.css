@@ -359,6 +359,120 @@ input:focus-visible,
   margin-right: 6px;
 }
 
+.rg-held-out {
+  border: 2px solid var(--rp-red-dark);
+}
+
+.rg-cases {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rg-cases > * {
+  margin: 0;
+}
+
+.rg-case-notes {
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+}
+
+.rg-case-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.rg-case-field {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 14rem;
+  max-width: 28rem;
+  min-width: 0;
+  font-size: 0.76rem;
+}
+
+.rg-case-field .rg-field {
+  width: 100%;
+}
+
+.rg-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 6px 14px;
+}
+
+.rg-totals dt {
+  font-family: var(--rp-font-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+}
+
+.rg-totals dd {
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+.rg-case-list {
+  flex: 1;
+  min-height: 12rem;
+  overflow: auto;
+}
+
+.rg-case-list .rg-table {
+  table-layout: auto;
+}
+
+.rg-case-list th,
+.rg-case-list td {
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.rg-case-list [data-case],
+.rg-case-list .rg-badge {
+  white-space: nowrap;
+}
+
+.rg-case-list tr[aria-current='true'] td {
+  background: var(--rp-plate);
+  box-shadow: inset 0 2px 0 var(--rp-border-dark), inset 0 -2px 0 var(--rp-border-dark);
+}
+
+@media (max-width: 1000px) {
+  .rg-cases {
+    overflow-y: auto;
+  }
+
+  .rg-cases > * {
+    flex-shrink: 0;
+  }
+
+  .rg-case-list {
+    flex: none;
+    overflow: visible;
+    overflow-x: auto;
+  }
+}
+
+.rg-trace-row-time {
+  flex-shrink: 0;
+}
+
+.rg-case-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 .rg-empty-drop .rp-btn {
   margin-left: 8px;
 }

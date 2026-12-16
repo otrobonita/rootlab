@@ -10,11 +10,12 @@ import { nameSet, nameSets, rankAnswer } from '../../../rootproof/src/core/name-
 import type { GroundTruth as ScoringKey } from '../../../rootproof/src/core/types.ts';
 import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
+import type { CaseSet } from './case-set.ts';
 import { buildFileOverview } from './overview.ts';
 import type { AttributeFacet, TraceQuery } from './query.ts';
 import { TraceIndex } from './trace-index.ts';
 import { collectTraces, TraceCollector } from './traces.ts';
-import type { AnswerReading, BundleHead, BundleViewData, GroundTruth, LooseHead, Manifest, PublicBundleMeta, ToolAnswer, TraceRecord } from './types.ts';
+import type { AnswerReading, BlindHead, BundleHead, BundleViewData, GroundTruth, LooseHead, Manifest, PublicBundleMeta, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -28,6 +29,8 @@ export class BundleSession {
   private loose = false;
   /** The index of the open file, which holds its traces. */
   private index: TraceIndex | null = null;
+  /** The folder that is open, if one is. A file opened by itself closes it. */
+  set: CaseSet | null = null;
   private readonly limits: ArchiveLimits;
 
   constructor(limits: ArchiveLimits = BROWSER_LIMITS) {
@@ -49,10 +52,14 @@ export class BundleSession {
 
   /**
    * Opens a bundle and leaves its index to build, so that the rows can go out first. Every file has matched
-   * `manifest.json` before this returns: no trace of a bundle that fails a check is ever given (RG-001).
+   * `manifest.json` before this returns: no trace of a bundle that fails a check is ever given (RG-001). `expected` is the
+   * bundle that the file has to be, when a folder says so.
    */
-  readBundle(fileName: string, bytes: Uint8Array): { head: BundleHead; index: TraceIndex } {
+  readBundle(fileName: string, bytes: Uint8Array, expected: string | null = null): { head: BundleHead; index: TraceIndex } {
     const checked = checkBundle(fileName, bytes, this.limits);
+    if (expected !== null && checked.bundleId !== expected) {
+      throw new GardenError('invalid_folder', `the file holds bundle ${checked.bundleId}, and not ${expected} as its name or the scorecard says`);
+    }
     for (const requiredName of REQUIRED_BUNDLE_FILES) {
       if (!checked.files.has(requiredName)) {
         throw new CheckError('invalid_bundle', `required bundle file ${requiredName} is missing`, fileName);
@@ -119,7 +126,8 @@ export class BundleSession {
     fileName: string,
     chunks: AsyncIterable<Uint8Array>,
     onRead: (bytesRead: number) => void = () => {},
-  ): Promise<{ head: LooseHead; index: TraceIndex }> {
+    blind: BlindHead['blind'] | null = null,
+  ): Promise<{ head: LooseHead | BlindHead; index: TraceIndex }> {
     const refuse = (why: string) => new GardenError('invalid_traces', why);
     const collector = new TraceCollector({ label: 'the traces file', refuse });
     const max = this.limits.maxInflatedBytes;
@@ -133,14 +141,16 @@ export class BundleSession {
     const traces = collector.finish();
     if (collector.nothingFound) throw refuse(collector.nothingFound);
 
-    this.bundleId = null;
+    // an answer to a blind case can be looked at, and there is no key to read it against
+    this.bundleId = blind?.bundleId ?? null;
     this.groundTruth = null;
     this.keyVisible = false;
     this.answer = null;
     this.loose = true;
 
     const { flowCount, sharedRunCount, spanCount } = traces;
-    return { head: { sealed: false, meta: { fileName, fileBytes, flowCount, sharedRunCount, spanCount } }, index: (this.index = new TraceIndex(traces)) };
+    const meta = { fileName, fileBytes, flowCount, sharedRunCount, spanCount };
+    return { head: blind ? { sealed: false, blind, meta } : { sealed: false, meta }, index: (this.index = new TraceIndex(traces)) };
   }
 
   private get openIndex(): TraceIndex {
@@ -170,7 +180,7 @@ export class BundleSession {
   }
 
   setKeyVisible(visible: boolean): { visible: boolean; groundTruth: GroundTruth | null } {
-    if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file has no answer key');
+    if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file or a blind case has no answer key');
     if (!this.bundleId || !this.groundTruth) {
       throw new CheckError('invalid_bundle', 'open a bundle first');
     }

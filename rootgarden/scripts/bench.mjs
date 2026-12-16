@@ -126,6 +126,47 @@ async function measure() {
   return out;
 }
 
+/** A scorecard of as many cases as `rootplant-dev-v3` has bundles, for the list of cases. */
+function longScorecard(count) {
+  const share = (k, n) => ({ count: k, total: n, share: Math.round((k / n) * 1e4) / 1e4, wilson_95: [0, 1] });
+  const kinds = [{ rank: 1, service_rank: 1, first_suspect: 'cause' }, { rank: 3, service_rank: 2, first_suspect: 'path' }, { rank: null, service_rank: null, first_suspect: 'other' }, { rank: null, service_rank: null, first_suspect: 'decoy' }];
+  const rows = Array.from({ length: count }, (_, i) => ({ file: `${i}.zip`, bundle_id: i.toString(16).padStart(12, '0'), kind: 'with_cause', negative_arm: null, ...kinds[i % 4] }));
+  const some = share(1, 2);
+  const cause = { n: count, ac_at_1: some, ac_at_3: some, mrr: 0.5, service_ac_at_1: some, service_ac_at_3: some, service_mrr: 0.5, on_the_path: some, misled: some, other: some, nothing_found: some, error: some };
+  return {
+    scorecard_version: '0.1', scoring_version: '0.3', answer_version: '0.1', tool: { name: 'bench', version: '1' }, adapter: null, scorer: { name: 'rootproof', version: 'bench' },
+    bundles_provenance: { bundle_count: count, bundles_sha256: 'a'.repeat(64), generator_versions: [], index_version: null, index_args: null },
+    dataset: { name: null, kind: 'public', fair_test_assumed: true },
+    totals: { with_cause: cause, negative_controls: { all: { n: 0, false_alarms: null, error: null }, by_arm: {} } },
+    unseen_faults: null, splits: { by_template: {}, by_fault_type: {}, by_path_length: {}, by_size: {}, by_noise: {} },
+    issues: { missing_answers: [], invalid_answers: [], ignored_extra_answers: [] }, rows,
+  };
+}
+
+/** Runs in the page: goes through the filters of the list of cases. */
+async function measureCases() {
+  const painted = () =>
+    new Promise((done) =>
+      requestAnimationFrame(() => {
+        const after = new MessageChannel();
+        after.port1.onmessage = done;
+        after.port2.postMessage(0);
+      }),
+    );
+  const out = [];
+  for (let i = 0; i < 90; i++) {
+    const filters = document.querySelectorAll('.rg-cases .rg-filter-bar button');
+    // now and then while the lines of the filter before are still being drawn
+    if (i % 3) for (let n = 0; n < 15; n++) await painted();
+    await painted();
+    const start = performance.now();
+    filters[i % filters.length].click();
+    await painted();
+    out.push(performance.now() - start);
+  }
+  return { 'filter 432 cases': out };
+}
+
 const percentile = (list, share) => [...list].sort((a, b) => a - b)[Math.ceil(list.length * share) - 1];
 const all = {};
 const opened = [];
@@ -143,6 +184,12 @@ try {
     for (const [what, times] of Object.entries(await page.evaluate(measure))) (all[what] ??= []).push(...times);
     await page.close();
   }
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`http://127.0.0.1:${PORT}`);
+  await page.locator('input[type="file"]').last().setInputFiles({ name: 'scorecard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(longScorecard(432))) });
+  await page.getByRole('status').filter({ hasText: '432 cases' }).waitFor({ timeout: 20_000 });
+  Object.assign(all, await page.evaluate(measureCases));
+  await page.close();
 } finally {
   await browser.close();
   preview.kill();
