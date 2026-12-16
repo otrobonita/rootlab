@@ -10,9 +10,12 @@ import { nameSet, nameSets, rankAnswer } from '../../../rootproof/src/core/name-
 import type { GroundTruth as ScoringKey } from '../../../rootproof/src/core/types.ts';
 import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
+import type { CaseSet } from './case-set.ts';
 import { buildFileOverview } from './overview.ts';
-import { parseTracesOtlp } from './traces.ts';
-import type { AnswerReading, BundleViewData, GroundTruth, Manifest, PublicBundleMeta, ToolAnswer } from './types.ts';
+import type { AttributeFacet, TraceQuery } from './query.ts';
+import { TraceIndex } from './trace-index.ts';
+import { collectTraces, TraceCollector } from './traces.ts';
+import type { AnswerReading, BlindHead, BundleHead, BundleViewData, GroundTruth, LooseHead, Manifest, PublicBundleMeta, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -22,14 +25,41 @@ export class BundleSession {
   private groundTruth: GroundTruth | null = null;
   private keyVisible = false;
   private answer: ToolAnswer | null = null;
+  /** A loose file is open, so there is no key to show and nothing to answer (RG-003). */
+  private loose = false;
+  /** The index of the open file, which holds its traces. */
+  private index: TraceIndex | null = null;
+  /** The folder that is open, if one is. A file opened by itself closes it. */
+  set: CaseSet | null = null;
   private readonly limits: ArchiveLimits;
 
   constructor(limits: ArchiveLimits = BROWSER_LIMITS) {
     this.limits = limits;
   }
 
+  /** Refuses an archive over the limit by its size alone, before a byte of it is read (RG-001). */
+  checkArchiveSize(fileName: string, size: number): void {
+    const max = this.limits.maxArchiveBytes;
+    if (size > max) throw new CheckError('invalid_archive', `the archive is ${size} bytes, more than ${max}`, fileName);
+  }
+
+  /** A whole bundle at once. */
   openBundle(fileName: string, bytes: Uint8Array): BundleViewData {
+    const { head, index } = this.readBundle(fileName, bytes);
+    index.build();
+    return { ...head, traces: index.rows(0, index.length).map((row) => index.trace(row.traceId)!) };
+  }
+
+  /**
+   * Opens a bundle and leaves its index to build, so that the rows can go out first. Every file has matched
+   * `manifest.json` before this returns: no trace of a bundle that fails a check is ever given (RG-001). `expected` is the
+   * bundle that the file has to be, when a folder says so.
+   */
+  readBundle(fileName: string, bytes: Uint8Array, expected: string | null = null): { head: BundleHead; index: TraceIndex } {
     const checked = checkBundle(fileName, bytes, this.limits);
+    if (expected !== null && checked.bundleId !== expected) {
+      throw new GardenError('invalid_folder', `the file holds bundle ${checked.bundleId}, and not ${expected} as its name or the scorecard says`);
+    }
     for (const requiredName of REQUIRED_BUNDLE_FILES) {
       if (!checked.files.has(requiredName)) {
         throw new CheckError('invalid_bundle', `required bundle file ${requiredName} is missing`, fileName);
@@ -53,17 +83,8 @@ export class BundleSession {
       throw new CheckError('invalid_bundle', `ground-truth.json failed schema check${where}${detail}`, fileName);
     }
 
-    const traces = parseTracesOtlp(checked.files.get('traces.otlp.json')!);
+    const traces = collectTraces(checked.files.get('traces.otlp.json')!);
     const overview = buildFileOverview(checked);
-
-    let flowCount = 0;
-    let sharedRunCount = 0;
-    let spanCount = 0;
-    for (const t of traces) {
-      if (t.kind === 'shared') sharedRunCount++;
-      else flowCount++;
-      spanCount += t.spanCount;
-    }
 
     const m = checked.manifest as Manifest;
     const meta: PublicBundleMeta = {
@@ -83,20 +104,83 @@ export class BundleSession {
       annotationMode: typeof m.annotation_mode === 'string' ? m.annotation_mode : 'blind',
       generatedAt: typeof m.generated_at === 'string' ? m.generated_at : '',
       manifestSha256: checked.manifestSha256,
-      flowCount,
-      sharedRunCount,
-      spanCount,
+      flowCount: traces.flowCount,
+      sharedRunCount: traces.sharedRunCount,
+      spanCount: traces.spanCount,
     };
 
     this.bundleId = checked.bundleId;
     this.groundTruth = parsedGt as GroundTruth;
     this.keyVisible = false;
     this.answer = null;
+    this.loose = false;
 
-    return { meta, overview, traces };
+    return { head: { sealed: true, meta, overview }, index: (this.index = new TraceIndex(traces)) };
+  }
+
+  /**
+   * Opens a loose file of traces from a stream: each line is parsed as it comes and the file is never held as a whole
+   * (RG-002, RG-004). It may be as large as the files of a bundle may be together, counted while it is read.
+   */
+  async openTraces(
+    fileName: string,
+    chunks: AsyncIterable<Uint8Array>,
+    onRead: (bytesRead: number) => void = () => {},
+    blind: BlindHead['blind'] | null = null,
+  ): Promise<{ head: LooseHead | BlindHead; index: TraceIndex }> {
+    const refuse = (why: string) => new GardenError('invalid_traces', why);
+    const collector = new TraceCollector({ label: 'the traces file', refuse });
+    const max = this.limits.maxInflatedBytes;
+    let fileBytes = 0;
+    for await (const chunk of chunks) {
+      fileBytes += chunk.length;
+      if (fileBytes > max) throw refuse(`the traces file is more than ${max} bytes`);
+      collector.push(chunk);
+      onRead(fileBytes);
+    }
+    const traces = collector.finish();
+    if (collector.nothingFound) throw refuse(collector.nothingFound);
+
+    // an answer to a blind case can be looked at, and there is no key to read it against
+    this.bundleId = blind?.bundleId ?? null;
+    this.groundTruth = null;
+    this.keyVisible = false;
+    this.answer = null;
+    this.loose = true;
+
+    const { flowCount, sharedRunCount, spanCount } = traces;
+    const meta = { fileName, fileBytes, flowCount, sharedRunCount, spanCount };
+    return { head: blind ? { sealed: false, blind, meta } : { sealed: false, meta }, index: (this.index = new TraceIndex(traces)) };
+  }
+
+  private get openIndex(): TraceIndex {
+    if (!this.index) throw new GardenError('invalid_query', 'open a file before filtering its traces');
+    return this.index;
+  }
+
+  /** One trace of the open file with its spans. */
+  trace(traceId: string): TraceRecord {
+    const trace = this.openIndex.trace(traceId);
+    if (!trace) throw new GardenError('invalid_query', 'the open file does not hold this trace');
+    return trace;
+  }
+
+  /** The attributes of the open file that can be filtered on. */
+  attributes(): AttributeFacet[] {
+    return this.openIndex.facets();
+  }
+
+  /** The places in the list of the traces that a query keeps (RG-012). What it asks of the key is refused while it is hidden. */
+  query(query: TraceQuery): Uint32Array {
+    const key = this.keyVisible ? this.groundTruth : null;
+    if (!key && (query.outcome || query.kind === 'affected')) {
+      throw new GardenError('invalid_query', 'this filter is a part of the answer key, which is hidden');
+    }
+    return this.openIndex.match(query, { targetOutcome: key?.target_outcome ?? null, affected: key?.affected_trace_ids ?? [] });
   }
 
   setKeyVisible(visible: boolean): { visible: boolean; groundTruth: GroundTruth | null } {
+    if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file or a blind case has no answer key');
     if (!this.bundleId || !this.groundTruth) {
       throw new CheckError('invalid_bundle', 'open a bundle first');
     }
@@ -109,7 +193,7 @@ export class BundleSession {
 
   openAnswer(bytes: Uint8Array): ToolAnswer {
     if (!this.bundleId) {
-      throw new GardenError('invalid_answer', 'open a bundle before loading an answer');
+      throw new GardenError('invalid_answer', 'open a bundle before loading an answer: a loose traces file has nothing to score');
     }
     this.answer = parseToolAnswer(bytes, this.bundleId);
     return this.answer;
@@ -126,25 +210,28 @@ export class BundleSession {
   readAnswer(): AnswerReading | null {
     if (!this.keyVisible || !this.groundTruth || !this.answer) return null;
     const key = this.groundTruth as unknown as ScoringKey;
-    const answer = this.answer;
-    const suspects = answer.status === 'found' ? answer.suspects : [];
-    if (key.root_cause === null || key.inert === true) {
+    const withCause = key.root_cause !== null && key.inert !== true;
+    // An answer about another outcome than the key's is an error, whatever it names (scoring.md section 1)
+    const otherOutcome = this.answer.target_outcome !== this.groundTruth.target_outcome;
+    const answer = otherOutcome ? null : this.answer;
+    const suspects = answer?.status === 'found' ? answer.suspects : [];
+    if (!withCause) {
+      const status = answer?.status ?? 'error';
       return {
         classes: suspects.map(() => 'false_alarm'),
         rank: null,
         service_rank: null,
-        first_suspect: null,
-        false_alarm: answer.status === 'found' && suspects.length > 0,
+        first_suspect: status === 'found' ? 'other' : status,
+        false_alarm: status === 'found',
+        other_outcome: otherOutcome,
       };
     }
     const sets = nameSets(key);
-    const ranked = rankAnswer(sets, { status: answer.status, suspects: answer.suspects.map((s) => ({ component: s.component })) });
     return {
       classes: suspects.map((s) => nameSet(sets, s.component)),
-      rank: ranked.rank,
-      service_rank: ranked.service_rank,
-      first_suspect: ranked.first_suspect,
+      ...rankAnswer(sets, answer && { status: answer.status, suspects: suspects.map(({ component }) => ({ component })) }),
       false_alarm: null,
+      other_outcome: otherOutcome,
     };
   }
 }

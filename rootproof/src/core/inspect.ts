@@ -34,7 +34,12 @@ export interface Inspection {
   answer: null | {
     tool: { name: string; version: string };
     status: Answer['status'];
-    suspects: Array<{ rank: number; component: string; class: SuspectClass; reason: string | null }>;
+    /** The class of a suspect is null when the answer is not scored. */
+    suspects: Array<{ rank: number; component: string; class: SuspectClass | null; reason: string | null }>;
+    /** The answer is about another outcome than the key's, so scoring counts it as an error (scoring.md section 1). */
+    other_outcome: boolean;
+    /** The outcome the answer is about. */
+    target_outcome: string;
     /** Scoring.md section 4, for a bundle with a cause; null on a negative control. */
     rank: number | null;
     service_rank: number | null;
@@ -135,21 +140,24 @@ export function inspect(input: {
       throw new ScoreError('invalid_answer', `It answers bundle ${answer.bundle_id}, not ${bundle.bundleId}.`, file);
     }
     const sets = nameSets(gt);
-    const ranked = withCause ? rankAnswer(sets, answer) : null;
+    const otherOutcome = answer.target_outcome !== gt.target_outcome;
+    const ranked = withCause ? rankAnswer(sets, otherOutcome ? null : answer) : null;
     const suspects = answer.status === 'found' ? answer.suspects : [];
     result.answer = {
       tool: { name: answer.tool.name, version: answer.tool.version },
       status: answer.status,
+      other_outcome: otherOutcome,
+      target_outcome: answer.target_outcome,
       suspects: suspects.map((s, i) => ({
         rank: i + 1,
         component: s.component,
-        class: withCause ? nameSet(sets, s.component) : 'false_alarm',
+        class: otherOutcome ? null : withCause ? nameSet(sets, s.component) : 'false_alarm',
         reason: text(s.reason),
       })),
       rank: ranked?.rank ?? null,
       service_rank: ranked?.service_rank ?? null,
       first_suspect: ranked?.first_suspect ?? null,
-      false_alarm: withCause ? null : answer.status === 'found' && suspects.length > 0,
+      false_alarm: withCause ? null : !otherOutcome && answer.status === 'found' && suspects.length > 0,
     };
   }
   return result;
@@ -211,10 +219,14 @@ export function inspectionText(r: Inspection): string {
   lines.push('', `Answer of ${p(a.tool.name)} ${p(a.tool.version)}: ${a.status}${a.status === 'found' ? `, ${a.suspects.length} ${a.suspects.length === 1 ? 'suspect' : 'suspects'}` : ''}`);
   const width = Math.min(40, Math.max(9, ...a.suspects.map((s) => printable(s.component, 40).length)));
   for (const s of a.suspects) {
-    const row = `  ${String(s.rank).padStart(2)}  ${printable(s.component, 40).padEnd(width)}  ${LABEL[s.class].padEnd(19)}`;
+    const row = `  ${String(s.rank).padStart(2)}  ${printable(s.component, 40).padEnd(width)}  ${(s.class === null ? 'not scored' : LABEL[s.class]).padEnd(19)}`;
     lines.push(s.reason ? `${row}  ${printable(s.reason, 72)}` : row.trimEnd());
   }
-  if (r.negative !== null) {
+  if (a.other_outcome) {
+    lines.push(`Counted as an error: the answer is about the outcome ${p(a.target_outcome)}, and this bundle asks for ${p(r.target_outcome)}.`);
+  } else if (r.negative !== null && a.status === 'error') {
+    lines.push('Counted as an error: no false alarm, and not a pass either.');
+  } else if (r.negative !== null) {
     lines.push(a.false_alarm ? 'A false alarm: the answer names a suspect where nothing was planted.' : 'No false alarm: the answer names no suspect.');
   } else {
     const rank = (n: number | null) => (n === null ? 'not named' : `rank ${n}`);

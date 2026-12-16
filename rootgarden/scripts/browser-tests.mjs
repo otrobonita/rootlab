@@ -5,6 +5,8 @@
 // answer with hostile strings. Fails on any CSP violation, outside request, console error or broken step.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
@@ -183,7 +185,10 @@ function buildFixture() {
     }),
   );
 
-  return { zipBytes, answerBytes, flowTrace, flowRead, sharedTrace };
+  // Rootproof's golden case G7: small as a file, past the 256 MiB of the browser limits once it is inflated
+  const bombBytes = Buffer.from(zipSync({ 'traces.otlp.json': new Uint8Array(300 * 1024 * 1024) }));
+
+  return { bundleId, gtBytes: gtBuf, zipBytes, answerBytes, bombBytes, tracesBytes: tracesBuf, flowTrace, flowRead, sharedTrace };
 }
 
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
@@ -214,6 +219,18 @@ async function launch() {
 }
 
 const fixture = buildFixture();
+
+/** Real folders on disk: a working folder with a bundle and an answer, and a held-out blind folder with a key beside its case. */
+const disk = mkdtempSync(path.join(tmpdir(), 'rootgarden-browser-'));
+const put = (name, data) => {
+  mkdirSync(path.dirname(path.join(disk, name)), { recursive: true });
+  writeFileSync(path.join(disk, name), data);
+};
+put(`work/set/rootplant-credit-browser_canary_fault-400-31-${fixture.bundleId}.zip`, fixture.zipBytes);
+put('work/answers/any.json', fixture.answerBytes);
+put('held/blind-index.json', JSON.stringify({ blind_version: '0.1', projection: 'otlp', annotated: false, held_out: true, cases: [{ bundle_id: fixture.bundleId, target_outcome: 'a.b=c', flow_traces: 1, has_logs: false, has_metrics: false }] }));
+put(`held/cases/${fixture.bundleId}/traces.otlp.json`, fixture.tracesBytes);
+put(`held/cases/${fixture.bundleId}/ground-truth.json`, fixture.gtBytes);
 const browser = await launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -226,6 +243,14 @@ try {
     if (!url.startsWith(APP)) fail(`request to another server: ${url}`);
   });
   await page.addInitScript(() => {
+    // every message from the worker, so that a test can look for what must not be in one
+    window.__messages = [];
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', (e) => window.__messages.push(JSON.stringify(e.data)));
+      }
+    };
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
@@ -267,12 +292,23 @@ try {
   await page.getByRole('button', { name: /Follow back to reader/ }).click();
   await page.locator('[data-section="waterfall"]').filter({ hasText: fixture.flowTrace }).waitFor({ timeout: 5000 });
 
+  // RG-012: filter by an attribute in the worker, and clear; the address stays as it is (RG-020)
+  await page.getByText('Attribute and time filters').click();
+  await page.getByLabel('Attribute', { exact: true }).selectOption('gen_ai.tool.name');
+  await page.getByLabel('Value', { exact: true }).fill('bureau_feed_sync');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('.rg-trace-count').filter({ hasText: 'Showing 1 of 2 traces' }).waitFor({ timeout: 5000 });
+  if (await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).count()) fail('RG-012: a filter left a trace that it should hide');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
+  if (!/^https?:\/\/[^/]+\/?$/.test(page.url())) fail(`RG-020: the address changed to ${page.url()}`);
+
   // RG-014: reveal answer key
   await page.getByRole('switch').click();
   await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_DECOY_WHY' }).waitFor({ timeout: 5000 });
 
   // RG-015 & RG-ACC-004: load tool answer with hostile HTML strings
-  await fileInputs.nth(1).setInputFiles({
+  await fileInputs.nth(2).setInputFiles({
     name: 'sample.answer.json',
     mimeType: 'application/json',
     buffer: fixture.answerBytes,
@@ -299,12 +335,67 @@ try {
   });
   for (const issue of offscreen) fail(issue);
 
+  // RG-ACC-007: a loose file of traces opens from a stream in the worker, says that it is unsealed and offers no key
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await fileInputs.nth(1).setInputFiles({ name: 'traces.otlp.json', mimeType: 'application/json', buffer: fixture.tracesBytes });
+  await page.getByRole('status').filter({ hasText: 'unsealed' }).waitFor({ timeout: 5000 });
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
+  if (!(await page.locator('[data-unsealed]').isVisible())) fail('RG-ACC-007: a loose file is not marked unsealed');
+  if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');
+  if ((await page.content()).includes('BROWSER_CANARY')) fail('RG-014: the key of the bundle before stays in the page');
+
+  // RG-ACC-003: the archive of G7 is refused with the reason, and the page answers while the worker inflates it
+  await page.evaluate(() => {
+    window.__gap = 0;
+    let last = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      window.__gap = Math.max(window.__gap, now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await fileInputs.nth(0).setInputFiles({ name: 'g7.zip', mimeType: 'application/zip', buffer: fixture.bombBytes });
+  await page.getByRole('alert').filter({ hasText: 'inflates to more than 268435456 bytes' }).waitFor({ timeout: 60000 });
+  const gap = await page.evaluate(() => window.__gap);
+  if (gap > 500) fail(`RG-ACC-003: the page stood still for ${Math.round(gap)} ms while the archive was refused`);
+  if (!(await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).isVisible())) fail('RG-ACC-003: a refused file took the open one away');
+
+  // RG-016: a real folder opens through the worker, a case opens with its answer and its key hidden, and no file name shows
+  const folder = page.locator('input[webkitdirectory]');
+  await folder.setInputFiles(path.join(disk, 'work'));
+  await page.getByRole('status').filter({ hasText: 'Opened work: 1 cases' }).waitFor({ timeout: 10000 });
+  await page.locator(`[data-case="${fixture.bundleId}"]`).click();
+  await page.locator('[data-section="tool-answer"]').filter({ hasText: 'dowhy 0.14' }).waitFor({ timeout: 5000 });
+  if (/BROWSER_CANARY|browser_canary/.test(await page.content())) fail('RG-014: a folder shows the fault in a file name, or the key of a case');
+  await page.getByRole('switch').click();
+  await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_CAUSE_ORIGIN' }).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'All cases' }).click();
+  await page.locator(`[data-case="${fixture.bundleId}"]`).waitFor({ timeout: 5000 });
+
+  // RG-ACC-016: a held-out folder: its key is in no page, no message from the worker, no storage and not in the address
+  await page.evaluate(() => (window.__messages = []));
+  await folder.setInputFiles(path.join(disk, 'held'));
+  await page.locator('[data-held-out]').waitFor({ timeout: 10000 });
+  await page.screenshot();
+  if (/BROWSER_CANARY/.test(await page.content())) fail('RG-ACC-016: the key of the case before stays when a held-out folder opens');
+  await page.locator(`[data-case="${fixture.bundleId}"]`).click();
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
+  if (!(await page.locator('[data-held-out]').isVisible())) fail('RG-017: a case of a held-out folder does not say held-out');
+  if (await page.getByRole('switch').isVisible()) fail('RG-017: a held-out case offers an answer key');
+  const everything = await page.evaluate(() => JSON.stringify([document.documentElement.outerHTML, window.__messages, location.href, { ...localStorage }, { ...sessionStorage }]));
+  if (!everything.includes(fixture.flowTrace)) fail('RG-ACC-016: the test did not see the messages of the worker');
+  if (/BROWSER_CANARY/.test(everything)) fail('RG-ACC-016: a text of the answer key left the worker of a held-out folder');
+  if ((await page.evaluate(() => indexedDB.databases())).length > 0) fail('RG-ACC-016: a held-out folder left something in the browser');
+
   for (const v of await page.evaluate(() => window.__csp)) fail(`Content-Security-Policy violation: ${v}`);
 } catch (err) {
   fail(`a step failed: ${err.message.split('\n')[0]}`);
 } finally {
   await browser.close();
   preview.kill();
+  rmSync(disk, { recursive: true, force: true });
 }
 
 for (const p of problems) console.log(`FAIL  ${p}`);

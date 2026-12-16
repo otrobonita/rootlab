@@ -342,6 +342,7 @@ async function main(argv) {
       : [
           '  --kind <bundle|bundles|answer|answers|scorecard|comparison>  What the paths are. Without it, rootlab tells by the files.',
           '  --level <1|2>    For bundles: check up to this level (default 2).',
+          '  --show-key       For bundles: also show what the checks say of the answer key. That gives parts of the answer away.',
           '  --json           Print one JSON document.',
         ];
     const usage = {

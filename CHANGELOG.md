@@ -15,11 +15,44 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+### Formats and rules
+
+- **The comparison, `comparison_version` 0.2** (`schema/comparison.schema.json`). `on_the_path` has `better: "neither"` and no
+  tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
+  and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new
+  word. The comparisons in `results/` are made again. No scorecard and no score changes.
+
 ### Tools
 
 - **Fixed: `--time-anchor now` ends the window now** (`rootplant/specs/cli-spec.md`, RP-CLI-016). It used to start the window now,
   so almost all of a bundle had times up to 12 hours in the future, which a tool for traces may drop or hide. A bundle made
   from a scenario file, or with a time given, keeps its bytes.
+- **New: Rootgarden opens folders and scorecards** (RG-002, RG-016, RG-017): bundles with their answers and scorecards, or a blind
+  folder. With a scorecard it shows the totals and a line for each case, and a line opens the bundle with the answer that was
+  scored. A held-out folder says so on every view, and nothing of an answer key in it is read.
+- **Fixed: `rootlab prepare --force` leaves no empty folder** of a case of the set before, which the Python adapter answered with
+  an error. The adapter also passes over a folder without `query.json`.
+- **Fixed: a held-out run no longer names a bundle that cannot be read.** The error of `score` and `prepare` held the path of the
+  file, and a plain file name tells the fault.
+- **Fixed: Rootgarden and `rootlab inspect` read an answer about another outcome as the scorer does:** as an error. Both could
+  show rank 1 for an answer that scores nothing. `inspect --json` gains `other_outcome` and `target_outcome` of the answer, and
+  the class of a suspect is `null` when the answer is not scored. No score changes: `rootlab score` had it right.
+- **Fixed: `rootlab validate` no longer gives parts of the answer key away.** On a bundle with `dropped_links` its warnings named
+  the span of the planted cause, also through `rootlab mcp --tools prepare,validate,schema,list`, which is meant for a method
+  under test. It now says whether the key is sound and nothing of what it holds; `--show-key` shows the rest. In the JSON,
+  `answer_key` says which, and `errors`, `warnings` and `level_2` count what is shown. A score made by an agent that could
+  call `validate` on such bundles may have been helped by it.
+- **New: Rootgarden filters the traces** by any attribute, by time and, while the answer key shows, by the target outcome
+  (RG-012), besides text. The worker answers from an index of the open file, and the page holds summary rows only: the spans of
+  a trace are asked for when it is opened. Times in the list now count from the first flow, as `start_ms` of the table does.
+- `npm run oracle` in `rootgarden/` compares the filters with `rootlab prepare` and a reference script on real bundles, and is a
+  part of `npm run verify` at the root. `npm run bench` times every action on 4,000 flows and fails at a 95th percentile of
+  50 ms or more.
+- **Rootgarden reads traces as a stream** (`rootgarden/`, RG-004). The traces are parsed line by line and reach the page in
+  batches, so the first rows show before the last are built and the page no longer stands still while a large bundle opens. A
+  bundle still shows no trace before every file has matched `manifest.json`.
+- **New: Rootgarden opens a loose OTLP/JSON Lines file of traces** (RG-002, RG-003). It is marked unsealed, and no answer key and
+  no answer is offered for it.
 
 ## v2.3.0 — 2026-12-14
 

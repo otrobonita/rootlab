@@ -11,7 +11,7 @@ import { mdText, shareText } from './markdown.ts';
 import type { Named, Scorecard, Share, Validators } from './types.ts';
 import { r4 } from './wilson.ts';
 
-export const COMPARISON_VERSION = '0.1';
+export const COMPARISON_VERSION = '0.2';
 
 export class CompareError extends Error {
   readonly code: 'invalid_scorecard' | 'incompatible_scorecards';
@@ -24,13 +24,16 @@ export class CompareError extends Error {
   }
 }
 
-/** The figures compared, each with the direction that is better. MRR has no interval, so it is shown but never tiered. */
+/**
+ * The figures compared, each with the direction that is better. MRR has no interval, so it is shown but never tiered. Nor is
+ * on the path: it says where a tool points when it does not name the cause, and a tool that always names the cause has 0.
+ */
 export const COMPARED = [
   { key: 'ac_at_1', title: 'AC@1', better: 'higher' },
   { key: 'ac_at_3', title: 'AC@3', better: 'higher' },
   { key: 'service_ac_at_1', title: 'Service AC@1', better: 'higher' },
   { key: 'service_ac_at_3', title: 'Service AC@3', better: 'higher' },
-  { key: 'on_the_path', title: 'On the path', better: 'higher' },
+  { key: 'on_the_path', title: 'On the path', better: 'neither' },
   { key: 'misled', title: 'Misled', better: 'lower' },
   { key: 'nothing_found', title: 'Nothing found', better: 'lower' },
   { key: 'error', title: 'Error', better: 'lower' },
@@ -46,9 +49,9 @@ export interface Tier {
 }
 
 export interface FigureComparison {
-  better: 'higher' | 'lower';
+  better: 'higher' | 'lower' | 'neither';
   shares: Record<string, Share>;
-  /** Tiers from the better end; scorecards with no figure (n = 0) are in none. */
+  /** Tiers from the better end; scorecards with no figure (n = 0) are in none, and a figure without a better end has none. */
   tiers: Tier[];
 }
 
@@ -188,7 +191,7 @@ export function compare(inputs: Array<{ file: string; value: unknown }>, validat
   const figures = {} as Record<ComparedKey, FigureComparison>;
   for (const f of COMPARED) {
     const shares = Object.fromEntries(labelled.map((l) => [l.label, shareOf(l.card, f.key)]));
-    figures[f.key] = { better: f.better, shares, tiers: tiers(shares, f.better) };
+    figures[f.key] = { better: f.better, shares, tiers: f.better === 'neither' ? [] : tiers(shares, f.better) };
   }
 
   // RF-006: the versions of one tool, through one adapter, in version order
@@ -256,8 +259,12 @@ export function comparisonMarkdown(c: Comparison): string {
   ];
   for (const f of COMPARED) {
     const fig = c.figures[f.key];
-    lines.push('', `## ${f.title}`, '', `${f.better === 'higher' ? 'Higher' : 'Lower'} is better. Tiers from the better end:`, '');
-    if (fig.tiers.length === 0) lines.push('No scorecard has this figure.');
+    if (f.better === 'neither') {
+      lines.push('', `## ${f.title}`, '', 'Neither end is better, so there are no tiers: it says where a tool points when it does not name the cause.');
+    } else {
+      lines.push('', `## ${f.title}`, '', `${f.better === 'higher' ? 'Higher' : 'Lower'} is better. Tiers from the better end:`, '');
+      if (fig.tiers.length === 0) lines.push('No scorecard has this figure.');
+    }
     for (const tier of fig.tiers) {
       lines.push(`- ${tier.labels.map(mdText).join(', ')}${tier.overlapping ? ' (overlapping)' : ''}`);
     }

@@ -51,6 +51,21 @@ describe('inspect', () => {
     expect(inspectionText(quiet)).toContain('No false alarm');
   });
 
+  it('counts an answer about another outcome as an error, as the scorer does (scoring.md section 1)', () => {
+    const other = (bundle: Bundle, name: string) => look(bundle, { ...answer(bundle, 'found', [name]), target_outcome: 'another.outcome=yes' });
+    const r = other(cause, cause.origin!);
+    expect(r.answer).toMatchObject({ other_outcome: true, rank: null, service_rank: null, first_suspect: 'error', false_alarm: null });
+    expect(r.answer!.suspects).toMatchObject([{ component: cause.origin, class: null }]);
+    expect(inspectionText(r)).toContain('Counted as an error: the answer is about the outcome another.outcome=yes');
+    expect(inspectionText(r)).not.toMatch(/rank 1|the cause\b/);
+    expect(other(inert, 'x').answer).toMatchObject({ other_outcome: true, first_suspect: null, false_alarm: false });
+    expect(look(cause, answer(cause, 'found', [cause.origin!])).answer).toMatchObject({ other_outcome: false, rank: 1 });
+  });
+
+  it('does not call an error on a negative control a pass', () => {
+    expect(inspectionText(look(inert, answer(inert, 'error')))).toContain('not a pass either');
+  });
+
   it('refuses an answer to another bundle, or one that is not valid', () => {
     expect(() => look(cause, answer(inert, 'found', ['x']))).toThrow(/answers bundle/);
     expect(() => look(cause, { bundle_id: cause.bundleId })).toThrow(ScoreError);

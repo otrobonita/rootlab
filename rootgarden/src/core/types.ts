@@ -1,3 +1,6 @@
+import type { NegativeFigures, Row, WithCauseFigures } from '../../../rootproof/src/core/types.ts';
+import type { AttributeFacet, TraceQuery } from './query.ts';
+
 export interface ManifestFileEntry {
   sha256: string;
   bytes: number;
@@ -110,7 +113,8 @@ export interface TraceSpan {
   backLinks: SpanBackLink[];
 }
 
-export interface TraceRecord {
+/** One row of the trace list: what the page holds of every trace. The spans stay in the worker until a trace is opened. */
+export interface TraceSummary {
   traceId: string;
   kind: 'flow' | 'shared';
   rootSpanName: string;
@@ -118,13 +122,17 @@ export interface TraceRecord {
   rootComponent: string;
   startNano: string;
   endNano: string;
-  /** Offset from the earliest trace in the bundle, in milliseconds. */
-  bundleOffsetMs: number;
+  /** The start of its root span in whole milliseconds after the first flow: below 0 for a run from before it. */
+  startMs: number;
   durationMs: number;
   spanCount: number;
   errorCount: number;
   outgoingLinkCount: number;
   incomingLinkCount: number;
+}
+
+/** A whole trace, as the waterfall shows it. */
+export interface TraceRecord extends TraceSummary {
   spans: TraceSpan[];
 }
 
@@ -235,9 +243,37 @@ export interface ToolAnswer {
   extensions?: Record<string, unknown>;
 }
 
-export interface BundleViewData {
+/** A bundle that passed its checks, before its traces. */
+export interface BundleHead {
+  sealed: true;
   meta: PublicBundleMeta;
   overview: FileOverviewRow[];
+}
+
+/** A loose file of traces: no manifest to check it against, no answer key and nothing to score (RG-003). */
+export interface LooseHead {
+  sealed: false;
+  blind?: undefined;
+  meta: {
+    fileName: string;
+    fileBytes: number;
+    flowCount: number;
+    sharedRunCount: number;
+    spanCount: number;
+  };
+}
+
+/** A case of a blind folder: the telemetry a tool was given, and no answer key (RG-017). */
+export interface BlindHead {
+  sealed: false;
+  blind: { bundleId: string; targetOutcome: string; heldOut: boolean };
+  meta: LooseHead['meta'];
+}
+
+/** What is known of an opened file before its first trace reaches the page: the counts are of the whole file. */
+export type OpenedHead = BundleHead | LooseHead | BlindHead;
+
+export interface BundleViewData extends BundleHead {
   traces: TraceRecord[];
 }
 
@@ -246,27 +282,90 @@ export type SuspectClass = 'cause' | 'cause_service' | 'path' | 'decoy' | 'other
 
 /** An answer read against the key of its bundle, by Rootproof's scoring code (RG-015). It exists only while the key shows. */
 export interface AnswerReading {
-  /** One class per suspect, in the order of the answer. */
+  /** One class per suspect, in the order of the answer; none when the answer is an error. */
   classes: SuspectClass[];
   /** Scoring.md section 4, for a bundle with a cause; null on a negative control. */
   rank: number | null;
   service_rank: number | null;
-  first_suspect: 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'nothing_found' | 'error' | null;
+  /** As the row of the scorecard has it: on a negative control `other` for any suspect. */
+  first_suspect: 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'nothing_found' | 'error';
   /** On a negative control: whether the answer names a suspect, which scoring counts as a false alarm. */
   false_alarm: boolean | null;
+  /** The answer explains another outcome than the key's, so scoring counts it as an error (scoring.md section 1). */
+  other_outcome: boolean;
+}
+
+/** A file of a folder, with its path in it. */
+export interface SetFile {
+  path: string;
+  file: Uint8Array | Blob;
+}
+
+/** One line of the list of cases. It names no file: a file name can name the fault (RG-014). */
+export interface CaseRow {
+  bundleId: string | null;
+  hasBundle: boolean;
+  /** The row of the scorecard, when one shows. */
+  verdict: { kind: Row['kind']; rank: number | null; serviceRank: number | null; firstSuspect: Row['first_suspect'] } | null;
+  /** The tools that answered this case, by their place in `tools`. */
+  answers: number[];
+}
+
+export interface CardView {
+  /** Where the scorecard lies in the folder. */
+  label: string;
+  tool: string;
+  adapter: string | null;
+  set: string | null;
+  heldOut: boolean;
+  scoringVersion: string;
+  scorer: string;
+  totals: { with_cause: WithCauseFigures; negative_controls: NegativeFigures };
+  rows: number;
+}
+
+/** What the page holds of an opened folder. */
+export interface SetView {
+  name: string;
+  kind: 'bundles' | 'blind';
+  heldOut: boolean;
+  cases: CaseRow[];
+  tools: Array<{ label: string; adapter: string | null }>;
+  cards: CardView[];
+  /** The scorecard that shows, and the tool it is of when the folder has answers of it. */
+  card: number | null;
+  cardTool: number | null;
+  notes: string[];
 }
 
 export type WorkerRequest =
-  | { id: number; type: 'open_bundle'; fileName: string; bytes: Uint8Array }
+  | { id: number; type: 'open_case'; at: number }
+  | { id: number; type: 'open_set'; name: string; files: SetFile[] }
+  | { id: number; type: 'add_card'; fileName: string; file: Uint8Array | Blob }
+  | { id: number; type: 'view_set'; card: number | null }
+  | { id: number; type: 'case_answer'; at: number; tool: number }
+  | { id: number; type: 'open'; kind: 'bundle' | 'traces'; fileName: string; input: Uint8Array | Blob }
+  | { id: number; type: 'query'; query: TraceQuery }
+  | { id: number; type: 'get_trace'; traceId: string }
   | { id: number; type: 'set_key_visible'; visible: boolean }
   | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
   | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
+/** What a failed request was about. */
+export type Scope = 'bundle' | 'answer' | 'key' | 'query' | 'set';
+
 export type WorkerResponse =
-  | { id: number; type: 'bundle_loaded'; bundle: BundleViewData }
+  | { id: number; type: 'progress'; bytesRead: number }
+  | { id: number; type: 'opened'; head: OpenedHead; first: TraceRecord | null }
+  | { id: number; type: 'rows'; rows: TraceSummary[] }
+  | { id: number; type: 'open_done'; attributes: AttributeFacet[] }
+  | { id: number; type: 'matches'; places: Uint32Array }
+  | { id: number; type: 'set'; view: SetView }
+  | { id: number; type: 'case_answer'; found: { fileName: string; answer: ToolAnswer } | null }
+  | { id: number; type: 'trace'; trace: TraceRecord }
   | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
   | { id: number; type: 'answer_reading'; reading: AnswerReading | null }
   | { id: number; type: 'answer_cleared' }
-  | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key'; code: string; message: string };
+  | { id: number; type: 'error'; scope: Scope; code: string; message: string };

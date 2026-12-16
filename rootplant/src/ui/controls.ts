@@ -1099,11 +1099,14 @@ export function createSafetyCoverModeSwitch(params: {
   coverBtn.type = 'button';
   coverBtn.className = 'rp-safety-cover-btn';
   coverBtn.setAttribute('aria-expanded', params.coverOpen ? 'true' : 'false');
-  coverBtn.setAttribute(
-    'aria-label',
-    params.coverOpen ? 'Close annotation safety cover' : 'Lift safety cover to unlock annotated mode',
-  );
+  // The name starts with the visible text (WCAG 2.5.3); hidden text after it says what the button does.
   coverBtn.textContent = params.coverOpen ? 'SAFETY COVER OPEN (CLOSE)' : 'LIFT SAFETY COVER';
+  const coverHint = document.createElement('span');
+  coverHint.className = 'rp-sr-only';
+  coverHint.textContent = params.coverOpen
+    ? ', closes the cover of annotated mode'
+    : ', unlocks annotated mode';
+  coverBtn.appendChild(coverHint);
   coverBtn.addEventListener('click', () => {
     params.onToggleCover(!params.coverOpen);
   });

@@ -23,7 +23,7 @@ a scorecard, and it scores nothing by rules of its own.
 | RF-008 | For a held-out set it MUST show the totals only. |
 | RF-009 | It MUST run in the browser and send nothing anywhere. A server may serve the reference board beside it ([ui-spec.md](ui-spec.md) UI-050). |
 | RF-010 | Every share in a chart or a table MUST show its count (`k/n`), the share, and its 95 % Wilson interval. |
-| RF-011 | Tools whose intervals on a figure overlap MUST NOT get a rank number or a mark of winning. They are grouped in tiers: tools whose intervals overlap, directly or through another tool, share a tier, listed by name and marked as overlapping. |
+| RF-011 | Tools whose intervals on a figure overlap MUST NOT get a rank number or a mark of winning. They are grouped in tiers: tools whose intervals overlap, directly or through another tool, share a tier, listed by name and marked as overlapping. A figure where neither end is better, which is on the path, is shown without tiers. |
 | RF-012 | It MUST refuse to lay two scorecards over each other when their `scoring_version` or `bundles_sha256` differ, and say which differs. |
 | RF-013 | For a held-out scorecard the views of splits and cases MUST be off; only the totals are shown (RF-008). |
 

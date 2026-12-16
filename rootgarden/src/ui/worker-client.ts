@@ -5,11 +5,34 @@
 
 import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import type { AnswerReading, BundleViewData, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, type OpenKind, type OpenParts } from '../core/open-file.ts';
+import type { AttributeFacet, TraceQuery } from '../core/query.ts';
+import type { AnswerReading, GroundTruth, Scope, SetFile, SetView, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
+/** Where the parts of an opened file go, in order: its head, then its traces in batches. */
+export type OpenSink = OpenParts;
+
 export interface GardenBackend {
-  openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData>;
+  /**
+   * Opens a file. It resolves when the last trace has been given, with the attributes that can be filtered on, and rejects
+   * before the first when the file is refused.
+   */
+  open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]>;
+  /** Opens a folder and gives its list of cases (RG-016). */
+  openSet(name: string, files: SetFile[]): Promise<SetView>;
+  /** Adds a scorecard to the open folder, or opens it by itself. */
+  addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView>;
+  /** The list for one scorecard of the open folder, or for the folder itself. */
+  viewSet(card: number | null): Promise<SetView>;
+  /** Opens a case of the list, as `open` opens a file. */
+  openCase(at: number, sink: OpenSink): Promise<AttributeFacet[]>;
+  /** Opens the answer of a tool to the open case; null when the folder has none. */
+  caseAnswer(at: number, tool: number): Promise<{ fileName: string; answer: ToolAnswer } | null>;
+  /** The places in the list of the traces that a query keeps, in order (RG-012). */
+  query(query: TraceQuery): Promise<Uint32Array>;
+  /** One trace with its spans, which the rows of the list leave out. */
+  trace(traceId: string): Promise<TraceRecord>;
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }>;
   openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer>;
   /** The open answer read against the key; null while the key is hidden or no answer is open. */
@@ -20,9 +43,9 @@ export interface GardenBackend {
 
 export class BackendError extends Error {
   readonly code: string;
-  readonly scope: 'bundle' | 'answer' | 'key';
+  readonly scope: Scope;
 
-  constructor(scope: 'bundle' | 'answer' | 'key', code: string, message: string) {
+  constructor(scope: Scope, code: string, message: string) {
     super(message);
     this.scope = scope;
     this.code = code;
@@ -34,7 +57,7 @@ export class WebWorkerBackend implements GardenBackend {
   private nextId = 1;
   private readonly pending = new Map<
     number,
-    { resolve: (res: WorkerResponse) => void; reject: (err: Error) => void }
+    { resolve: (res: WorkerResponse) => void; reject: (err: Error) => void; sink?: OpenSink }
   >();
 
   constructor() {
@@ -43,6 +66,10 @@ export class WebWorkerBackend implements GardenBackend {
       const msg = event.data;
       const waiter = this.pending.get(msg.id);
       if (!waiter) return;
+      // the parts of a file that is being opened: the request is answered by the last message only
+      if (msg.type === 'progress') return waiter.sink?.progress?.(msg.bytesRead);
+      if (msg.type === 'opened') return waiter.sink?.opened(msg.head, msg.first);
+      if (msg.type === 'rows') return waiter.sink?.rows(msg.rows);
       this.pending.delete(msg.id);
       if (msg.type === 'error') {
         waiter.reject(new BackendError(msg.scope, msg.code, msg.message));
@@ -57,18 +84,62 @@ export class WebWorkerBackend implements GardenBackend {
     });
   }
 
-  private request(req: WorkerRequest, transfer: Transferable[] = []): Promise<WorkerResponse> {
+  private request(req: WorkerRequest, transfer: Transferable[] = [], sink?: OpenSink): Promise<WorkerResponse> {
     return new Promise((resolve, reject) => {
-      this.pending.set(req.id, { resolve, reject });
+      this.pending.set(req.id, { resolve, reject, sink });
       this.worker.postMessage(req, transfer);
     });
   }
 
-  async openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData> {
-    const copy = bytes.slice();
-    const res = await this.request({ id: this.nextId++, type: 'open_bundle', fileName, bytes: copy }, [copy.buffer]);
-    if (res.type !== 'bundle_loaded') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
-    return res.bundle;
+  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]> {
+    // a File goes over as a handle, and only the worker reads it
+    const sent = isBytes(input) ? input.slice() : input;
+    const transfer = isBytes(sent) ? [sent.buffer] : [];
+    const res = await this.request({ id: this.nextId++, type: 'open', kind, fileName, input: sent }, transfer, sink);
+    if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
+    return res.attributes;
+  }
+
+  async openCase(at: number, sink: OpenSink): Promise<AttributeFacet[]> {
+    const res = await this.request({ id: this.nextId++, type: 'open_case', at }, [], sink);
+    if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
+    return res.attributes;
+  }
+
+  private async askSet(req: WorkerRequest): Promise<SetView> {
+    const res = await this.request(req);
+    if (res.type !== 'set') throw new BackendError('set', 'unexpected', 'unexpected worker reply');
+    return res.view;
+  }
+
+  openSet(name: string, files: SetFile[]): Promise<SetView> {
+    return this.askSet({ id: this.nextId++, type: 'open_set', name, files });
+  }
+
+  addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView> {
+    return this.askSet({ id: this.nextId++, type: 'add_card', fileName, file });
+  }
+
+  viewSet(card: number | null): Promise<SetView> {
+    return this.askSet({ id: this.nextId++, type: 'view_set', card });
+  }
+
+  async caseAnswer(at: number, tool: number): Promise<{ fileName: string; answer: ToolAnswer } | null> {
+    const res = await this.request({ id: this.nextId++, type: 'case_answer', at, tool });
+    if (res.type !== 'case_answer') throw new BackendError('answer', 'unexpected', 'unexpected worker reply');
+    return res.found;
+  }
+
+  async query(query: TraceQuery): Promise<Uint32Array> {
+    const res = await this.request({ id: this.nextId++, type: 'query', query });
+    if (res.type !== 'matches') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
+    return res.places;
+  }
+
+  async trace(traceId: string): Promise<TraceRecord> {
+    const res = await this.request({ id: this.nextId++, type: 'get_trace', traceId });
+    if (res.type !== 'trace') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
+    return res.trace;
   }
 
   async setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {
@@ -103,25 +174,85 @@ export class WebWorkerBackend implements GardenBackend {
 /** In-process async backend with identical structured-clone boundary for headless unit tests. */
 export class SessionBackend implements GardenBackend {
   private readonly session: BundleSession;
+  private newestOpen = 0;
+  private opening: Promise<void> = Promise.resolve();
 
   constructor(limits?: ArchiveLimits) {
     this.session = new BundleSession(limits);
   }
 
-  private wrap<T>(scope: 'bundle' | 'answer' | 'key', fn: () => T): Promise<T> {
-    return Promise.resolve().then(() => {
-      try {
-        return structuredClone(fn());
-      } catch (err) {
-        const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
-        const msg = err instanceof Error ? err.message : 'unexpected failure';
-        throw new BackendError(scope, code, msg);
-      }
-    });
+  private async wrap<T>(scope: Scope, fn: () => T | Promise<T>): Promise<T> {
+    try {
+      return structuredClone(await fn());
+    } catch (err) {
+      throw this.asBackendError(scope, err);
+    }
   }
 
-  openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData> {
-    return this.wrap('bundle', () => this.session.openBundle(fileName, bytes));
+  private asBackendError(scope: Scope, err: unknown): BackendError {
+    const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
+    return new BackendError(scope, code, err instanceof Error ? err.message : 'unexpected failure');
+  }
+
+  open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]> {
+    return this.opened('bundle', async (parts, check) => {
+      await openFile(this.session, kind, fileName, input, parts, check);
+      return this.session.attributes();
+    }, sink);
+  }
+
+  openCase(at: number, sink: OpenSink): Promise<AttributeFacet[]> {
+    return this.opened('bundle', async (parts, check) => {
+      await openCase(this.session, at, parts, check);
+      return this.session.attributes();
+    }, sink);
+  }
+
+  openSet(name: string, files: SetFile[]): Promise<SetView> {
+    return this.opened('set', async (_, check) => structuredClone(await openFolder(this.session, name, files, check)));
+  }
+
+  addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView> {
+    return this.wrap('set', () => openCard(this.session, fileName, file));
+  }
+
+  viewSet(card: number | null): Promise<SetView> {
+    return this.wrap('set', () => openSet(this.session).view(card));
+  }
+
+  caseAnswer(at: number, tool: number): Promise<{ fileName: string; answer: ToolAnswer } | null> {
+    return this.wrap('answer', () => openCaseAnswer(this.session, at, tool));
+  }
+
+  /** Runs one opening after the other, and gives up those that a newer one has overtaken, as the worker does. */
+  private async opened<T>(scope: Scope, run: (parts: OpenParts, check: () => void) => Promise<T>, sink?: OpenSink): Promise<T> {
+    const id = ++this.newestOpen;
+    const check = () => {
+      if (this.newestOpen !== id) throw new GardenError('superseded', 'another file was opened');
+    };
+    const parts: OpenParts = {
+      progress: (bytesRead) => sink?.progress?.(bytesRead),
+      opened: (head, first) => sink?.opened(structuredClone(head), structuredClone(first)),
+      rows: (batch) => sink?.rows(structuredClone(batch)),
+    };
+    const done = this.opening.then(() => {
+      check();
+      return run(parts, check);
+    });
+    this.opening = done.then(() => {}, () => {});
+    try {
+      return await done;
+    } catch (err) {
+      throw this.asBackendError(scope, err);
+    }
+  }
+
+  query(query: TraceQuery): Promise<Uint32Array> {
+    return this.wrap('query', () => this.session.query(query));
+  }
+
+  trace(traceId: string): Promise<TraceRecord> {
+    return this.wrap('query', () => this.session.trace(traceId));
   }
 
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {

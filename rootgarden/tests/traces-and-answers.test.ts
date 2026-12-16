@@ -91,6 +91,7 @@ describe('OTLP trace parsing, bidirectional span links & performance (RG-004, RG
       service_rank: 3,
       first_suspect: 'decoy',
       false_alarm: null,
+      other_outcome: false,
     });
 
     session.setKeyVisible(false);
@@ -98,6 +99,24 @@ describe('OTLP trace parsing, bidirectional span links & performance (RG-004, RG
     session.setKeyVisible(true);
     session.clearAnswer();
     expect(session.readAnswer()).toBeNull();
+  });
+
+  it('RG-015: counts an answer about another outcome as an error, as the scorer does, and an error on a negative control is no pass', () => {
+    const read = (answer: Record<string, unknown>, control = false) => {
+      const session = new BundleSession();
+      session.openBundle('sample.zip', makeSampleBundle(control ? { groundTruthOverride: { inert: true } } : {}).bytes);
+      session.openAnswer(makeSampleAnswer(SAMPLE_BUNDLE_ID, answer));
+      session.setKeyVisible(true);
+      return session.readAnswer();
+    };
+    const error = { classes: [], rank: null, service_rank: null, first_suspect: 'error' };
+    const cause = { suspects: [{ component: 'tool:bureau_feed_sync' }] };
+    expect(read(cause)).toMatchObject({ classes: ['cause'], rank: 1, other_outcome: false });
+    expect(read({ ...cause, target_outcome: 'another.outcome=yes' })).toEqual({ ...error, false_alarm: null, other_outcome: true });
+    expect(read({ ...cause, target_outcome: 'another.outcome=yes' }, true)).toEqual({ ...error, false_alarm: false, other_outcome: true });
+    expect(read({ status: 'error', suspects: [], error: 'broke' }, true)).toEqual({ ...error, false_alarm: false, other_outcome: false });
+    expect(read({ status: 'nothing_found', suspects: [] }, true)).toMatchObject({ first_suspect: 'nothing_found', false_alarm: false });
+    expect(read(cause, true)).toMatchObject({ classes: ['false_alarm'], first_suspect: 'other', false_alarm: true });
   });
 
   it('RG-004: opens and parses a 4,000-flow bundle well within 10 seconds', () => {

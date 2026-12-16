@@ -237,6 +237,119 @@ describe('rootplant validate', () => {
   });
 });
 
+describe('rootplant validate says nothing of the answer key (RP-CLI-041)', () => {
+  type Files = Record<string, string>;
+  const generate = (out: string, ...flags: string[]): Files => extractBundleZip(zipOf(run('generate', ...small, '--seed', '31', '--out', out, ...flags)));
+  let made: Files | null = null;
+  const noisy = () => (made ??= generate('k', '--template', 'credit', '--fault', 'stale_cache', '--realism', 'dropped_links=0.3'));
+  /** A bundle of these files whose manifest agrees with them, so that only what the files say is left to find. */
+  const seal = (name: string, files: Files): string => {
+    const manifest = JSON.parse(files['manifest.json']);
+    for (const [file, text] of Object.entries(files)) {
+      if (file !== 'manifest.json') manifest.files[file] = { ...manifest.files[file], bytes: strToU8(text).length, sha256: sha256Hex(strToU8(text)) };
+    }
+    const all = { ...files, 'manifest.json': JSON.stringify(manifest) };
+    disk[`key/${name}/b.zip`] = zipSync(Object.fromEntries(Object.entries(all).map(([file, text]) => [file, strToU8(text)])));
+    return `key/${name}/b.zip`;
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withKey = (name: string, files: Files, edit: (key: any) => void): string => {
+    const key = JSON.parse(files['ground-truth.json']);
+    edit(key);
+    return seal(name, { ...files, 'ground-truth.json': JSON.stringify(key) });
+  };
+  /** Everything the command gives, but for the hash and size of the archive, which the key is a part of. */
+  const said = (path: string, ...flags: string[]) => {
+    const { out, doc } = json('validate', path, ...flags);
+    const plain = run('validate', path, ...flags);
+    for (const b of doc.bundles) {
+      delete b.sha256;
+      delete b.bytes;
+    }
+    return { exit: out.exitCode, doc, stdout: plain.stdout, stderr: plain.stderr };
+  };
+  const everything = (path: string) => JSON.stringify(said(path));
+
+  it('gives the same output whatever a sound key says: its warnings, and how many they are, tell that there is a cause', () => {
+    const files = noisy();
+    const whole = withKey('whole', files, () => {});
+    const shown = said(whole, '--show-key');
+    const aboutKey = shown.doc.bundles[0].findings.filter((f: { file: string }) => f.file === 'ground-truth.json');
+    expect(aboutKey.length).toBeGreaterThan(5);
+    const lost = new Set(aboutKey.map((f: { pointer: string }) => Number(f.pointer.split('/')[2])));
+    const quiet = withKey('quiet', files, (key) => (key.symptoms = key.symptoms.filter((_: unknown, i: number) => !lost.has(i))));
+    expect(said(quiet, '--show-key').doc.bundles[0].findings.length).toBeLessThan(shown.doc.bundles[0].findings.length);
+    expect(said(whole)).toEqual(said(quiet));
+    expect(said(whole).exit).toBe(0);
+    expect(said(whole).doc.answer_key).toBe('hidden');
+    expect(said(whole).stdout).toContain('--show-key');
+  }, 60000);
+
+  it('says that a key is broken, and not how: every way to break it gives the same output', () => {
+    const files = noisy();
+    const broken = {
+      'no such cause': (key: any) => (key.root_cause.spanId = 'feedfacefeedface'), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'another cause': (key: any) => (key.root_cause.spanId = key.chain.at(-1).spanId), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'a gap in the path': (key: any) => (key.chain[0].hop = 7), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'a longer path': (key: any) => (key.path_length = key.chain.length + 1), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'another value': (key: any) => (key.chain.at(-1).signal = { attributes: { 'credit.decision': 'maybe' } }), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'a symptom too many': (key: any) => (key.affected_trace_ids = key.affected_trace_ids.slice(1)), // eslint-disable-line @typescript-eslint/no-explicit-any
+      'no such decoy': (key: any) => (key.decoys[0].spanId = 'feedfacefeedface'), // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const outputs = Object.entries(broken).map(([name, edit]) => {
+      const path = withKey(name, files, edit);
+      expect(said(path, '--show-key').exit, name).toBe(1);
+      return [name, said(path)] as const;
+    });
+    for (const [name, output] of outputs) expect(output, name).toEqual(outputs[0][1]);
+    const [, one] = outputs[0];
+    expect(one.exit).toBe(1);
+    expect(one.doc.bundles[0]).toMatchObject({ valid: false, level_2: 'fail', errors: 1 });
+    expect(one.stdout).toContain('--show-key');
+    expect(JSON.stringify(one)).not.toContain('feedface');
+  }, 60000);
+
+  it('quotes neither a key that is not JSON, nor the scenario, nor what the key says of the traces', () => {
+    const files = noisy();
+    const cause = JSON.parse(files['ground-truth.json']).root_cause.spanId as string;
+    const noJson = seal('no json', { ...files, 'ground-truth.json': files['ground-truth.json'].replace(`"${cause}"`, `"${cause}`) });
+    const noSchema = withKey('no schema', files, (key) => delete key.chain);
+    const fault = seal('fault', { ...files, 'scenario.yaml': files['scenario.yaml'].replace(/stale_cache/g, 'stale_cachet') });
+    for (const path of [noJson, noSchema, fault]) {
+      const output = said(path);
+      expect(output.exit, path).toBe(1);
+      expect(JSON.stringify(output), path).not.toMatch(new RegExp(`${cause}|stale_cache|chain|root_cause`));
+      expect(everything(path)).toContain('--show-key');
+      expect(said(path, '--show-key').doc.bundles[0].findings).not.toEqual(output.doc.bundles[0].findings);
+    }
+
+    // a span that only the affected traces have is found in the traces, but it is the key that says which those are
+    const clean = generate('k2', '--template', 'credit', '--fault', 'stale_cache');
+    const affected = new Set(JSON.parse(clean['ground-truth.json']).affected_trace_ids as string[]);
+    const marked = clean['traces.otlp.json'].split('\n').map((line) => ([...affected].some((id) => line.includes(`"traceId":"${id}"`)) ? line.replace('kyc_agent invoke_agent', 'bureau_agent invoke_agent') : line)).join('\n');
+    const shape = seal('shape', { ...clean, 'traces.otlp.json': marked });
+    expect(JSON.stringify(said(shape))).not.toMatch(/affected/);
+  }, 60000);
+
+  it('does not point at the cause of an annotated bundle, and shows everything with --show-key', () => {
+    const files = generate('k3', '--template', 'credit', '--fault', 'stale_cache', '--annotation', 'annotated');
+    const edited = files['traces.otlp.json'].replace('"rootplant.causal.hop_index","value":{"intValue":"0"}', '"rootplant.causal.hop_index","value":{"intValue":"5"}');
+    expect(edited).not.toBe(files['traces.otlp.json']);
+    const path = seal('annotated', { ...files, 'traces.otlp.json': edited });
+    expect(JSON.stringify(said(path, '--show-key'))).toContain('Root-cause span');
+    expect(JSON.stringify(said(path))).not.toMatch(/root.cause|hop_index|resourceSpans/i);
+    expect(said(path).exit).toBe(1);
+  }, 60000);
+
+  it('still says in full what is wrong with the telemetry', () => {
+    const files = noisy();
+    const path = seal('telemetry', { ...files, 'traces.otlp.json': files['traces.otlp.json'].replace(/"traceId":"[0-9a-f]{32}"/, '"traceId":"xyz"') });
+    const { doc } = said(path);
+    expect(doc.bundles[0].findings.some((f: { file: string; rule: string }) => f.file === 'traces.otlp.json' && f.rule.startsWith('L1-'))).toBe(true);
+    expect(doc.bundles[0].findings.some((f: { message: string }) => f.message.includes('zero sync Span.Links'))).toBe(true);
+  }, 60000);
+});
+
 describe('bin/rootplant.mjs generate', () => {
   it('writes a bundle that carries the version of the checkout, the same bytes each time (RP-CLI-008, CLI-043)', () => {
     const folder = mkdtempSync(join(tmpdir(), 'rootplant-cli-'));

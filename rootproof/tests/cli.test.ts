@@ -143,6 +143,32 @@ describe('rootproof', () => {
     expect(both.status).toBe(2);
   });
 
+  it('names no bundle of a held-out set that cannot be read (SC-006)', () => {
+    // a folder with the name of a bundle is the one thing that no computer can read as a file
+    const dir = writeSet(join(root, 'held-unreadable'), [withCause[0]!]);
+    const name = withCause[1]!.file;
+    mkdirSync(join(dir, name));
+    const held = join(root, 'answers-held-unreadable');
+    mkdirSync(join(held, `${name}.json`), { recursive: true });
+    const runs = [
+      ['score', '--bundles', dir, '--answers', answers, '--held-out', '--out', join(root, 'x1')],
+      ['score', '--bundles', dir, '--answers', answers, '--kind=held-out', '--out', join(root, 'x2')],
+      ['score', '--bundles', writeSet(join(root, 'held-fine'), [withCause[0]!]), '--answers', held, '--held-out', '--out', join(root, 'x3')],
+      ['prepare', '--bundles', dir, '--held-out', '--out', join(root, 'x4')],
+    ];
+    for (const argv of runs) {
+      for (const flags of [[], ['--json']]) {
+        const r = run([...argv, ...flags], { ROOTPROOF_DEBUG: '1' });
+        expect(r.status, argv.join(' ')).toBe(2);
+        expect(r.stdout + r.stderr).not.toContain(name);
+        expect(r.stdout + r.stderr).not.toContain(withCause[1]!.spec.fault!);
+        expect(r.stderr).toMatch(/^rootproof: .*folder.*\n$/);
+      }
+    }
+    // on any other set the name is what a person needs
+    expect(run(['prepare', '--bundles', dir, '--out', join(root, 'x5')]).stderr).toContain(name);
+  });
+
   it('prepares a blind folder, and with --force leaves nothing of an earlier set (PRF-ACC-002)', () => {
     const out = join(root, 'blind');
     const r = run(['prepare', '--bundles', set, '--out', out, '--json']);
@@ -157,6 +183,21 @@ describe('rootproof', () => {
     expect(tree(out).filter((f) => f.startsWith('cases/')).map((f) => f.split('/')[1])).toEqual(
       Array(3).fill(withCause[0]!.bundleId),
     );
+    // no empty folder of a case that is gone: whoever goes through cases/ would take it for one
+    expect(readdirSync(join(out, 'cases'))).toEqual([withCause[0]!.bundleId]);
+  });
+
+  it('prepares over an earlier set and leaves a file that a person put there (CLI-041)', () => {
+    const out = join(root, 'blind-notes');
+    expect(run(['prepare', '--bundles', set, '--out', out]).status).toBe(0);
+    const gone = withCause[1]!.bundleId;
+    mkdirSync(join(out, 'cases', gone, 'mine'));
+    writeFileSync(join(out, 'cases', gone, 'mine', 'notes.txt'), 'keep me');
+    const one = writeSet(join(root, 'one-notes'), [withCause[0]!]);
+    const r = run(['prepare', '--bundles', one, '--out', out, '--force']);
+    expect(r.status, r.stderr).toBe(0);
+    expect(tree(join(out, 'cases', gone))).toEqual(['mine/notes.txt']);
+    expect(readdirSync(join(out, 'cases')).sort()).toEqual([gone, withCause[0]!.bundleId].sort());
   });
 
   it('answers a blind folder with the baseline, and the answers score (SC-007)', () => {

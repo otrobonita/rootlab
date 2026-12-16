@@ -95,8 +95,8 @@ const VERBS: Record<string, Verb> = {
     run: suiteCommand,
   },
   validate: {
-    about: 'Checks bundles against Level 1 (OTLP validity) and Level 2 (the compatibility profile), and a bundle folder against its index.',
-    usage: 'rootplant validate <zip> [<zip> ...] | <folder> [--level <1|2>] [--json]',
+    about: 'Checks bundles against Level 1 (OTLP validity) and Level 2 (the compatibility profile), and a bundle folder against its index. It says nothing of the answer key.',
+    usage: 'rootplant validate <zip> [<zip> ...] | <folder> [--level <1|2>] [--show-key] [--json]',
     example: 'rootplant validate set1',
     flags: VALIDATE_FLAGS,
     run: validateCommand,
