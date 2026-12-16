@@ -17,6 +17,12 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **New: Rootgarden filters the traces** by any attribute, by time and, while the answer key shows, by the target outcome
+  (RG-012), besides text. The worker answers from an index of the open file, and the page holds summary rows only: the spans of
+  a trace are asked for when it is opened. Times in the list now count from the first flow, as `start_ms` of the table does.
+- `npm run oracle` in `rootgarden/` compares the filters with `rootlab prepare` and a reference script on real bundles, and is a
+  part of `npm run verify` at the root. `npm run bench` times every action on 4,000 flows and fails at a 95th percentile of
+  50 ms or more.
 - **Rootgarden reads traces as a stream** (`rootgarden/`, RG-004). The traces are parsed line by line and reach the page in
   batches, so the first rows show before the last are built and the page no longer stands still while a large bundle opens. A
   bundle still shows no trace before every file has matched `manifest.json`.

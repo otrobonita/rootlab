@@ -25,6 +25,8 @@ Open `http://127.0.0.1:4421` in your browser. The server always uses port `4421`
 | Typecheck | `npm run typecheck` |
 | Check the files and rules | `npm run check` |
 | Known weaknesses in the packages | `npm run audit` |
+| Check the filters on real bundles against `rootlab prepare` and the reference oracle; add `-- <folder>` for your own. Needs `npm run setup` at the root | `npm run oracle` |
+| Time every action on 4,000 flows, after a build; fails at a 95th percentile of 50 ms or more | `npm run bench` |
 | Production build (`dist/`, with licences and `sbom.cdx.json`) | `npm run build` |
 | Preview static `dist/` (`127.0.0.1:4421`) | `npm run preview` |
 
@@ -39,5 +41,20 @@ Included in `rootgarden/` today:
 - Answer key hidden on open (`RG-014`, `RG-ACC-001`): zero strings from `ground-truth.json` enter the DOM until toggled on, after which origin, the hops of the path, symptoms, decoys (`why_not_causal`) and affected traces are marked.
 - Opening a tool's `answer.json` (`schema/answer.schema.json`), checking `bundle_id`, and showing suspects with rank, reason and jump-to-span (`RG-015`). With the key on, each suspect is classed as the cause, the cause's service, on the path, a decoy or other, by Rootproof's scoring code (`rootproof/src/core/name-sets.ts`), with the rank of the cause; on a negative control a suspect is a false alarm.
 - Plain-text rendering with 2,000-character truncation/expansion, strict CSP, no network calls, and keyboard + WCAG 2.1 accessibility (`RG-018`..`RG-021`, `RG-ACC-004`).
+
+- Filters by text, by any attribute, by time and, with the key on, by the outcome (`RG-012`, `RG-ACC-012`, `RG-ACC-013`), answered in the worker by `src/core/trace-index.ts`. The page holds one summary row per trace; the spans of a trace leave the worker when it is opened.
+
+### What a filter keeps
+
+A trace stays when every filter in use keeps it.
+
+| Filter | A trace stays when |
+|---|---|
+| Flows, shared state | it is one |
+| Text | the text is in its id, or in the id, name, component or service of one of its spans, or in the key or value of one of their attributes; case does not count |
+| Attribute *is* | one of its own spans has the attribute with that value; `3` and `3.0` are the same number |
+| Attribute *at least*, *at most* | one of its own spans has the attribute as a number on that side of the value, or equal to it |
+| From, to | its root span starts in that time after the first flow, both ends included: the clock of `start_ms` in [`tabular.md`](../schema/tabular.md) section 2 |
+| Affected, target outcome | the answer key says so: they are on offer only while the key shows. The outcome is `y = 1` of `tabular.md` section 5 |
 
 Planned for later releases: logs and metrics views, also of loose files, scorecards, folders, help popovers and schema field info icons.
