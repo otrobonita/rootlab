@@ -6,6 +6,7 @@ export interface ReferenceTrace {
   startMs: number;
 }
 export function referenceTraces(jsonLines: string): ReferenceTrace[];
+export function referenceAttributes(traces: ReferenceTrace[]): Array<[key: string, values: string[]]>;
 export function referenceOutcome(traces: ReferenceTrace[], target: string): Set<string>;
 export function referenceQuery(
   traces: ReferenceTrace[],

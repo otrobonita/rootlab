@@ -120,6 +120,16 @@ export function referenceOutcome(traces, target) {
   return new Set(rows.filter(hit).map((r) => r.id));
 }
 
+/** Every attribute in the file with its different values as the page shows them: numbers by size, the rest by text. */
+export function referenceAttributes(traces) {
+  const all = new Map();
+  for (const a of traces.flatMap((t) => t.spans).flatMap((s) => s.attributes)) {
+    if (shown(a.value) !== null) all.set(a.key, (all.get(a.key) ?? new Set()).add(shown(a.value)));
+  }
+  const order = (a, b) => (a.trim() !== '' && b.trim() !== '' ? Number(a) - Number(b) : 0) || (a < b ? -1 : a > b ? 1 : 0);
+  return [...all].map(([key, values]) => [key, [...values].sort(order)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
 /** The ids a query keeps, in the order of the list. `key` is what the answer key adds while it shows. */
 export function referenceQuery(traces, query, key = { targetOutcome: null, affected: [] }) {
   const needle = query.text.trim().toLowerCase();
