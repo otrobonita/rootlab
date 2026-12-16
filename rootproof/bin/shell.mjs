@@ -2,7 +2,7 @@
 // `runCli` (src/cli/commands.ts), prints what comes back, writes the files and sets the exit code. Both ways of running the
 // command use it: from a checkout (rootproof.mjs) and as one built file (single-file.mjs). It starts no process and opens no
 // socket (PRF-SEC-005).
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 /**
@@ -29,9 +29,9 @@ export async function runShell({ version, load, close = async () => {} }) {
       try {
         return new Uint8Array(readFileSync(path));
       } catch (err) {
-        if (err.code === 'ENOENT') throw new CliError('not_found', `${path} does not exist.`);
-        if (err.code === 'EISDIR') throw new CliError('unreadable', `${path} is a folder, not a file.`);
-        throw new CliError('unreadable', `${path} cannot be read: ${err.code ?? err.message}.`);
+        if (err.code === 'ENOENT') throw new CliError('not_found', 'The file does not exist.', { subject: path });
+        if (err.code === 'EISDIR') throw new CliError('unreadable', 'It is a folder, not a file.', { subject: path });
+        throw new CliError('unreadable', `The file cannot be read: ${err.code ?? 'unknown error'}.`, { subject: path });
       }
     };
     output = runCli(process.argv.slice(2), {
@@ -57,6 +57,14 @@ export async function runShell({ version, load, close = async () => {} }) {
       }
     }
     for (const path of output.remove) rmSync(resolve(path), { force: true });
+    for (const path of output.removeEmpty) {
+      try {
+        rmdirSync(resolve(path));
+      } catch (err) {
+        // what a person put there stays, and its folder with it
+        if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(err.code)) throw err;
+      }
+    }
   } catch (err) {
     const document = { tool: 'rootproof', version, command: process.argv[2] ?? null, ok: false, error: { code: err.writeFailed ? 'write_failed' : 'internal', message: err.message } };
     output = {
@@ -65,6 +73,7 @@ export async function runShell({ version, load, close = async () => {} }) {
       stderr: `rootproof: ${err.writeFailed || !process.env.ROOTPROOF_DEBUG ? err.message : err.stack}\n`,
       files: [],
       remove: [],
+      removeEmpty: [],
     };
   } finally {
     await close();
