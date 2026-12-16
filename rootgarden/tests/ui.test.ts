@@ -108,6 +108,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => /decoy span/.test(b.textContent ?? ''))!;
     jump.focus();
     jump.click();
+    await new Promise((r) => setTimeout(r, 10));
     expect(keyPanel.hidden).toBe(false);
     expect(document.activeElement).toBe(jump);
     const pressed = waterfall.querySelector('button[data-span-id][aria-pressed="true"]');
@@ -136,6 +137,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     // Select flow 1 in the trace list
     const flowRow = host.querySelector<HTMLButtonElement>(`[data-trace-id="${FLOW_1_TRACE_ID}"]`)!;
     flowRow.click();
+    await new Promise((r) => setTimeout(r, 10));
 
     // Select the span that linked to shared state
     const readSpanRow = host.querySelector<HTMLButtonElement>(`[data-span-id="${FLOW_1_READ_SPAN}"]`)!;
@@ -146,6 +148,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     )!;
     expect(followBtn).toBeTruthy();
     followBtn.click();
+    await new Promise((r) => setTimeout(r, 10));
 
     // Waterfall now displays the shared-state run trace with SHARED_SPAN_ID active
     expect(host.querySelector('[data-section="waterfall"]')?.textContent).toContain(SHARED_TRACE_ID);
@@ -157,6 +160,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     )!;
     expect(backToReader).toBeTruthy();
     backToReader.click();
+    await new Promise((r) => setTimeout(r, 10));
 
     expect(host.querySelector('[data-section="waterfall"]')?.textContent).toContain(FLOW_1_TRACE_ID);
     expect(host.querySelector(`[data-span-id="${FLOW_1_READ_SPAN}"]`)?.getAttribute('aria-pressed')).toBe('true');
@@ -173,6 +177,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
 
     // Inspect flow 1 read span where hostileAttr sits
     host.querySelector<HTMLButtonElement>(`[data-trace-id="${FLOW_1_TRACE_ID}"]`)!.click();
+    await new Promise((r) => setTimeout(r, 10));
     host.querySelector<HTMLButtonElement>(`[data-span-id="${FLOW_1_READ_SPAN}"]`)!.click();
 
     // Refuses an answer for another bundle_id
@@ -219,6 +224,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     const longBundle = makeSampleBundle({ extraAttributeValue: longText });
     await app.loadBundleBytes('long.zip', longBundle.bytes);
     host.querySelector<HTMLButtonElement>(`[data-trace-id="${FLOW_1_TRACE_ID}"]`)!.click();
+    await new Promise((r) => setTimeout(r, 10));
     host.querySelector<HTMLButtonElement>(`[data-span-id="${FLOW_1_READ_SPAN}"]`)!.click();
 
     const expandBtn = [...host.querySelectorAll<HTMLButtonElement>('.rg-expand-btn')][0]!;

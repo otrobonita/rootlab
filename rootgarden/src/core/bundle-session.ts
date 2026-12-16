@@ -11,7 +11,9 @@ import type { GroundTruth as ScoringKey } from '../../../rootproof/src/core/type
 import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
 import { buildFileOverview } from './overview.ts';
-import { collectTraces, TraceCollector, type CollectedTraces } from './traces.ts';
+import type { AttributeFacet, TraceQuery } from './query.ts';
+import { TraceIndex } from './trace-index.ts';
+import { collectTraces, TraceCollector } from './traces.ts';
 import type { AnswerReading, BundleHead, BundleViewData, GroundTruth, LooseHead, Manifest, PublicBundleMeta, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
@@ -24,6 +26,8 @@ export class BundleSession {
   private answer: ToolAnswer | null = null;
   /** A loose file is open, so there is no key to show and nothing to answer (RG-003). */
   private loose = false;
+  /** The index of the open file, which holds its traces. */
+  private index: TraceIndex | null = null;
   private readonly limits: ArchiveLimits;
 
   constructor(limits: ArchiveLimits = BROWSER_LIMITS) {
@@ -38,15 +42,16 @@ export class BundleSession {
 
   /** A whole bundle at once. */
   openBundle(fileName: string, bytes: Uint8Array): BundleViewData {
-    const { head, records } = this.readBundle(fileName, bytes);
-    return { ...head, traces: [...records] };
+    const { head, index } = this.readBundle(fileName, bytes);
+    index.build();
+    return { ...head, traces: index.rows(0, index.length).map((row) => index.trace(row.traceId)!) };
   }
 
   /**
-   * Opens a bundle and leaves its traces to build, so that they can go out in batches. Every file has matched
+   * Opens a bundle and leaves its index to build, so that the rows can go out first. Every file has matched
    * `manifest.json` before this returns: no trace of a bundle that fails a check is ever given (RG-001).
    */
-  readBundle(fileName: string, bytes: Uint8Array): { head: BundleHead; records: Generator<TraceRecord, void, undefined> } {
+  readBundle(fileName: string, bytes: Uint8Array): { head: BundleHead; index: TraceIndex } {
     const checked = checkBundle(fileName, bytes, this.limits);
     for (const requiredName of REQUIRED_BUNDLE_FILES) {
       if (!checked.files.has(requiredName)) {
@@ -103,7 +108,7 @@ export class BundleSession {
     this.answer = null;
     this.loose = false;
 
-    return { head: { sealed: true, meta, overview }, records: traces.records() };
+    return { head: { sealed: true, meta, overview }, index: (this.index = new TraceIndex(traces)) };
   }
 
   /**
@@ -114,7 +119,7 @@ export class BundleSession {
     fileName: string,
     chunks: AsyncIterable<Uint8Array>,
     onRead: (bytesRead: number) => void = () => {},
-  ): Promise<{ head: LooseHead; records: ReturnType<CollectedTraces['records']> }> {
+  ): Promise<{ head: LooseHead; index: TraceIndex }> {
     const refuse = (why: string) => new GardenError('invalid_traces', why);
     const collector = new TraceCollector({ label: 'the traces file', refuse });
     const max = this.limits.maxInflatedBytes;
@@ -135,7 +140,33 @@ export class BundleSession {
     this.loose = true;
 
     const { flowCount, sharedRunCount, spanCount } = traces;
-    return { head: { sealed: false, meta: { fileName, fileBytes, flowCount, sharedRunCount, spanCount } }, records: traces.records() };
+    return { head: { sealed: false, meta: { fileName, fileBytes, flowCount, sharedRunCount, spanCount } }, index: (this.index = new TraceIndex(traces)) };
+  }
+
+  private get openIndex(): TraceIndex {
+    if (!this.index) throw new GardenError('invalid_query', 'open a file before filtering its traces');
+    return this.index;
+  }
+
+  /** One trace of the open file with its spans. */
+  trace(traceId: string): TraceRecord {
+    const trace = this.openIndex.trace(traceId);
+    if (!trace) throw new GardenError('invalid_query', 'the open file does not hold this trace');
+    return trace;
+  }
+
+  /** The attributes of the open file that can be filtered on. */
+  attributes(): AttributeFacet[] {
+    return this.openIndex.facets();
+  }
+
+  /** The places in the list of the traces that a query keeps (RG-012). What it asks of the key is refused while it is hidden. */
+  query(query: TraceQuery): Uint32Array {
+    const key = this.keyVisible ? this.groundTruth : null;
+    if (!key && (query.outcome || query.kind === 'affected')) {
+      throw new GardenError('invalid_query', 'this filter is a part of the answer key, which is hidden');
+    }
+    return this.openIndex.match(query, { targetOutcome: key?.target_outcome ?? null, affected: key?.affected_trace_ids ?? [] });
   }
 
   setKeyVisible(visible: boolean): { visible: boolean; groundTruth: GroundTruth | null } {

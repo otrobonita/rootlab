@@ -240,7 +240,7 @@ input:focus-visible,
   cursor: pointer;
 }
 
-.rp-btn:hover:not(:disabled) {
+.rp-btn:hover:not(:disabled):not([aria-pressed='true']) {
   background: #ffffff;
 }
 
@@ -684,6 +684,77 @@ input:focus-visible,
   background: var(--rp-paper);
   color: var(--rp-ink);
   margin-bottom: 8px;
+}
+
+.rg-filters {
+  font-size: 0.78rem;
+  margin-bottom: 8px;
+}
+
+.rg-filters > summary {
+  cursor: pointer;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  padding: 2px 0 6px;
+}
+
+.rg-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.rg-field {
+  flex: 1 1 5rem;
+  min-width: 0;
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  padding: 5px 7px;
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 4px;
+  background: var(--rp-paper);
+  color: var(--rp-ink);
+}
+
+select.rg-field:first-child {
+  flex-basis: 100%;
+}
+
+.rg-field-op {
+  flex: 0 1 6rem;
+}
+
+.rg-field[aria-invalid='true'] {
+  border-color: var(--rp-red-dark);
+  background: #fdf2f2;
+}
+
+.rg-filter-check {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.rg-clauses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  max-height: 6.5rem;
+  overflow-y: auto;
+}
+
+.rg-clause {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.rg-clauses + .rp-btn {
+  align-self: flex-start;
+  margin-bottom: 6px;
 }
 
 .rg-trace-count {

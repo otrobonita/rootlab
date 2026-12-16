@@ -270,6 +270,17 @@ try {
   await page.getByRole('button', { name: /Follow back to reader/ }).click();
   await page.locator('[data-section="waterfall"]').filter({ hasText: fixture.flowTrace }).waitFor({ timeout: 5000 });
 
+  // RG-012: filter by an attribute in the worker, and clear; the address stays as it is (RG-020)
+  await page.getByText('Attribute and time filters').click();
+  await page.getByLabel('Attribute', { exact: true }).selectOption('gen_ai.tool.name');
+  await page.getByLabel('Value', { exact: true }).fill('bureau_feed_sync');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('.rg-trace-count').filter({ hasText: 'Showing 1 of 2 traces' }).waitFor({ timeout: 5000 });
+  if (await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).count()) fail('RG-012: a filter left a trace that it should hide');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
+  if (!/^https?:\/\/[^/]+\/?$/.test(page.url())) fail(`RG-020: the address changed to ${page.url()}`);
+
   // RG-014: reveal answer key
   await page.getByRole('switch').click();
   await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_DECOY_WHY' }).waitFor({ timeout: 5000 });

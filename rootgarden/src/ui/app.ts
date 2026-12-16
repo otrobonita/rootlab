@@ -2,8 +2,10 @@
  * Rootgarden v0.1 Main UI (RG-001, RG-004, RG-005, RG-010, RG-011, RG-014, RG-015, RG-018..021).
  */
 
+import { formatClock, parseClock } from '../core/clock.ts';
+import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import type { AnswerReading, OpenedHead, SuspectClass, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
+import type { AnswerReading, OpenedHead, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
 import { buildKeyIndex, type KeyIndex, type SpanKeyAnnotations } from './key-index.ts';
 import { BackendError, createDefaultBackend, type GardenBackend } from './worker-client.ts';
@@ -12,7 +14,7 @@ const ROW_HEIGHT = 54;
 const DEFAULT_VIEWPORT_HEIGHT = 540;
 const OVERSCAN = 8;
 
-type TraceFilterKind = 'all' | 'flow' | 'shared' | 'affected';
+type TraceFilterKind = TraceQuery['kind'];
 
 /** The tabs of the inspector: the selected span, the answer key, the tool's answer, the files of the bundle. */
 type InspectorTab = 'span' | 'key' | 'answer' | 'files';
@@ -69,13 +71,17 @@ export function mountRootgarden(
 ): RootgardenController {
   const backend = options.backend ?? createDefaultBackend();
 
-  /** The open file, a bundle or a loose file of traces, with the traces that have come so far. */
-  let bundle: (OpenedHead & { traces: TraceRecord[] }) | null = null;
+  /** The open file, a bundle or a loose file of traces, with the rows that have come so far. */
+  let bundle: (OpenedHead & { traces: TraceSummary[] }) | null = null;
   /** Traces are still coming in. */
   let loading = false;
   /** Counts the files opened, so that parts of an older one are dropped. */
   let openCount = 0;
-  let traceById = new Map<string, TraceRecord>();
+  let traceById = new Map<string, TraceSummary>();
+  /** The trace in the waterfall: the only one whose spans the page holds. */
+  let openTrace: TraceRecord | null = null;
+  /** Counts the traces asked for, so that an answer to an older one is dropped. */
+  let traceCount = 0;
   let keyVisible = false;
   let keyIndex: KeyIndex | null = null;
   let answer: ToolAnswer | null = null;
@@ -83,9 +89,12 @@ export function mountRootgarden(
   let answerReading: AnswerReading | null = null;
 
   let inspectorTab: InspectorTab = 'span';
-  let filterKind: TraceFilterKind = 'all';
-  let searchQuery = '';
-  let filteredTraces: TraceRecord[] = [];
+  /** What the list is filtered on. */
+  let query: TraceQuery = { ...ANY_TRACE };
+  /** Counts the queries asked, so that an answer to an older one is dropped. */
+  let queryCount = 0;
+  let facets: AttributeFacet[] = [];
+  let filteredTraces: TraceSummary[] = [];
   let selectedTraceId: string | null = null;
   let selectedSpanId: string | null = null;
   let navHistory: NavTarget[] = [];
@@ -312,7 +321,159 @@ export function mountRootgarden(
   searchInput.placeholder = 'Filter by trace id, component, span or attribute…';
   searchInput.setAttribute('aria-label', 'Filter traces');
 
+  // More filters, folded away until they are asked for: attributes, time, and with the key on the outcome (RG-012)
+  const more = el('details', 'rg-filters');
+  const moreTitle = el('summary', '', 'Attribute and time filters');
+  const labelled = <T extends HTMLInputElement | HTMLSelectElement>(field: T, label: string): T => {
+    field.setAttribute('aria-label', label);
+    return field;
+  };
+  const keySelect = labelled(el('select', 'rg-field'), 'Attribute');
+  const opSelect = labelled(el('select', 'rg-field rg-field-op'), 'Comparison');
+  const valueInput = labelled(el('input', 'rg-field'), 'Value');
+  valueInput.type = 'text';
+  valueInput.placeholder = 'value';
+  const valueChoices = el('datalist');
+  valueChoices.id = `rg-values-${mountCount + 1}`;
+  valueInput.setAttribute('list', valueChoices.id);
+  const addClauseBtn = el('button', 'rp-btn', 'Add');
+  addClauseBtn.type = 'submit';
+  const attributeForm = el('form', 'rg-filter-row');
+  attributeForm.append(keySelect, opSelect, valueInput, valueChoices, addClauseBtn);
+
+  const timeRow = el('div', 'rg-filter-row');
+  const timeInputs = (['From', 'To'] as const).map((label) => {
+    const input = labelled(el('input', 'rg-field'), label);
+    input.type = 'text';
+    input.placeholder = label === 'From' ? 'from 0s' : 'to 5h20m';
+    input.addEventListener('input', () => {
+      const ms = input.value.trim() === '' ? null : parseClock(input.value);
+      const wrong = input.value.trim() !== '' && ms === null;
+      input.setAttribute('aria-invalid', wrong ? 'true' : 'false');
+      timeHint.hidden = !wrong;
+      // a time that is not finished yet leaves the list as it is
+      if (!wrong) setQuery(label === 'From' ? { fromMs: ms } : { toMs: ms });
+    });
+    timeRow.append(input);
+    return input;
+  });
+  const timeHint = el('p', 'rg-muted', 'Write a time as 5h20m, 90s or 250ms after the first flow.');
+  timeHint.hidden = true;
+
+  const outcomeLabel = el('label', 'rg-filter-check');
+  const outcomeCheck = labelled(el('input'), 'Only flows with the target outcome');
+  outcomeCheck.type = 'checkbox';
+  outcomeCheck.addEventListener('change', () => setQuery({ outcome: outcomeCheck.checked }));
+  outcomeLabel.append(outcomeCheck, document.createTextNode(' Only flows with the target outcome'));
+  outcomeLabel.hidden = true;
+  more.append(moreTitle, attributeForm, timeRow, timeHint, outcomeLabel);
+
+  const clauseList = el('ul', 'rg-clauses');
+  clauseList.setAttribute('aria-label', 'Filters in use');
+  clauseList.hidden = true;
+  const clearFiltersBtn = el('button', 'rp-btn', 'Clear filters');
+  clearFiltersBtn.type = 'button';
+  clearFiltersBtn.hidden = true;
+  clearFiltersBtn.addEventListener('click', () => {
+    clearFilters();
+    searchInput.focus();
+  });
+
+  function renderFacets(): void {
+    keySelect.replaceChildren(
+      ...facets.map(({ key }) => {
+        const option = el('option', '', key.length > 80 ? `${key.slice(0, 79)}…` : key);
+        option.value = key;
+        return option;
+      }),
+    );
+    for (const field of [keySelect, opSelect, valueInput, addClauseBtn]) field.disabled = facets.length === 0;
+    renderChoices();
+  }
+
+  /** The comparisons and values that make sense for the attribute chosen. */
+  function renderChoices(): void {
+    const facet = facets.find((f) => f.key === keySelect.value);
+    const ops: Array<[AttributeOp, string]> = [['=', 'is'], ...(facet?.numeric ? ([['>=', 'at least'], ['<=', 'at most']] as Array<[AttributeOp, string]>) : [])];
+    opSelect.replaceChildren(
+      ...ops.map(([op, label]) => {
+        const option = el('option', '', label);
+        option.value = op;
+        return option;
+      }),
+    );
+    valueChoices.replaceChildren(
+      ...(facet?.values ?? []).filter((v) => v.length <= 200).map((v) => {
+        const option = el('option');
+        option.value = v;
+        return option;
+      }),
+    );
+  }
+  keySelect.addEventListener('change', () => {
+    valueInput.value = '';
+    renderChoices();
+  });
+  attributeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const clause: AttributeClause = { key: keySelect.value, op: opSelect.value as AttributeOp, value: valueInput.value };
+    if (clause.op !== '=' && (clause.value.trim() === '' || Number.isNaN(Number(clause.value)))) {
+      valueInput.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    valueInput.setAttribute('aria-invalid', 'false');
+    valueInput.value = '';
+    setQuery({ attributes: [...query.attributes, clause] });
+  });
+
+  function renderClauses(): void {
+    const words: Record<AttributeOp, string> = { '=': '=', '>=': '≥', '<=': '≤' };
+    clauseList.replaceChildren(
+      ...query.attributes.map((clause) => {
+        const li = el('li');
+        li.dataset.clause = 'true';
+        const text = `${clause.key} ${words[clause.op]} ${clause.value === '' ? '(empty)' : clause.value}`;
+        const btn = el('button', 'rp-btn rg-clause', `${text.length > 120 ? `${text.slice(0, 119)}…` : text} ✕`);
+        btn.type = 'button';
+        btn.title = 'Remove this filter';
+        btn.addEventListener('click', () => {
+          setQuery({ attributes: query.attributes.filter((c) => c !== clause) });
+          searchInput.focus();
+        });
+        li.append(btn);
+        return li;
+      }),
+    );
+    clauseList.hidden = query.attributes.length === 0;
+    clearFiltersBtn.hidden = isAnyTrace(query);
+  }
+
+  /** Empties every filter and its field; the list is not asked for again. */
+  function resetFilters(): void {
+    query = { ...ANY_TRACE };
+    searchInput.value = '';
+    valueInput.value = '';
+    valueInput.setAttribute('aria-invalid', 'false');
+    for (const input of timeInputs) {
+      input.value = '';
+      input.setAttribute('aria-invalid', 'false');
+    }
+    timeHint.hidden = true;
+    outcomeCheck.checked = false;
+  }
+
+  function clearFilters(): void {
+    resetFilters();
+    recomputeFilteredTraces(false);
+  }
+
+  function setQuery(part: Partial<TraceQuery>): void {
+    query = { ...query, ...part };
+    recomputeFilteredTraces(false);
+  }
+
   const traceCountLine = el('div', 'rg-trace-count');
+  traceCountLine.setAttribute('role', 'status');
   const traceViewport = el('div', 'rg-trace-viewport');
   traceViewport.setAttribute('role', 'region');
   traceViewport.setAttribute('aria-label', 'Trace list');
@@ -322,7 +483,8 @@ export function mountRootgarden(
   const rowsHost = el('div', 'rg-trace-rows');
   const bottomSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
   traceViewport.append(topSpacer, rowsHost, bottomSpacer);
-  traceListSection.append(traceHeader, filterBar, searchInput, traceCountLine, traceViewport);
+  traceListSection.append(traceHeader, filterBar, searchInput, more, clauseList, clearFiltersBtn, traceCountLine, traceViewport);
+  renderFacets();
   setInspectorTab('span');
   setView('waterfall');
 
@@ -347,60 +509,46 @@ export function mountRootgarden(
     keySwitch.disabled = bundle === null;
     keySwitch.setAttribute('aria-checked', keyVisible ? 'true' : 'false');
     keyLabel.textContent = keyVisible ? 'Answer key: Shown' : 'Show answer key';
+    outcomeLabel.hidden = !keyVisible;
   }
 
-  function matchesSearch(t: TraceRecord, q: string): boolean {
-    if (!q) return true;
-    if (t.traceId.toLowerCase().includes(q)) return true;
-    if (t.rootComponent.toLowerCase().includes(q) || t.rootService.toLowerCase().includes(q)) return true;
-    for (const sp of t.spans) {
-      if (sp.spanId.toLowerCase().includes(q)) return true;
-      if (sp.name.toLowerCase().includes(q) || sp.component.toLowerCase().includes(q) || sp.service.toLowerCase().includes(q)) {
-        return true;
-      }
-      for (const attr of sp.attributes) {
-        if (attr.key.toLowerCase().includes(q) || attr.value.toLowerCase().includes(q)) return true;
-      }
-    }
-    return false;
-  }
-
+  /**
+   * Draws the list for the filters in use. The worker picks the traces (RG-012); a list without a filter is drawn at once.
+   * Until the answer comes the list stays as it is, and `aria-busy` says so.
+   */
   function recomputeFilteredTraces(keepScroll = false): void {
     if (!bundle) {
       filteredTraces = [];
       return;
     }
-    if (filterKind === 'affected' && !keyVisible) {
-      filterKind = 'all';
-    }
-    filteredTraces = passing(bundle.traces);
-
-    if (!keepScroll) {
-      traceViewport.scrollTop = 0;
-    }
-
-    if (selectedTraceId === null || !traceById.has(selectedTraceId)) {
-      const first = filteredTraces[0] ?? bundle.traces[0] ?? null;
-      selectedTraceId = first ? first.traceId : null;
-      selectedSpanId = first?.spans[0]?.spanId ?? null;
-    }
-
-    renderTraceCount();
+    const mine = ++queryCount;
     renderFilterButtons();
-    renderVirtualTraceRows();
+    renderClauses();
+    if (isAnyTrace(query)) {
+      showFiltered([...bundle.traces], keepScroll);
+      return;
+    }
+    traceViewport.setAttribute('aria-busy', 'true');
+    backend.query(query).then(
+      (places) => {
+        if (mine !== queryCount || !bundle) return;
+        const { traces } = bundle;
+        showFiltered(Array.from(places, (at) => traces[at]!), keepScroll);
+      },
+      (err: unknown) => {
+        if (mine !== queryCount) return;
+        traceViewport.setAttribute('aria-busy', 'false');
+        setStatus(`Filter refused: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
+      },
+    );
   }
 
-  /** The traces that the filter and the search let through. */
-  function passing(traces: readonly TraceRecord[]): TraceRecord[] {
-    const q = searchQuery.trim().toLowerCase();
-    return traces.filter((t) => {
-      if (filterKind === 'flow' && t.kind !== 'flow') return false;
-      if (filterKind === 'shared' && t.kind !== 'shared') return false;
-      if (filterKind === 'affected') {
-        if (!keyIndex || !keyIndex.affectedTraceSet.has(t.traceId)) return false;
-      }
-      return matchesSearch(t, q);
-    });
+  function showFiltered(traces: TraceSummary[], keepScroll: boolean): void {
+    filteredTraces = traces;
+    traceViewport.setAttribute('aria-busy', 'false');
+    if (!keepScroll) traceViewport.scrollTop = 0;
+    renderTraceCount();
+    renderVirtualTraceRows();
   }
 
   function renderTraceCount(): void {
@@ -415,25 +563,18 @@ export function mountRootgarden(
   }
 
   /** The next traces of a file that is coming in. Rows on the screen stay as they are, so focus and scrolling do too. */
-  function addTraces(batch: readonly TraceRecord[]): void {
+  function addRows(batch: readonly TraceSummary[]): void {
     if (!bundle) return;
-    const first = bundle.traces.length === 0;
     for (const t of batch) {
       bundle.traces.push(t);
       traceById.set(t.traceId, t);
     }
+    // a filter set while the traces still come is answered by the worker after the last of them
     const shownBefore = filteredTraces.length;
-    for (const t of passing(batch)) filteredTraces.push(t);
+    if (isAnyTrace(query)) for (const t of batch) filteredTraces.push(t);
     renderTraceCount();
     if (drawnEnd >= shownBefore) renderVirtualTraceRows();
     else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * ROW_HEIGHT));
-    if (first) {
-      selectedTraceId = batch[0]?.traceId ?? null;
-      selectedSpanId = batch[0]?.spans[0]?.spanId ?? null;
-      renderVirtualTraceRows();
-      renderWaterfall();
-      renderSpanPanel();
-    }
   }
 
   function renderFilterButtons(): void {
@@ -450,10 +591,9 @@ export function mountRootgarden(
     for (const opt of optionsList) {
       const btn = el('button', 'rp-btn', opt.label);
       btn.type = 'button';
-      btn.setAttribute('aria-pressed', filterKind === opt.kind ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', query.kind === opt.kind ? 'true' : 'false');
       btn.addEventListener('click', () => {
-        filterKind = opt.kind;
-        recomputeFilteredTraces(false);
+        setQuery({ kind: opt.kind });
       });
       filterBar.append(btn);
     }
@@ -520,7 +660,7 @@ export function mountRootgarden(
       topLine.append(title, badges);
 
       const subLine = el('div', 'rg-trace-row-sub');
-      const leftMeta = el('span', '', `${shortId(t.traceId, 12)} · +${formatMs(t.bundleOffsetMs)}`);
+      const leftMeta = el('span', '', `${formatClock(t.startMs)} · ${shortId(t.traceId, 12)}`);
       const linkSummary =
         t.outgoingLinkCount > 0 || t.incomingLinkCount > 0
           ? ` · links ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
@@ -530,7 +670,7 @@ export function mountRootgarden(
 
       row.append(topLine, subLine);
       row.addEventListener('click', () => {
-        selectTraceAndSpan(t.traceId, null, false);
+        void selectTraceAndSpan(t.traceId, null, false);
         setView('waterfall');
       });
       rowsHost.append(row);
@@ -550,26 +690,45 @@ export function mountRootgarden(
     }
   }
 
-  function selectTraceAndSpan(traceId: string, spanId: string | null, recordHistory: boolean): void {
-    const targetTrace = traceById.get(traceId);
-    if (!targetTrace) return;
+  /**
+   * Opens a trace at a span, or at its first. The list shows the choice at once, and the waterfall follows when the worker has
+   * given the spans. It says whether the trace is still the one chosen by then.
+   */
+  async function selectTraceAndSpan(traceId: string, spanId: string | null, recordHistory: boolean): Promise<boolean> {
+    if (!traceById.has(traceId)) return false;
     if (recordHistory && selectedTraceId) {
       navHistory.push({ traceId: selectedTraceId, spanId: selectedSpanId });
       if (navHistory.length > 30) navHistory.shift();
     }
     selectedTraceId = traceId;
-    const foundSpan = spanId ? targetTrace.spans.find((s) => s.spanId === spanId) : undefined;
-    selectedSpanId = foundSpan ? foundSpan.spanId : (targetTrace.spans[0]?.spanId ?? null);
 
-    // If the target trace is hidden by a filter, widen to 'all' so the jump always shows the target span.
-    if (!filteredTraces.some((t) => t.traceId === traceId)) {
-      filterKind = 'all';
-      searchQuery = '';
-      searchInput.value = '';
-      recomputeFilteredTraces(false);
-    }
+    // If a filter hides the target trace, every filter is cleared so that the jump always shows the target span.
+    if (!filteredTraces.some((t) => t.traceId === traceId)) clearFilters();
     scrollTraceIntoView(traceId);
     renderVirtualTraceRows();
+
+    const mine = ++traceCount;
+    if (openTrace?.traceId !== traceId) {
+      waterfallSection.setAttribute('aria-busy', 'true');
+      try {
+        const trace = await backend.trace(traceId);
+        if (mine !== traceCount) return false;
+        openTrace = trace;
+      } catch (err) {
+        if (mine === traceCount) setStatus(`Trace not shown: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
+        return false;
+      } finally {
+        if (mine === traceCount) waterfallSection.setAttribute('aria-busy', 'false');
+      }
+    }
+    showOpenTrace(spanId);
+    return true;
+  }
+
+  /** Draws the open trace with a span of it chosen, or its first. */
+  function showOpenTrace(spanId: string | null): void {
+    const spans = openTrace?.spans ?? [];
+    selectedSpanId = (spans.find((s) => s.spanId === spanId) ?? spans[0])?.spanId ?? null;
     renderWaterfall();
     renderSpanPanel();
   }
@@ -599,9 +758,9 @@ export function mountRootgarden(
    * that they can go on down the key. If the button they pressed went away when the span panel was drawn again, the focus
    * goes to the span's row and is not lost.
    */
-  function jumpToSpan(traceId: string, spanId: string | null, recordHistory: boolean): void {
-    selectTraceAndSpan(traceId, spanId, recordHistory);
+  async function jumpToSpan(traceId: string, spanId: string | null, recordHistory: boolean): Promise<void> {
     setView('waterfall');
+    if (!(await selectTraceAndSpan(traceId, spanId, recordHistory))) return;
     const row = showSelectedSpanRow();
     const active = document.activeElement;
     if (row && (!active || active === document.body || !active.isConnected)) row.focus({ preventScroll: true });
@@ -687,7 +846,7 @@ export function mountRootgarden(
       btn.title = 'Trace is not present in the traces file';
     } else {
       btn.addEventListener('click', () => {
-        if (traceById.has(traceId)) jumpToSpan(traceId, spanId, true);
+        if (traceById.has(traceId)) void jumpToSpan(traceId, spanId, true);
         else setStatus(`Trace ${shortId(traceId, 12)} has not been read yet.`, false);
       });
     }
@@ -943,13 +1102,13 @@ export function mountRootgarden(
 
   function spanAnnotations(traceId: string, spanId: string): SpanKeyAnnotations | null {
     if (!keyVisible || !keyIndex) return null;
-    return keyIndex.bySpanKey.get(`${traceId}:${spanId}`) ?? null;
+    return keyIndex.marksOf(traceId).get(spanId) ?? null;
   }
 
   function renderWaterfall(): void {
     waterfallSection.replaceChildren();
     const header = el('div', 'rp-section-header');
-    const trace = selectedTraceId ? (traceById.get(selectedTraceId) ?? null) : null;
+    const trace = openTrace;
     const title = el(
       'h2',
       'rp-section-title',
@@ -964,7 +1123,7 @@ export function mountRootgarden(
       backBtn.type = 'button';
       backBtn.addEventListener('click', () => {
         const prev = navHistory.pop();
-        if (prev) jumpToSpan(prev.traceId, prev.spanId, false);
+        if (prev) void jumpToSpan(prev.traceId, prev.spanId, false);
       });
       header.append(backBtn);
     }
@@ -979,7 +1138,7 @@ export function mountRootgarden(
     const traceFacts: Array<[string, string]> = [
       ['Trace ID', trace.traceId],
       ['Kind', trace.kind === 'shared' ? 'Run of shared state' : 'Flow'],
-      ['Start', `+${formatMs(trace.bundleOffsetMs)}`],
+      ['Start', `${formatClock(trace.startMs)} ${trace.startMs < 0 ? 'before' : 'after'} the first flow`.replace('−', '')],
       ['Duration', formatMs(trace.durationMs)],
       ['Spans', String(trace.spanCount)],
     ];
@@ -1070,7 +1229,7 @@ export function mountRootgarden(
 
   function renderSpanPanel(): void {
     spanSection.replaceChildren();
-    const trace = selectedTraceId ? (traceById.get(selectedTraceId) ?? null) : null;
+    const trace = openTrace;
     const activeSpan = trace ? (trace.spans.find((sp) => sp.spanId === selectedSpanId) ?? trace.spans[0]) : undefined;
     if (!activeSpan) {
       spanSection.append(el('p', 'rg-muted', 'Select a span in the waterfall to see its attributes, links and events.'));
@@ -1255,7 +1414,7 @@ export function mountRootgarden(
   }
 
   /** Takes the page over to a file that has passed its checks: nothing of the one before it stays. */
-  function showOpened(head: OpenedHead): void {
+  function showOpened(head: OpenedHead, first: TraceRecord | null): void {
     bundle = { ...head, traces: [] };
     loading = true;
     traceById = new Map();
@@ -1265,11 +1424,13 @@ export function mountRootgarden(
     answer = null;
     answerFileName = '';
     answerReading = null;
-    filterKind = 'all';
-    searchQuery = '';
-    searchInput.value = '';
-    selectedTraceId = null;
-    selectedSpanId = null;
+    resetFilters();
+    facets = [];
+    renderFacets();
+    traceCount++;
+    openTrace = first;
+    selectedTraceId = first?.traceId ?? null;
+    selectedSpanId = first?.spans[0]?.spanId ?? null;
     navHistory = [];
 
     emptyDrop.hidden = true;
@@ -1296,19 +1457,21 @@ export function mountRootgarden(
       false,
     );
     try {
-      await backend.open(kind, fileName, input, {
+      const attributes = await backend.open(kind, fileName, input, {
         progress: (bytesRead) => {
           if (current()) setStatus(`Reading ${fileName} in Web Worker… ${formatBytes(bytesRead)}`, false);
         },
-        opened: (head) => {
-          if (current()) showOpened(head);
+        opened: (head, first) => {
+          if (current()) showOpened(head, first);
         },
-        traces: (batch) => {
-          if (current()) addTraces(batch);
+        rows: (batch) => {
+          if (current()) addRows(batch);
         },
       });
       if (!current() || !bundle) return;
       loading = false;
+      facets = attributes;
+      renderFacets();
       renderTraceCount();
       if (filteredTraces.length === 0) renderVirtualTraceRows();
       const { flowCount, sharedRunCount } = bundle.meta;
@@ -1359,6 +1522,14 @@ export function mountRootgarden(
       updateKeySwitchUi();
       renderAnswerKeySection();
       renderToolAnswerSection();
+      // a filter that says something of the key goes with it, and so does the list it made (RG-014)
+      if (!keyVisible && (query.outcome || query.kind === 'affected')) {
+        outcomeCheck.checked = false;
+        query = { ...query, outcome: false, kind: query.kind === 'affected' ? 'all' : query.kind };
+        filteredTraces = [...(bundle?.traces ?? [])];
+      }
+      // the rows change their badges now, also when the worker still has to say which of them stay
+      if (!isAnyTrace(query)) renderVirtualTraceRows();
       recomputeFilteredTraces(true);
       renderWaterfall();
       renderSpanPanel();
@@ -1415,8 +1586,7 @@ export function mountRootgarden(
   });
 
   searchInput.addEventListener('input', () => {
-    searchQuery = searchInput.value;
-    recomputeFilteredTraces(false);
+    setQuery({ text: searchInput.value });
   });
 
   traceViewport.addEventListener('scroll', () => {
@@ -1441,7 +1611,7 @@ export function mountRootgarden(
 
     e.preventDefault();
     const target = filteredTraces[nextIdx];
-    if (target) selectTraceAndSpan(target.traceId, null, false);
+    if (target) void selectTraceAndSpan(target.traceId, null, false);
   });
 
   // Drag and drop on the chassis: .zip is a bundle; .jsonl and .otlp.json are traces; any other .json is an answer while a

@@ -42,12 +42,20 @@ async function answer(req: WorkerRequest): Promise<void> {
           req.input,
           {
             progress: (bytesRead) => reply({ id, type: 'progress', bytesRead }),
-            opened: (head) => reply({ id, type: 'opened', head }),
-            traces: (traces) => reply({ id, type: 'traces', traces }),
+            opened: (head, first) => reply({ id, type: 'opened', head, first }),
+            rows: (rows) => reply({ id, type: 'rows', rows }),
           },
           check,
         );
-        reply({ id, type: 'open_done' });
+        reply({ id, type: 'open_done', attributes: session.attributes() });
+        return;
+      }
+      case 'get_trace': {
+        reply({ id, type: 'trace', trace: session.trace(req.traceId) });
+        return;
+      }
+      case 'query': {
+        reply({ id, type: 'matches', places: session.query(req.query) });
         return;
       }
       case 'set_key_visible': {
@@ -71,12 +79,14 @@ async function answer(req: WorkerRequest): Promise<void> {
       }
     }
   } catch (err) {
-    const scope: 'bundle' | 'answer' | 'key' =
+    const scope: 'bundle' | 'answer' | 'key' | 'query' =
       req.type === 'open_answer' || req.type === 'clear_answer' || req.type === 'read_answer'
         ? 'answer'
         : req.type === 'set_key_visible'
           ? 'key'
-          : 'bundle';
+          : req.type === 'query' || req.type === 'get_trace'
+            ? 'query'
+            : 'bundle';
     const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
     const message = err instanceof Error ? err.message : 'unexpected worker failure';
     reply({ id, type: 'error', scope, code, message });

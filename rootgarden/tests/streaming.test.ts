@@ -3,7 +3,7 @@ import { BROWSER_LIMITS, readArchive } from '../../rootproof/src/core/archive.ts
 import { BundleSession } from '../src/core/bundle-session.ts';
 import { LineReader } from '../src/core/line-reader.ts';
 import { parseTracesOtlp, TraceCollector } from '../src/core/traces.ts';
-import type { OpenedHead, TraceRecord } from '../src/core/types.ts';
+import type { OpenedHead, TraceSummary } from '../src/core/types.ts';
 import { mountRootgarden } from '../src/ui/app.ts';
 import { SessionBackend, type OpenSink } from '../src/ui/worker-client.ts';
 import {
@@ -78,19 +78,19 @@ describe('TraceCollector: traces out of lines (RG-004, RG-010, RG-011)', () => {
     for (const size of [1, 7, 1000]) {
       const collector = new TraceCollector();
       for (let at = 0; at < bytes.length; at += size) collector.push(bytes.subarray(at, at + size));
-      expect([...collector.finish().records()]).toEqual(whole);
+      const found = collector.finish();
+      expect(Array.from({ length: found.length }, (_, at) => found.record(at))).toEqual(whole);
     }
   });
 
-  it('builds a trace only when it is asked for, so that the first rows do not wait for the last', () => {
+  it('gives the rows without their spans, and a whole trace when it is asked for', () => {
     const bytes = readArchive(makeLargeBundle(500), BROWSER_LIMITS).find((e) => e.name === 'traces.otlp.json')!.bytes;
     const collector = new TraceCollector();
     collector.push(bytes);
     const found = collector.finish();
     expect(found.flowCount).toBe(500);
-    const records = found.records();
-    expect(typeof records.next).toBe('function');
-    expect((records.next().value as TraceRecord).spans.length).toBeGreaterThan(0);
+    expect(found.row(0)).not.toHaveProperty('spans');
+    expect(found.record(0)).toEqual({ ...found.row(0), spans: expect.any(Array) });
   });
 
   it('names the line that is not an OTLP request', () => {
@@ -106,10 +106,10 @@ describe('A loose traces file (RG-002, RG-003, RG-ACC-007)', () => {
     const session = new BundleSession();
     const bytes = sampleTraces();
     const progress: number[] = [];
-    const { head, records } = await session.openTraces('traces.otlp.json', inPieces(bytes, 64), (read) => progress.push(read));
+    const { head, index } = await session.openTraces('traces.otlp.json', inPieces(bytes, 64), (read) => progress.push(read));
     expect(head.sealed).toBe(false);
     expect(head.meta).toEqual({ fileName: 'traces.otlp.json', fileBytes: bytes.length, flowCount: 2, sharedRunCount: 1, spanCount: expect.any(Number) });
-    expect([...records]).toEqual(parseTracesOtlp(bytes));
+    expect(index.rows(0, index.length)).toEqual(parseTracesOtlp(bytes).map(({ spans: _, ...row }) => row));
     expect(progress.at(-1)).toBe(bytes.length);
     expect(() => session.setKeyVisible(true)).toThrow(/no answer key/);
     expect(() => session.openAnswer(makeSampleAnswer(SAMPLE_BUNDLE_ID))).toThrow(/bundle/);
@@ -185,28 +185,29 @@ describe('Traces reach the page in batches (RG-004)', () => {
   const recordingSink = () => {
     const calls: string[] = [];
     let head: OpenedHead | null = null;
-    const traces: TraceRecord[] = [];
+    const traces: TraceSummary[] = [];
     const sink: OpenSink = {
       opened: (h) => {
         head = h;
         calls.push('opened');
       },
-      traces: (batch) => {
+      rows: (batch) => {
         traces.push(...batch);
-        calls.push(`traces ${batch.length}`);
+        calls.push(`rows ${batch.length}`);
       },
     };
     return { calls, traces, sink, head: () => head };
   };
 
   it('gives the head with its counts first, then every trace once and in order', async () => {
-    const zip = makeLargeBundle(450);
+    const zip = makeLargeBundle(1600);
     const got = recordingSink();
     await new SessionBackend().open('bundle', 'large.zip', zip, got.sink);
     expect(got.calls[0]).toBe('opened');
     expect(got.calls.length).toBeGreaterThan(3);
-    expect(got.head()!.meta.flowCount).toBe(450);
-    expect(got.traces).toEqual(new BundleSession().openBundle('large.zip', zip).traces);
+    expect(got.head()!.meta.flowCount).toBe(1600);
+    const whole = new BundleSession().openBundle('large.zip', zip).traces;
+    expect(got.traces).toEqual(whole.map(({ spans: _, ...row }) => row));
   });
 
   it('RG-001: gives no trace of a bundle whose last file fails its checksum', async () => {

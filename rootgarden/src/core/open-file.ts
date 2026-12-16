@@ -4,21 +4,22 @@
  */
 
 import type { BundleSession } from './bundle-session.ts';
-import type { OpenedHead, TraceRecord } from './types.ts';
+import type { TraceIndex } from './trace-index.ts';
+import type { OpenedHead, TraceRecord, TraceSummary } from './types.ts';
 
 export type OpenKind = 'bundle' | 'traces';
 
 export interface OpenParts {
   /** Bytes read so far of a file that is read as a stream. */
   progress?: (bytesRead: number) => void;
-  /** The file is what it says and its counts are known. It comes once, before the first batch. */
-  opened: (head: OpenedHead) => void;
-  /** The next traces, in the order of the list. */
-  traces: (batch: TraceRecord[]) => void;
+  /** The file is what it says and its counts are known. It comes once, before the rows, with the first trace to show. */
+  opened: (head: OpenedHead, first: TraceRecord | null) => void;
+  /** The next rows of the list, in order. The spans of a trace are asked for when it is opened. */
+  rows: (batch: TraceSummary[]) => void;
 }
 
-/** Traces in one message: few enough that the page takes one in without missing more than a frame or two. */
-const BATCH = 100;
+/** Rows in one message: few enough that the page takes one in within a frame. */
+const BATCH = 500;
 /** Bytes read between two reports of progress. */
 const REPORT_EVERY = 4 * 1024 * 1024;
 
@@ -48,7 +49,7 @@ export async function openFile(
   parts: OpenParts,
   check: () => void = () => {},
 ): Promise<void> {
-  let opened: { head: OpenedHead; records: Iterable<TraceRecord> };
+  let opened: { head: OpenedHead; index: TraceIndex };
   if (kind === 'bundle') {
     session.checkArchiveSize(fileName, isBytes(input) ? input.length : input.size);
     const bytes = isBytes(input) ? input : new Uint8Array(await input.arrayBuffer());
@@ -63,14 +64,10 @@ export async function openFile(
       parts.progress?.(bytesRead);
     });
   }
-  parts.opened(opened.head);
-  let batch: TraceRecord[] = [];
-  for (const record of opened.records) {
-    batch.push(record);
-    if (batch.length === BATCH) {
-      parts.traces(batch);
-      batch = [];
-    }
-  }
-  if (batch.length > 0) parts.traces(batch);
+  const { head, index } = opened;
+  const [top] = index.rows(0, 1);
+  parts.opened(head, top ? index.trace(top.traceId) : null);
+  for (let at = 0; at < index.length; at += BATCH) parts.rows(index.rows(at, at + BATCH));
+  // the list is on its way to the page; what the filters need comes after it
+  index.build();
 }

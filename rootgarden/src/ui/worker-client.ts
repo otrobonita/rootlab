@@ -6,15 +6,23 @@
 import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
 import { isBytes, openFile, type OpenKind, type OpenParts } from '../core/open-file.ts';
-import type { AnswerReading, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import type { AttributeFacet, TraceQuery } from '../core/query.ts';
+import type { AnswerReading, GroundTruth, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
 /** Where the parts of an opened file go, in order: its head, then its traces in batches. */
 export type OpenSink = OpenParts;
 
 export interface GardenBackend {
-  /** Opens a file. It resolves when the last trace has been given, and rejects before the first when the file is refused. */
-  open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void>;
+  /**
+   * Opens a file. It resolves when the last trace has been given, with the attributes that can be filtered on, and rejects
+   * before the first when the file is refused.
+   */
+  open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]>;
+  /** The places in the list of the traces that a query keeps, in order (RG-012). */
+  query(query: TraceQuery): Promise<Uint32Array>;
+  /** One trace with its spans, which the rows of the list leave out. */
+  trace(traceId: string): Promise<TraceRecord>;
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }>;
   openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer>;
   /** The open answer read against the key; null while the key is hidden or no answer is open. */
@@ -25,9 +33,9 @@ export interface GardenBackend {
 
 export class BackendError extends Error {
   readonly code: string;
-  readonly scope: 'bundle' | 'answer' | 'key';
+  readonly scope: 'bundle' | 'answer' | 'key' | 'query';
 
-  constructor(scope: 'bundle' | 'answer' | 'key', code: string, message: string) {
+  constructor(scope: 'bundle' | 'answer' | 'key' | 'query', code: string, message: string) {
     super(message);
     this.scope = scope;
     this.code = code;
@@ -50,8 +58,8 @@ export class WebWorkerBackend implements GardenBackend {
       if (!waiter) return;
       // the parts of a file that is being opened: the request is answered by the last message only
       if (msg.type === 'progress') return waiter.sink?.progress?.(msg.bytesRead);
-      if (msg.type === 'opened') return waiter.sink?.opened(msg.head);
-      if (msg.type === 'traces') return waiter.sink?.traces(msg.traces);
+      if (msg.type === 'opened') return waiter.sink?.opened(msg.head, msg.first);
+      if (msg.type === 'rows') return waiter.sink?.rows(msg.rows);
       this.pending.delete(msg.id);
       if (msg.type === 'error') {
         waiter.reject(new BackendError(msg.scope, msg.code, msg.message));
@@ -73,12 +81,25 @@ export class WebWorkerBackend implements GardenBackend {
     });
   }
 
-  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void> {
+  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]> {
     // a File goes over as a handle, and only the worker reads it
     const sent = isBytes(input) ? input.slice() : input;
     const transfer = isBytes(sent) ? [sent.buffer] : [];
     const res = await this.request({ id: this.nextId++, type: 'open', kind, fileName, input: sent }, transfer, sink);
     if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
+    return res.attributes;
+  }
+
+  async query(query: TraceQuery): Promise<Uint32Array> {
+    const res = await this.request({ id: this.nextId++, type: 'query', query });
+    if (res.type !== 'matches') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
+    return res.places;
+  }
+
+  async trace(traceId: string): Promise<TraceRecord> {
+    const res = await this.request({ id: this.nextId++, type: 'get_trace', traceId });
+    if (res.type !== 'trace') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
+    return res.trace;
   }
 
   async setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {
@@ -120,7 +141,7 @@ export class SessionBackend implements GardenBackend {
     this.session = new BundleSession(limits);
   }
 
-  private wrap<T>(scope: 'bundle' | 'answer' | 'key', fn: () => T): Promise<T> {
+  private wrap<T>(scope: 'bundle' | 'answer' | 'key' | 'query', fn: () => T): Promise<T> {
     return Promise.resolve().then(() => {
       try {
         return structuredClone(fn());
@@ -130,12 +151,12 @@ export class SessionBackend implements GardenBackend {
     });
   }
 
-  private asBackendError(scope: 'bundle' | 'answer' | 'key', err: unknown): BackendError {
+  private asBackendError(scope: 'bundle' | 'answer' | 'key' | 'query', err: unknown): BackendError {
     const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
     return new BackendError(scope, code, err instanceof Error ? err.message : 'unexpected failure');
   }
 
-  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void> {
+  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]> {
     const id = ++this.newestOpen;
     const check = () => {
       if (this.newestOpen !== id) throw new GardenError('superseded', 'another file was opened');
@@ -149,8 +170,8 @@ export class SessionBackend implements GardenBackend {
         input,
         {
           progress: (bytesRead) => sink.progress?.(bytesRead),
-          opened: (head) => sink.opened(structuredClone(head)),
-          traces: (batch) => sink.traces(structuredClone(batch)),
+          opened: (head, first) => sink.opened(structuredClone(head), structuredClone(first)),
+          rows: (batch) => sink.rows(structuredClone(batch)),
         },
         check,
       );
@@ -158,9 +179,18 @@ export class SessionBackend implements GardenBackend {
     this.opening = run.catch(() => {});
     try {
       await run;
+      return this.session.attributes();
     } catch (err) {
       throw this.asBackendError('bundle', err);
     }
+  }
+
+  query(query: TraceQuery): Promise<Uint32Array> {
+    return this.wrap('query', () => this.session.query(query));
+  }
+
+  trace(traceId: string): Promise<TraceRecord> {
+    return this.wrap('query', () => this.session.trace(traceId));
   }
 
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {

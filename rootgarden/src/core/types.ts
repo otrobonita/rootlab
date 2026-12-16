@@ -1,3 +1,5 @@
+import type { AttributeFacet, TraceQuery } from './query.ts';
+
 export interface ManifestFileEntry {
   sha256: string;
   bytes: number;
@@ -110,7 +112,8 @@ export interface TraceSpan {
   backLinks: SpanBackLink[];
 }
 
-export interface TraceRecord {
+/** One row of the trace list: what the page holds of every trace. The spans stay in the worker until a trace is opened. */
+export interface TraceSummary {
   traceId: string;
   kind: 'flow' | 'shared';
   rootSpanName: string;
@@ -118,13 +121,17 @@ export interface TraceRecord {
   rootComponent: string;
   startNano: string;
   endNano: string;
-  /** Offset from the earliest trace in the bundle, in milliseconds. */
-  bundleOffsetMs: number;
+  /** The start of its root span in whole milliseconds after the first flow: below 0 for a run from before it. */
+  startMs: number;
   durationMs: number;
   spanCount: number;
   errorCount: number;
   outgoingLinkCount: number;
   incomingLinkCount: number;
+}
+
+/** A whole trace, as the waterfall shows it. */
+export interface TraceRecord extends TraceSummary {
   spans: TraceSpan[];
 }
 
@@ -278,6 +285,8 @@ export interface AnswerReading {
 
 export type WorkerRequest =
   | { id: number; type: 'open'; kind: 'bundle' | 'traces'; fileName: string; input: Uint8Array | Blob }
+  | { id: number; type: 'query'; query: TraceQuery }
+  | { id: number; type: 'get_trace'; traceId: string }
   | { id: number; type: 'set_key_visible'; visible: boolean }
   | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
   | { id: number; type: 'read_answer' }
@@ -285,11 +294,13 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { id: number; type: 'progress'; bytesRead: number }
-  | { id: number; type: 'opened'; head: OpenedHead }
-  | { id: number; type: 'traces'; traces: TraceRecord[] }
-  | { id: number; type: 'open_done' }
+  | { id: number; type: 'opened'; head: OpenedHead; first: TraceRecord | null }
+  | { id: number; type: 'rows'; rows: TraceSummary[] }
+  | { id: number; type: 'open_done'; attributes: AttributeFacet[] }
+  | { id: number; type: 'matches'; places: Uint32Array }
+  | { id: number; type: 'trace'; trace: TraceRecord }
   | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
   | { id: number; type: 'answer_reading'; reading: AnswerReading | null }
   | { id: number; type: 'answer_cleared' }
-  | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key'; code: string; message: string };
+  | { id: number; type: 'error'; scope: 'bundle' | 'answer' | 'key' | 'query'; code: string; message: string };
