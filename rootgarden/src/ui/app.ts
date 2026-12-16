@@ -3,7 +3,7 @@
  */
 
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import type { AnswerReading, BundleViewData, SuspectClass, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
+import type { AnswerReading, OpenedHead, SuspectClass, ToolAnswer, TraceRecord, TraceSpan } from '../core/types.ts';
 import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
 import { buildKeyIndex, type KeyIndex, type SpanKeyAnnotations } from './key-index.ts';
 import { BackendError, createDefaultBackend, type GardenBackend } from './worker-client.ts';
@@ -56,6 +56,8 @@ interface NavTarget {
 
 export interface RootgardenController {
   loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void>;
+  /** Opens a loose OTLP/JSON Lines file of traces, unsealed (RG-003). */
+  loadTracesBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   setKeyVisible(visible: boolean): Promise<void>;
   dispose(): void;
@@ -67,7 +69,12 @@ export function mountRootgarden(
 ): RootgardenController {
   const backend = options.backend ?? createDefaultBackend();
 
-  let bundle: BundleViewData | null = null;
+  /** The open file, a bundle or a loose file of traces, with the traces that have come so far. */
+  let bundle: (OpenedHead & { traces: TraceRecord[] }) | null = null;
+  /** Traces are still coming in. */
+  let loading = false;
+  /** Counts the files opened, so that parts of an older one are dropped. */
+  let openCount = 0;
   let traceById = new Map<string, TraceRecord>();
   let keyVisible = false;
   let keyIndex: KeyIndex | null = null;
@@ -114,6 +121,16 @@ export function mountRootgarden(
   openBundleBtn.type = 'button';
   openBundleBtn.addEventListener('click', () => bundleInput.click());
 
+  const tracesInput = el('input', 'rg-visually-hidden');
+  tracesInput.type = 'file';
+  tracesInput.accept = '.json,.jsonl,application/json';
+  tracesInput.tabIndex = -1;
+  tracesInput.setAttribute('aria-hidden', 'true');
+
+  const openTracesBtn = el('button', 'rp-btn', 'Open traces (.json)');
+  openTracesBtn.type = 'button';
+  openTracesBtn.addEventListener('click', () => tracesInput.click());
+
   const answerInput = el('input', 'rg-visually-hidden');
   answerInput.type = 'file';
   answerInput.accept = '.json,application/json';
@@ -139,13 +156,22 @@ export function mountRootgarden(
   const keyLabel = el('span', '', 'Show answer key');
   keySwitch.append(keyLed, keyLabel);
 
-  toolbar.append(bundleInput, openBundleBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch);
+  toolbar.append(bundleInput, openBundleBtn, tracesInput, openTracesBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch);
   topbar.append(brand, toolbar);
 
   // Status / error banner
-  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip) to verify its manifest and inspect its traces.');
+  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip) to verify its manifest and inspect its traces, or a loose OTLP/JSON file of traces.');
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
+
+  // A loose file says so for as long as it is open, whatever the status line says (RG-003)
+  const unsealedNote = el('p', 'rg-unsealed');
+  unsealedNote.dataset.unsealed = 'true';
+  unsealedNote.hidden = true;
+  unsealedNote.append(
+    el('strong', '', 'Unsealed'),
+    document.createTextNode(' A loose file of traces: no manifest to check it against, no answer key and nothing to score.'),
+  );
 
   // Empty state drop area
   const emptyDrop = el('section', 'rg-empty-drop');
@@ -159,7 +185,10 @@ export function mountRootgarden(
   const emptyOpenBtn = el('button', 'rp-btn-primary', 'Choose bundle (.zip)');
   emptyOpenBtn.type = 'button';
   emptyOpenBtn.addEventListener('click', () => bundleInput.click());
-  emptyDrop.append(emptyTitle, emptyNote, emptyOpenBtn);
+  const emptyTracesBtn = el('button', 'rp-btn', 'Choose traces (.json)');
+  emptyTracesBtn.type = 'button';
+  emptyTracesBtn.addEventListener('click', () => tracesInput.click());
+  emptyDrop.append(emptyTitle, emptyNote, emptyOpenBtn, emptyTracesBtn);
 
   // The workspace: traces, the waterfall and the inspector side by side, each scrolling by itself, so that the
   // waterfall never leaves the screen while the reader goes through the answer key or an answer
@@ -237,22 +266,23 @@ export function mountRootgarden(
     tabList.append(btn);
   }
   tabList.addEventListener('keydown', (e) => {
-    const at = tabOrder.indexOf(inspectorTab);
+    const offered = tabOrder.filter((t) => !tabButtons.get(t)!.hidden);
+    const at = offered.indexOf(inspectorTab);
     let next = at;
-    if (e.key === 'ArrowRight') next = (at + 1) % tabOrder.length;
-    else if (e.key === 'ArrowLeft') next = (at + tabOrder.length - 1) % tabOrder.length;
+    if (e.key === 'ArrowRight') next = (at + 1) % offered.length;
+    else if (e.key === 'ArrowLeft') next = (at + offered.length - 1) % offered.length;
     else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = tabOrder.length - 1;
+    else if (e.key === 'End') next = offered.length - 1;
     else return;
     e.preventDefault();
-    setInspectorTab(tabOrder[next]!);
-    tabButtons.get(tabOrder[next]!)?.focus();
+    setInspectorTab(offered[next]!);
+    tabButtons.get(offered[next]!)?.focus();
   });
   inspector.append(tabList, spanSection, keySection, answerSection, overviewSection);
 
   workspace.append(traceListSection, waterfallSection, inspector);
   contentArea.append(viewNav, workspace);
-  chassis.append(topbar, banner, emptyDrop, contentArea);
+  chassis.append(topbar, banner, unsealedNote, emptyDrop, contentArea);
 
   function setInspectorTab(tab: InspectorTab): void {
     inspectorTab = tab;
@@ -302,6 +332,17 @@ export function mountRootgarden(
     banner.setAttribute('role', isError ? 'alert' : 'status');
   }
 
+  /** What a loose file does not have is not on offer: the key, an answer, and their tabs (RG-003). */
+  function updateSealedUi(): void {
+    const loose = bundle !== null && !bundle.sealed;
+    unsealedNote.hidden = !loose;
+    keySwitch.hidden = loose;
+    openAnswerBtn.hidden = loose;
+    openAnswerBtn.disabled = bundle === null || loose;
+    tabButtons.get('key')!.hidden = loose;
+    tabButtons.get('answer')!.hidden = loose;
+  }
+
   function updateKeySwitchUi(): void {
     keySwitch.disabled = bundle === null;
     keySwitch.setAttribute('aria-checked', keyVisible ? 'true' : 'false');
@@ -332,15 +373,7 @@ export function mountRootgarden(
     if (filterKind === 'affected' && !keyVisible) {
       filterKind = 'all';
     }
-    const q = searchQuery.trim().toLowerCase();
-    filteredTraces = bundle.traces.filter((t) => {
-      if (filterKind === 'flow' && t.kind !== 'flow') return false;
-      if (filterKind === 'shared' && t.kind !== 'shared') return false;
-      if (filterKind === 'affected') {
-        if (!keyIndex || !keyIndex.affectedTraceSet.has(t.traceId)) return false;
-      }
-      return matchesSearch(t, q);
-    });
+    filteredTraces = passing(bundle.traces);
 
     if (!keepScroll) {
       traceViewport.scrollTop = 0;
@@ -352,20 +385,62 @@ export function mountRootgarden(
       selectedSpanId = first?.spans[0]?.spanId ?? null;
     }
 
-    traceCountLine.textContent =
-      filteredTraces.length === bundle.traces.length
-        ? `${filteredTraces.length} traces (${bundle.meta.flowCount} flows, ${bundle.meta.sharedRunCount} shared-state runs)`
-        : `Showing ${filteredTraces.length} of ${bundle.traces.length} traces`;
-
+    renderTraceCount();
     renderFilterButtons();
     renderVirtualTraceRows();
+  }
+
+  /** The traces that the filter and the search let through. */
+  function passing(traces: readonly TraceRecord[]): TraceRecord[] {
+    const q = searchQuery.trim().toLowerCase();
+    return traces.filter((t) => {
+      if (filterKind === 'flow' && t.kind !== 'flow') return false;
+      if (filterKind === 'shared' && t.kind !== 'shared') return false;
+      if (filterKind === 'affected') {
+        if (!keyIndex || !keyIndex.affectedTraceSet.has(t.traceId)) return false;
+      }
+      return matchesSearch(t, q);
+    });
+  }
+
+  function renderTraceCount(): void {
+    if (!bundle) return;
+    const { flowCount, sharedRunCount } = bundle.meta;
+    traceCountLine.textContent =
+      filteredTraces.length !== bundle.traces.length
+        ? `Showing ${filteredTraces.length} of ${bundle.traces.length} traces`
+        : loading
+          ? `${bundle.traces.length} of ${flowCount + sharedRunCount} traces so far`
+          : `${filteredTraces.length} traces (${flowCount} flows, ${sharedRunCount} shared-state runs)`;
+  }
+
+  /** The next traces of a file that is coming in. Rows on the screen stay as they are, so focus and scrolling do too. */
+  function addTraces(batch: readonly TraceRecord[]): void {
+    if (!bundle) return;
+    const first = bundle.traces.length === 0;
+    for (const t of batch) {
+      bundle.traces.push(t);
+      traceById.set(t.traceId, t);
+    }
+    const shownBefore = filteredTraces.length;
+    for (const t of passing(batch)) filteredTraces.push(t);
+    renderTraceCount();
+    if (drawnEnd >= shownBefore) renderVirtualTraceRows();
+    else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * ROW_HEIGHT));
+    if (first) {
+      selectedTraceId = batch[0]?.traceId ?? null;
+      selectedSpanId = batch[0]?.spans[0]?.spanId ?? null;
+      renderVirtualTraceRows();
+      renderWaterfall();
+      renderSpanPanel();
+    }
   }
 
   function renderFilterButtons(): void {
     filterBar.replaceChildren();
     if (!bundle) return;
     const optionsList: Array<{ kind: TraceFilterKind; label: string }> = [
-      { kind: 'all', label: `All (${bundle.traces.length})` },
+      { kind: 'all', label: `All (${bundle.meta.flowCount + bundle.meta.sharedRunCount})` },
       { kind: 'flow', label: `Flows (${bundle.meta.flowCount})` },
       { kind: 'shared', label: `Shared state (${bundle.meta.sharedRunCount})` },
     ];
@@ -384,13 +459,17 @@ export function mountRootgarden(
     }
   }
 
+  /** The end of the rows that are drawn, as a place in the filtered list. */
+  let drawnEnd = 0;
+
   function renderVirtualTraceRows(): void {
     rowsHost.replaceChildren();
     const total = filteredTraces.length;
+    drawnEnd = 0;
     if (total === 0) {
       topSpacer.setAttribute('height', '0');
       bottomSpacer.setAttribute('height', '0');
-      const emptyMsg = el('p', 'rg-muted', 'No traces match the current filter.');
+      const emptyMsg = el('p', 'rg-muted', loading ? 'No traces yet.' : 'No traces match the current filter.');
       rowsHost.append(emptyMsg);
       return;
     }
@@ -399,6 +478,7 @@ export function mountRootgarden(
     const scrollTop = traceViewport.scrollTop;
     const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
     const end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + OVERSCAN);
+    drawnEnd = end;
 
     topSpacer.setAttribute('height', String(start * ROW_HEIGHT));
     bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * ROW_HEIGHT)));
@@ -541,6 +621,24 @@ export function mountRootgarden(
   function renderOverview(): void {
     overviewSection.replaceChildren();
     if (!bundle) return;
+    if (!bundle.sealed) {
+      const title = el('h3', 'rg-panel-title');
+      title.append(renderSafeText(bundle.meta.fileName));
+      const facts = el('ul', 'rg-facts');
+      for (const [label, val] of [
+        ['Seal', 'unsealed, checked against nothing'],
+        ['Size', formatBytes(bundle.meta.fileBytes)],
+        ['Flows', String(bundle.meta.flowCount)],
+        ['Shared-state runs', String(bundle.meta.sharedRunCount)],
+        ['Spans', String(bundle.meta.spanCount)],
+      ]) {
+        const li = el('li');
+        li.append(el('strong', '', `${label}: `), document.createTextNode(val!));
+        facts.append(li);
+      }
+      overviewSection.append(title, facts);
+      return;
+    }
 
     overviewSection.append(el('h3', 'rg-panel-title', `Bundle ${bundle.meta.bundleId}`));
 
@@ -584,11 +682,14 @@ export function mountRootgarden(
   function makeSpanJumpButton(label: string, traceId: string, spanId: string): HTMLButtonElement {
     const btn = el('button', 'rp-btn', label);
     btn.type = 'button';
-    if (!traceById.has(traceId)) {
+    if (!traceById.has(traceId) && !loading) {
       btn.disabled = true;
-      btn.title = 'Trace is not present in traces.otlp.json';
+      btn.title = 'Trace is not present in the traces file';
     } else {
-      btn.addEventListener('click', () => jumpToSpan(traceId, spanId, true));
+      btn.addEventListener('click', () => {
+        if (traceById.has(traceId)) jumpToSpan(traceId, spanId, true);
+        else setStatus(`Trace ${shortId(traceId, 12)} has not been read yet.`, false);
+      });
     }
     return btn;
   }
@@ -1153,51 +1254,79 @@ export function mountRootgarden(
     return detail;
   }
 
-  async function loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void> {
-    setStatus(`Reading and verifying ${fileName} against manifest.json in Web Worker…`, false);
+  /** Takes the page over to a file that has passed its checks: nothing of the one before it stays. */
+  function showOpened(head: OpenedHead): void {
+    bundle = { ...head, traces: [] };
+    loading = true;
+    traceById = new Map();
+    filteredTraces = [];
+    keyVisible = false;
+    keyIndex = null;
+    answer = null;
+    answerFileName = '';
+    answerReading = null;
+    filterKind = 'all';
+    searchQuery = '';
+    searchInput.value = '';
+    selectedTraceId = null;
+    selectedSpanId = null;
+    navHistory = [];
+
+    emptyDrop.hidden = true;
+    contentArea.hidden = false;
+    updateSealedUi();
+    updateKeySwitchUi();
+
+    renderOverview();
+    renderAnswerKeySection();
+    renderToolAnswerSection();
+    recomputeFilteredTraces(false);
+    renderWaterfall();
+    renderSpanPanel();
+    setInspectorTab('span');
+    setView('waterfall');
+  }
+
+  /** Opens a bundle or a loose file. Its traces show as they come, and a file opened later takes its place. */
+  async function openInto(kind: 'bundle' | 'traces', fileName: string, input: Uint8Array | Blob): Promise<void> {
+    const mine = ++openCount;
+    const current = () => mine === openCount;
+    setStatus(
+      kind === 'bundle' ? `Reading and verifying ${fileName} against manifest.json in Web Worker…` : `Reading ${fileName} in Web Worker…`,
+      false,
+    );
     try {
-      const loaded = await backend.openBundle(fileName, bytes);
-      bundle = loaded;
-      traceById = new Map(loaded.traces.map((t) => [t.traceId, t]));
-      keyVisible = false;
-      keyIndex = null;
-      answer = null;
-      answerFileName = '';
-      answerReading = null;
-      inspectorTab = 'span';
-      filterKind = 'all';
-      searchQuery = '';
-      searchInput.value = '';
-      selectedTraceId = loaded.traces[0]?.traceId ?? null;
-      selectedSpanId = loaded.traces[0]?.spans[0]?.spanId ?? null;
-      navHistory = [];
-
-      emptyDrop.hidden = true;
-      contentArea.hidden = false;
-      openAnswerBtn.disabled = false;
-      updateKeySwitchUi();
-
-      renderOverview();
-      renderAnswerKeySection();
-      renderToolAnswerSection();
-      recomputeFilteredTraces(false);
-      renderWaterfall();
-      renderSpanPanel();
-      setInspectorTab('span');
-      setView('waterfall');
-
+      await backend.open(kind, fileName, input, {
+        progress: (bytesRead) => {
+          if (current()) setStatus(`Reading ${fileName} in Web Worker… ${formatBytes(bytesRead)}`, false);
+        },
+        opened: (head) => {
+          if (current()) showOpened(head);
+        },
+        traces: (batch) => {
+          if (current()) addTraces(batch);
+        },
+      });
+      if (!current() || !bundle) return;
+      loading = false;
+      renderTraceCount();
+      if (filteredTraces.length === 0) renderVirtualTraceRows();
+      const { flowCount, sharedRunCount } = bundle.meta;
       setStatus(
-        `Verified bundle ${loaded.meta.bundleId} (${loaded.overview.length} files matched manifest.json; ${loaded.meta.flowCount} flows, ${loaded.meta.sharedRunCount} shared-state runs). Answer key is hidden.`,
+        bundle.sealed
+          ? `Verified bundle ${bundle.meta.bundleId} (${bundle.overview.length} files matched manifest.json; ${flowCount} flows, ${sharedRunCount} shared-state runs). Answer key is hidden.`
+          : `Opened ${fileName}, unsealed (${flowCount} flows, ${sharedRunCount} shared-state runs).`,
         false,
       );
     } catch (err) {
-      const msg = err instanceof BackendError || err instanceof Error ? err.message : 'could not open bundle';
-      setStatus(`Bundle refused: ${msg}`, true);
+      if (!current()) return;
+      const msg = err instanceof BackendError || err instanceof Error ? err.message : 'could not open the file';
+      setStatus(`${kind === 'bundle' ? 'Bundle' : 'Traces'} refused: ${msg}`, true);
     }
   }
 
   async function loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void> {
-    if (!bundle) {
+    if (!bundle?.sealed) {
       setStatus('Open a bundle before opening an answer.', true);
       return;
     }
@@ -1220,7 +1349,8 @@ export function mountRootgarden(
   }
 
   async function setKeyVisibleState(visible: boolean): Promise<void> {
-    if (!bundle) return;
+    if (!bundle?.sealed) return;
+    const { bundleId } = bundle.meta;
     try {
       const res = await backend.setKeyVisible(visible);
       keyVisible = res.visible;
@@ -1240,8 +1370,8 @@ export function mountRootgarden(
       }
       setStatus(
         keyVisible
-          ? `Answer key revealed for bundle ${bundle.meta.bundleId}.`
-          : `Answer key hidden for bundle ${bundle.meta.bundleId}.`,
+          ? `Answer key revealed for bundle ${bundleId}.`
+          : `Answer key hidden for bundle ${bundleId}.`,
         false,
       );
     } catch (err) {
@@ -1254,8 +1384,13 @@ export function mountRootgarden(
   bundleInput.addEventListener('change', () => {
     const file = bundleInput.files?.[0];
     bundleInput.value = '';
-    if (!file) return;
-    void file.arrayBuffer().then((buf) => loadBundleBytes(file.name, new Uint8Array(buf)));
+    if (file) void openInto('bundle', file.name, file);
+  });
+
+  tracesInput.addEventListener('change', () => {
+    const file = tracesInput.files?.[0];
+    tracesInput.value = '';
+    if (file) void openInto('traces', file.name, file);
   });
 
   answerInput.addEventListener('change', () => {
@@ -1271,7 +1406,7 @@ export function mountRootgarden(
       answerFileName = '';
       answerReading = null;
       renderToolAnswerSection();
-      if (bundle) setStatus(`Cleared tool answer for bundle ${bundle.meta.bundleId}.`, false);
+      if (bundle?.sealed) setStatus(`Cleared tool answer for bundle ${bundle.meta.bundleId}.`, false);
     });
   });
 
@@ -1309,7 +1444,8 @@ export function mountRootgarden(
     if (target) selectTraceAndSpan(target.traceId, null, false);
   });
 
-  // Drag and drop on the chassis (.zip -> bundle, .json -> answer when a bundle is open)
+  // Drag and drop on the chassis: .zip is a bundle; .jsonl and .otlp.json are traces; any other .json is an answer while a
+  // bundle is open, and traces while none is
   chassis.addEventListener('dragover', (e) => {
     e.preventDefault();
     chassis.classList.add('is-drag-over');
@@ -1322,17 +1458,19 @@ export function mountRootgarden(
     chassis.classList.remove('is-drag-over');
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
-    void file.arrayBuffer().then((buf) => {
-      const bytes = new Uint8Array(buf);
-      if (file.name.toLowerCase().endsWith('.json')) {
-        return loadAnswerBytes(file.name, bytes);
-      }
-      return loadBundleBytes(file.name, bytes);
-    });
+    const name = file.name.toLowerCase();
+    if (/\.(jsonl|otlp\.json)$/.test(name) || (name.endsWith('.json') && !bundle?.sealed)) {
+      void openInto('traces', file.name, file);
+    } else if (name.endsWith('.json')) {
+      void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
+    } else {
+      void openInto('bundle', file.name, file);
+    }
   });
 
   return {
-    loadBundleBytes,
+    loadBundleBytes: (fileName, bytes) => openInto('bundle', fileName, bytes),
+    loadTracesBytes: (fileName, bytes) => openInto('traces', fileName, bytes),
     loadAnswerBytes,
     setKeyVisible: setKeyVisibleState,
     dispose: () => {

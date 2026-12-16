@@ -235,9 +235,29 @@ export interface ToolAnswer {
   extensions?: Record<string, unknown>;
 }
 
-export interface BundleViewData {
+/** A bundle that passed its checks, before its traces. */
+export interface BundleHead {
+  sealed: true;
   meta: PublicBundleMeta;
   overview: FileOverviewRow[];
+}
+
+/** A loose file of traces: no manifest to check it against, no answer key and nothing to score (RG-003). */
+export interface LooseHead {
+  sealed: false;
+  meta: {
+    fileName: string;
+    fileBytes: number;
+    flowCount: number;
+    sharedRunCount: number;
+    spanCount: number;
+  };
+}
+
+/** What is known of an opened file before its first trace reaches the page: the counts are of the whole file. */
+export type OpenedHead = BundleHead | LooseHead;
+
+export interface BundleViewData extends BundleHead {
   traces: TraceRecord[];
 }
 
@@ -257,14 +277,17 @@ export interface AnswerReading {
 }
 
 export type WorkerRequest =
-  | { id: number; type: 'open_bundle'; fileName: string; bytes: Uint8Array }
+  | { id: number; type: 'open'; kind: 'bundle' | 'traces'; fileName: string; input: Uint8Array | Blob }
   | { id: number; type: 'set_key_visible'; visible: boolean }
   | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
   | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
 export type WorkerResponse =
-  | { id: number; type: 'bundle_loaded'; bundle: BundleViewData }
+  | { id: number; type: 'progress'; bytesRead: number }
+  | { id: number; type: 'opened'; head: OpenedHead }
+  | { id: number; type: 'traces'; traces: TraceRecord[] }
+  | { id: number; type: 'open_done' }
   | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
   | { id: number; type: 'answer_reading'; reading: AnswerReading | null }

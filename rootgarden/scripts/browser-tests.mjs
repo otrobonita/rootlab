@@ -183,7 +183,10 @@ function buildFixture() {
     }),
   );
 
-  return { zipBytes, answerBytes, flowTrace, flowRead, sharedTrace };
+  // Rootproof's golden case G7: small as a file, past the 256 MiB of the browser limits once it is inflated
+  const bombBytes = Buffer.from(zipSync({ 'traces.otlp.json': new Uint8Array(300 * 1024 * 1024) }));
+
+  return { zipBytes, answerBytes, bombBytes, tracesBytes: tracesBuf, flowTrace, flowRead, sharedTrace };
 }
 
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
@@ -272,7 +275,7 @@ try {
   await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_DECOY_WHY' }).waitFor({ timeout: 5000 });
 
   // RG-015 & RG-ACC-004: load tool answer with hostile HTML strings
-  await fileInputs.nth(1).setInputFiles({
+  await fileInputs.nth(2).setInputFiles({
     name: 'sample.answer.json',
     mimeType: 'application/json',
     buffer: fixture.answerBytes,
@@ -298,6 +301,33 @@ try {
     return [...out, ...items];
   });
   for (const issue of offscreen) fail(issue);
+
+  // RG-ACC-007: a loose file of traces opens from a stream in the worker, says that it is unsealed and offers no key
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await fileInputs.nth(1).setInputFiles({ name: 'traces.otlp.json', mimeType: 'application/json', buffer: fixture.tracesBytes });
+  await page.getByRole('status').filter({ hasText: 'unsealed' }).waitFor({ timeout: 5000 });
+  await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
+  if (!(await page.locator('[data-unsealed]').isVisible())) fail('RG-ACC-007: a loose file is not marked unsealed');
+  if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');
+  if ((await page.content()).includes('BROWSER_CANARY')) fail('RG-014: the key of the bundle before stays in the page');
+
+  // RG-ACC-003: the archive of G7 is refused with the reason, and the page answers while the worker inflates it
+  await page.evaluate(() => {
+    window.__gap = 0;
+    let last = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      window.__gap = Math.max(window.__gap, now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await fileInputs.nth(0).setInputFiles({ name: 'g7.zip', mimeType: 'application/zip', buffer: fixture.bombBytes });
+  await page.getByRole('alert').filter({ hasText: 'inflates to more than 268435456 bytes' }).waitFor({ timeout: 60000 });
+  const gap = await page.evaluate(() => window.__gap);
+  if (gap > 500) fail(`RG-ACC-003: the page stood still for ${Math.round(gap)} ms while the archive was refused`);
+  if (!(await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).isVisible())) fail('RG-ACC-003: a refused file took the open one away');
 
   for (const v of await page.evaluate(() => window.__csp)) fail(`Content-Security-Policy violation: ${v}`);
 } catch (err) {
