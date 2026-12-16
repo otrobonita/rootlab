@@ -75,7 +75,7 @@ export const TOOLS = {
   },
   validate: {
     title: 'Check bundles, answers or scorecards',
-    description: 'Checks a bundle (.zip), a folder of bundles (with index.json), an answer, a folder of answers, a scorecard or a comparison against the published formats. Tells what each path is from the file itself unless kind is given.',
+    description: 'Checks a bundle (.zip), a folder of bundles (with index.json), an answer, a folder of answers, a scorecard or a comparison against the published formats. Tells what each path is from the file itself unless kind is given. Of a bundle it says whether the answer key is sound, and nothing of what the key holds.',
     readOnly: true,
     props: {
       paths: strings('Files or folders to check.', null, 1),

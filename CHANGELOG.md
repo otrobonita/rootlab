@@ -17,6 +17,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **Fixed: `rootlab validate` no longer gives parts of the answer key away.** On a bundle with `dropped_links` its warnings named
+  the span of the planted cause, also through `rootlab mcp --tools prepare,validate,schema,list`, which is meant for a method
+  under test. It now says whether the key is sound and nothing of what it holds; `--show-key` shows the rest. In the JSON,
+  `answer_key` says which, and `errors`, `warnings` and `level_2` count what is shown. A score made by an agent that could
+  call `validate` on such bundles may have been helped by it.
 - **New: Rootgarden filters the traces** by any attribute, by time and, while the answer key shows, by the target outcome
   (RG-012), besides text. The worker answers from an index of the open file, and the page holds summary rows only: the spans of
   a trace are asked for when it is opened. Times in the list now count from the first flow, as `start_ms` of the table does.

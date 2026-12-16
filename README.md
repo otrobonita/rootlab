@@ -112,7 +112,8 @@ skill [`skills/rootlab/SKILL.md`](skills/rootlab/SKILL.md) tells an agent when t
 
 When the agent is itself the method under test, give it bundles made by someone else and only the tools that cannot show the
 answer key: `rootlab mcp --tools prepare,validate,schema,list`. What an agent needs, in one file:
-[llms-full.txt](https://otrobonita.github.io/rootlab/llms-full.txt). The spec is
+[llms-full.txt](https://otrobonita.github.io/rootlab/llms-full.txt). Have them made with `--names opaque`: a plain file name
+tells the fault. The spec is
 [specs/rootlab-agents-spec.md](specs/rootlab-agents-spec.md).
 
 ## About

@@ -56,7 +56,8 @@ On native Windows, `npx` works as the command in Claude Code (tested with 2.1) a
 `npx.cmd` themselves. A client that cannot start `npx` takes `cmd /c npx -y rootlab mcp`.
 
 Paths are read from the folder the agent starts the server in. When the agent is itself the method under test, give it only
-what cannot show the answer key: `rootlab mcp --tools prepare,validate,schema,list`, and the bundles made by someone else.
+what cannot show the answer key: `rootlab mcp --tools prepare,validate,schema,list`, and the bundles made by someone else,
+with `--names opaque`, since a plain file name tells the fault.
 
 ## How it is built
 

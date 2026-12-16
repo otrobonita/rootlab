@@ -182,13 +182,20 @@ export function validateBundleFiles(
     });
   };
 
+  /** A Level 2 finding that comes from the answer key, whatever file it points at (RP-CLI-041). */
+  const pushKey: typeof pushL2 = (...finding) => {
+    pushL2(...finding);
+    findings[findings.length - 1]!.ofKey = true;
+  };
+
   // -------------------------------------------------------------------------
   // Parse optional scenario.yaml & manifest.json
   // -------------------------------------------------------------------------
   let scenario: Scenario | null = null;
   if (files['scenario.yaml'] !== undefined) {
     const parsed = parseScenarioYaml(files['scenario.yaml']);
-    findings.push(...parsed.findings);
+    // the scenario names the planted fault
+    findings.push(...parsed.findings.map((f) => ({ ...f, ofKey: true as const })));
     scenario = parsed.scenario;
   }
 
@@ -259,6 +266,8 @@ export function validateBundleFiles(
   // Parse optional ground-truth.json
   let groundTruth: GroundTruth | null = null;
   if (files['ground-truth.json'] !== undefined) {
+    // every finding in this block comes from the key, and is marked as such
+    const pushL2 = pushKey;
     try {
       const gtRaw = JSON.parse(files['ground-truth.json']) as unknown;
       const gtValid = validateGroundTruthSchema(gtRaw);
@@ -955,6 +964,8 @@ export function validateBundleFiles(
   // Cross-check ground-truth.json against traces.otlp.json (L2-002..005, AC #14..15)
   // -------------------------------------------------------------------------
   if (groundTruth && tracesContent !== undefined) {
+    // every finding in this block comes from the key, also one that points at the traces, and is marked as such
+    const pushL2 = pushKey;
     const affectedSet = new Set(groundTruth.affected_trace_ids);
 
     // L2-002: Referential integrity
@@ -1183,48 +1194,6 @@ export function validateBundleFiles(
       }
     });
 
-    // RP-GEN-032 / AC #14: Verify every flow trace links to sync spans and mirrors links on root
-    if (template && template.sync_flows.length > 0 && syncTraceIds.size > 0) {
-      for (const [traceId, traceSpans] of spansByTrace.entries()) {
-        if (syncTraceIds.has(traceId)) continue;
-        const root = traceSpans.find((ts) => !ts.span.parentSpanId);
-        const childLinks: Array<{ traceId: string; spanId: string }> = [];
-        for (const ts of traceSpans) {
-          if (ts === root) continue;
-          for (const l of ts.span.links ?? []) {
-            if (syncTraceIds.has(l.traceId)) {
-              childLinks.push({ traceId: l.traceId, spanId: l.spanId });
-            }
-          }
-        }
-        if (childLinks.length === 0) {
-          // with links left out on purpose (RP-GEN-070, RP-GEN-075), a flow may lose every link: then it is a warning
-          pushL2(
-            'L2-003',
-            scenario?.realism?.dropped_links ? 'warning' : 'error',
-            'traces.otlp.json',
-            root?.pointer ?? '/',
-            `Flow trace "${traceId}" reads shared state in template "${template.id}" but emits zero sync Span.Links (RP-GEN-032).`,
-          );
-        } else if (root && template.flow.root.links === 'mirror') {
-          const rootLinkKeys = new Set(
-            (root.span.links ?? []).map((l) => `${l.traceId}:${l.spanId}`),
-          );
-          for (const cl of childLinks) {
-            if (!rootLinkKeys.has(`${cl.traceId}:${cl.spanId}`)) {
-              pushL2(
-                'L2-003',
-                'error',
-                'traces.otlp.json',
-                `${root.pointer}/links`,
-                `Flow trace "${traceId}" root span does not mirror child sync link (${cl.traceId}, ${cl.spanId}) (RP-GEN-032).`,
-              );
-            }
-          }
-        }
-      }
-    }
-
     // L2-004: Trace-shape distribution check in blind mode (RP-GEN-037)
     if (annotationMode === 'blind') {
       const affectedNameCounts = new Map<string, number>();
@@ -1389,6 +1358,49 @@ export function validateBundleFiles(
           `decoys[${idx}]`,
         );
       });
+    }
+  }
+
+  // RP-GEN-032 / AC #14: Verify every flow trace links to sync spans and mirrors links on root
+  // It reads the telemetry alone, so it says the same when the answer key cannot be read (RP-CLI-041).
+  if (files['ground-truth.json'] !== undefined && template && template.sync_flows.length > 0 && syncTraceIds.size > 0) {
+    for (const [traceId, traceSpans] of spansByTrace.entries()) {
+      if (syncTraceIds.has(traceId)) continue;
+      const root = traceSpans.find((ts) => !ts.span.parentSpanId);
+      const childLinks: Array<{ traceId: string; spanId: string }> = [];
+      for (const ts of traceSpans) {
+        if (ts === root) continue;
+        for (const l of ts.span.links ?? []) {
+          if (syncTraceIds.has(l.traceId)) {
+            childLinks.push({ traceId: l.traceId, spanId: l.spanId });
+          }
+        }
+      }
+      if (childLinks.length === 0) {
+        // with links left out on purpose (RP-GEN-070, RP-GEN-075), a flow may lose every link: then it is a warning
+        pushL2(
+          'L2-003',
+          scenario?.realism?.dropped_links ? 'warning' : 'error',
+          'traces.otlp.json',
+          root?.pointer ?? '/',
+          `Flow trace "${traceId}" reads shared state in template "${template.id}" but emits zero sync Span.Links (RP-GEN-032).`,
+        );
+      } else if (root && template.flow.root.links === 'mirror') {
+        const rootLinkKeys = new Set(
+          (root.span.links ?? []).map((l) => `${l.traceId}:${l.spanId}`),
+        );
+        for (const cl of childLinks) {
+          if (!rootLinkKeys.has(`${cl.traceId}:${cl.spanId}`)) {
+            pushL2(
+              'L2-003',
+              'error',
+              'traces.otlp.json',
+              `${root.pointer}/links`,
+              `Flow trace "${traceId}" root span does not mirror child sync link (${cl.traceId}, ${cl.spanId}) (RP-GEN-032).`,
+            );
+          }
+        }
+      }
     }
   }
 

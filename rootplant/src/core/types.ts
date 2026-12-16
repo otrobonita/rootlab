@@ -651,6 +651,11 @@ export interface ValidationFinding {
   };
   message: string;
   section?: SectionId;
+  /**
+   * The finding says something of the answer key or the planted fault, in its words or by being there at all. `rootplant
+   * validate` does not show it unless it is asked to (RP-CLI-041).
+   */
+  ofKey?: true;
 }
 
 export interface ValidationReport {

@@ -116,7 +116,7 @@ an agent that reads it into its context pays for every token. So:
 - **Read the summary, not the files.** Use `--json --quiet` and read the JSON that the command prints, or `index.json` of a
   set. They name every file with its hash and counts.
 - **Let the command check.** `validate <zip|folder>` says whether a bundle or a set is sound. There is no need to open the
-  files to find out.
+  files to find out. It says whether the answer key is sound and nothing of what it holds; `--show-key` says more.
 - **Keep the answer key out of the analysis.** When the bundles test an engine, the engine must not see
   `ground-truth.json`, `scenario.yaml` or `index.json`, and neither must the agent that runs it until the engine has named a
   cause. Give the engine the telemetry files alone. `--names opaque` keeps the fault out of the file names too.

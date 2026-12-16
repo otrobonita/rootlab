@@ -178,6 +178,28 @@ test('the whole path runs through the tools: generate, prepare, baseline, score 
   await c.close();
 });
 
+test('the tools for a method under test do not give the answer key away: validate (RLA-022)', async () => {
+  const owner = client([], dir);
+  const made = await call(owner, 'generate', { template: 'credit', fault: 'stale_cache', seed: 31, traces: 200, realism: 'dropped_links=0.3', out: 'noisy', unpack: true, name: 'case-a' });
+  assert.equal(made.isError, false, made.content.map((x) => x.text).join('\n'));
+  await owner.close();
+  const zip = made.structuredContent.bundle.file;
+  const key = JSON.parse(readFileSync(path.join(dir, 'noisy', zip.replace(/\.zip$/, ''), 'ground-truth.json'), 'utf8'));
+  assert.ok(made.structuredContent.bundle.validation.findings.some((f) => f.message.includes(key.root_cause.spanId)), 'the maker of the bundle sees the cause in the warnings');
+
+  const c = client(['--tools', 'prepare,validate,schema,list'], dir);
+  const checked = await call(c, 'validate', { paths: [`noisy/${zip}`] });
+  assert.equal(checked.isError, false);
+  assert.equal(checked.structuredContent.answer_key, 'hidden');
+  const said = JSON.stringify(checked);
+  const secrets = [key.root_cause, ...key.chain, ...key.symptoms, ...key.decoys].map((k) => k.spanId);
+  for (const secret of [...secrets, key.root_cause.origin, key.fault_type, 'root_cause', 'symptom']) assert.ok(!said.includes(secret), `validate says ${secret}`);
+  const asked = await call(c, 'validate', { paths: [`noisy/${zip}`], show_key: true });
+  assert.equal(asked.isError, true);
+  assert.match(asked.content[0].text, /unknown argument "show_key"/);
+  await c.close();
+});
+
 test('bad input is a tool error that says what is wrong, not a crash (RLA-009)', async () => {
   const c = client([], dir);
   for (const [name, args, says] of [
