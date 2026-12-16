@@ -200,25 +200,28 @@ export class BundleSession {
   readAnswer(): AnswerReading | null {
     if (!this.keyVisible || !this.groundTruth || !this.answer) return null;
     const key = this.groundTruth as unknown as ScoringKey;
-    const answer = this.answer;
-    const suspects = answer.status === 'found' ? answer.suspects : [];
-    if (key.root_cause === null || key.inert === true) {
+    const withCause = key.root_cause !== null && key.inert !== true;
+    // An answer about another outcome than the key's is an error, whatever it names (scoring.md section 1)
+    const otherOutcome = this.answer.target_outcome !== this.groundTruth.target_outcome;
+    const answer = otherOutcome ? null : this.answer;
+    const suspects = answer?.status === 'found' ? answer.suspects : [];
+    if (!withCause) {
+      const status = answer?.status ?? 'error';
       return {
         classes: suspects.map(() => 'false_alarm'),
         rank: null,
         service_rank: null,
-        first_suspect: null,
-        false_alarm: answer.status === 'found' && suspects.length > 0,
+        first_suspect: status === 'found' ? 'other' : status,
+        false_alarm: status === 'found',
+        other_outcome: otherOutcome,
       };
     }
     const sets = nameSets(key);
-    const ranked = rankAnswer(sets, { status: answer.status, suspects: answer.suspects.map((s) => ({ component: s.component })) });
     return {
       classes: suspects.map((s) => nameSet(sets, s.component)),
-      rank: ranked.rank,
-      service_rank: ranked.service_rank,
-      first_suspect: ranked.first_suspect,
+      ...rankAnswer(sets, answer && { status: answer.status, suspects: suspects.map(({ component }) => ({ component })) }),
       false_alarm: null,
+      other_outcome: otherOutcome,
     };
   }
 }

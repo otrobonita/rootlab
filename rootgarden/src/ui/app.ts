@@ -39,7 +39,7 @@ const CLASS_BADGE: Record<SuspectClass, string> = {
   other: 'rg-badge',
   false_alarm: 'rg-badge rg-badge-error',
 };
-const FIRST_LABEL: Record<NonNullable<AnswerReading['first_suspect']>, string> = {
+const FIRST_LABEL: Record<AnswerReading['first_suspect'], string> = {
   cause: 'the cause',
   cause_service: "the cause's service",
   path: 'on the path of harm',
@@ -48,6 +48,9 @@ const FIRST_LABEL: Record<NonNullable<AnswerReading['first_suspect']>, string> =
   nothing_found: 'nothing: the tool found nothing',
   error: 'nothing: the answer is an error',
 };
+
+/** A text from a file that has to fit on a line. */
+const shortText = (text: string): string => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
 
 let mountCount = 0;
 
@@ -1035,10 +1038,21 @@ export function mountRootgarden(
         p.append(el('strong', '', `${label}: `), document.createTextNode(value));
         box.append(p);
       };
-      if (reading.false_alarm !== null) {
-        line('Negative control', reading.false_alarm ? 'the answer names a suspect: a false alarm' : 'the answer names nothing, which is right');
+      if (reading.other_outcome) {
+        line('Counted as an error', 'the answer is about another outcome than this bundle asks for, so what it names is not scored');
+        line('Outcome of the answer', shortText(answer.target_outcome));
+        line('Outcome of the bundle', shortText(keyIndex!.groundTruth.target_outcome));
+      } else if (reading.false_alarm !== null) {
+        line(
+          'Negative control',
+          reading.false_alarm
+            ? 'the answer names a suspect: a false alarm'
+            : reading.first_suspect === 'error'
+              ? 'the answer is an error: no false alarm, and not a pass either'
+              : 'the answer names nothing, which is right',
+        );
       } else {
-        if (reading.first_suspect) line('First suspect', FIRST_LABEL[reading.first_suspect]);
+        line('First suspect', FIRST_LABEL[reading.first_suspect]);
         line('Rank of the cause', reading.rank === null ? 'not named' : String(reading.rank));
         line("Rank of the cause or its service", reading.service_rank === null ? 'not named' : String(reading.service_rank));
       }

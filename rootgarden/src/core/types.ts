@@ -273,14 +273,17 @@ export type SuspectClass = 'cause' | 'cause_service' | 'path' | 'decoy' | 'other
 
 /** An answer read against the key of its bundle, by Rootproof's scoring code (RG-015). It exists only while the key shows. */
 export interface AnswerReading {
-  /** One class per suspect, in the order of the answer. */
+  /** One class per suspect, in the order of the answer; none when the answer is an error. */
   classes: SuspectClass[];
   /** Scoring.md section 4, for a bundle with a cause; null on a negative control. */
   rank: number | null;
   service_rank: number | null;
-  first_suspect: 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'nothing_found' | 'error' | null;
+  /** As the row of the scorecard has it: on a negative control `other` for any suspect. */
+  first_suspect: 'cause' | 'cause_service' | 'path' | 'decoy' | 'other' | 'nothing_found' | 'error';
   /** On a negative control: whether the answer names a suspect, which scoring counts as a false alarm. */
   false_alarm: boolean | null;
+  /** The answer explains another outcome than the key's, so scoring counts it as an error (scoring.md section 1). */
+  other_outcome: boolean;
 }
 
 export type WorkerRequest =

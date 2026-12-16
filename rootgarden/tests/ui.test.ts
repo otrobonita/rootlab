@@ -210,6 +210,17 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     await app.setKeyVisible(true);
     expect(answerSec.querySelector('[data-suspect-class]')?.getAttribute('data-suspect-class')).toBe('cause');
     expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Rank of the cause: 1');
+    // an answer about another outcome: an error with the key on, and not a word of it while the key is hidden (RG-014)
+    await app.loadAnswerBytes('other.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID, { target_outcome: 'another.outcome=yes' }));
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Counted as an error');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).not.toContain('Rank of the cause');
+    expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
+    await app.setKeyVisible(false);
+    expect(answerSec.textContent).not.toMatch(/Counted as an error|policy_agent\.credit\.decision=deny/);
+    await app.setKeyVisible(true);
+    await app.loadAnswerBytes('good.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID));
+    expect(answerSec.querySelector('[data-suspect-class]')).not.toBeNull();
+
     await app.setKeyVisible(false);
     expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
     expect(answerSec.querySelector('[data-reading]')).toBeNull();
