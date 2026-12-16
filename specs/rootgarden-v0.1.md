@@ -47,8 +47,9 @@ RG-ACC-007, each as an automated test, and RG-ACC-008 measured once and written 
   Every dependency is named in the PR with why; fewer is better.
 - `rootgarden/` has its own `README.md`, `package.json`, `verify` script (typecheck, check, tests, build) and a browser test
   under the security headers, as `rootplant/scripts/browser-tests.mjs` does.
-- Follow `AGENTS.md`: signed (`-S`) and signed-off (`-s`) commits, one change each, first line under 72 characters starting with
-  a verb, ending with `Assisted-by: <the tool>`. `npm run verify` and
+- Follow `AGENTS.md`: signed-off (`-s`) commits, one change each. A commit on a branch needs no signing key: a maintainer signs
+  it when it lands on `main` ([CONTRIBUTING.md](../CONTRIBUTING.md)). The first line is under 72 characters and
+  starts with a verb, and the message ends with `Assisted-by: <the tool>`. `npm run verify` and
   `node rootplant/scripts/history-check.mjs --require-signoff origin/main..HEAD` pass before any push.
 - Never put a private email, a company name or a local path in the repository. The author is "Jesper Karlsson (aka Otrobonita)".
 - Publishing is the owner's step: no push, PR, deploy or upload without the owner's yes.
