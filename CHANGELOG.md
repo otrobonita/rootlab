@@ -17,6 +17,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Tools
 
+- **Fixed: Rootgarden and `rootlab inspect` read an answer about another outcome as the scorer does:** as an error. Both could
+  show rank 1 for an answer that scores nothing. `inspect --json` gains `other_outcome` and `target_outcome` of the answer, and
+  the class of a suspect is `null` when the answer is not scored. No score changes: `rootlab score` had it right.
 - **Fixed: `rootlab validate` no longer gives parts of the answer key away.** On a bundle with `dropped_links` its warnings named
   the span of the planted cause, also through `rootlab mcp --tools prepare,validate,schema,list`, which is meant for a method
   under test. It now says whether the key is sound and nothing of what it holds; `--show-key` shows the rest. In the JSON,
