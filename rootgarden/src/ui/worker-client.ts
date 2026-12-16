@@ -5,11 +5,16 @@
 
 import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import type { AnswerReading, BundleViewData, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import { isBytes, openFile, type OpenKind, type OpenParts } from '../core/open-file.ts';
+import type { AnswerReading, GroundTruth, ToolAnswer, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
+/** Where the parts of an opened file go, in order: its head, then its traces in batches. */
+export type OpenSink = OpenParts;
+
 export interface GardenBackend {
-  openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData>;
+  /** Opens a file. It resolves when the last trace has been given, and rejects before the first when the file is refused. */
+  open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void>;
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }>;
   openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer>;
   /** The open answer read against the key; null while the key is hidden or no answer is open. */
@@ -34,7 +39,7 @@ export class WebWorkerBackend implements GardenBackend {
   private nextId = 1;
   private readonly pending = new Map<
     number,
-    { resolve: (res: WorkerResponse) => void; reject: (err: Error) => void }
+    { resolve: (res: WorkerResponse) => void; reject: (err: Error) => void; sink?: OpenSink }
   >();
 
   constructor() {
@@ -43,6 +48,10 @@ export class WebWorkerBackend implements GardenBackend {
       const msg = event.data;
       const waiter = this.pending.get(msg.id);
       if (!waiter) return;
+      // the parts of a file that is being opened: the request is answered by the last message only
+      if (msg.type === 'progress') return waiter.sink?.progress?.(msg.bytesRead);
+      if (msg.type === 'opened') return waiter.sink?.opened(msg.head);
+      if (msg.type === 'traces') return waiter.sink?.traces(msg.traces);
       this.pending.delete(msg.id);
       if (msg.type === 'error') {
         waiter.reject(new BackendError(msg.scope, msg.code, msg.message));
@@ -57,18 +66,19 @@ export class WebWorkerBackend implements GardenBackend {
     });
   }
 
-  private request(req: WorkerRequest, transfer: Transferable[] = []): Promise<WorkerResponse> {
+  private request(req: WorkerRequest, transfer: Transferable[] = [], sink?: OpenSink): Promise<WorkerResponse> {
     return new Promise((resolve, reject) => {
-      this.pending.set(req.id, { resolve, reject });
+      this.pending.set(req.id, { resolve, reject, sink });
       this.worker.postMessage(req, transfer);
     });
   }
 
-  async openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData> {
-    const copy = bytes.slice();
-    const res = await this.request({ id: this.nextId++, type: 'open_bundle', fileName, bytes: copy }, [copy.buffer]);
-    if (res.type !== 'bundle_loaded') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
-    return res.bundle;
+  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void> {
+    // a File goes over as a handle, and only the worker reads it
+    const sent = isBytes(input) ? input.slice() : input;
+    const transfer = isBytes(sent) ? [sent.buffer] : [];
+    const res = await this.request({ id: this.nextId++, type: 'open', kind, fileName, input: sent }, transfer, sink);
+    if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
   }
 
   async setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {
@@ -103,6 +113,8 @@ export class WebWorkerBackend implements GardenBackend {
 /** In-process async backend with identical structured-clone boundary for headless unit tests. */
 export class SessionBackend implements GardenBackend {
   private readonly session: BundleSession;
+  private newestOpen = 0;
+  private opening: Promise<void> = Promise.resolve();
 
   constructor(limits?: ArchiveLimits) {
     this.session = new BundleSession(limits);
@@ -113,15 +125,42 @@ export class SessionBackend implements GardenBackend {
       try {
         return structuredClone(fn());
       } catch (err) {
-        const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
-        const msg = err instanceof Error ? err.message : 'unexpected failure';
-        throw new BackendError(scope, code, msg);
+        throw this.asBackendError(scope, err);
       }
     });
   }
 
-  openBundle(fileName: string, bytes: Uint8Array): Promise<BundleViewData> {
-    return this.wrap('bundle', () => this.session.openBundle(fileName, bytes));
+  private asBackendError(scope: 'bundle' | 'answer' | 'key', err: unknown): BackendError {
+    const code = err instanceof CheckError || err instanceof GardenError ? err.code : 'unexpected_error';
+    return new BackendError(scope, code, err instanceof Error ? err.message : 'unexpected failure');
+  }
+
+  async open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<void> {
+    const id = ++this.newestOpen;
+    const check = () => {
+      if (this.newestOpen !== id) throw new GardenError('superseded', 'another file was opened');
+    };
+    const run = this.opening.then(() => {
+      check();
+      return openFile(
+        this.session,
+        kind,
+        fileName,
+        input,
+        {
+          progress: (bytesRead) => sink.progress?.(bytesRead),
+          opened: (head) => sink.opened(structuredClone(head)),
+          traces: (batch) => sink.traces(structuredClone(batch)),
+        },
+        check,
+      );
+    });
+    this.opening = run.catch(() => {});
+    try {
+      await run;
+    } catch (err) {
+      throw this.asBackendError('bundle', err);
+    }
   }
 
   setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {

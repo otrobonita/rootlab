@@ -15,7 +15,13 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
-Nothing yet.
+### Tools
+
+- **Rootgarden reads traces as a stream** (`rootgarden/`, RG-004). The traces are parsed line by line and reach the page in
+  batches, so the first rows show before the last are built and the page no longer stands still while a large bundle opens. A
+  bundle still shows no trace before every file has matched `manifest.json`.
+- **New: Rootgarden opens a loose OTLP/JSON Lines file of traces** (RG-002, RG-003). It is marked unsealed, and no answer key and
+  no answer is offered for it.
 
 ## v2.3.0 — 2026-12-14
 

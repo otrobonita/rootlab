@@ -342,6 +342,27 @@ input:focus-visible,
   font-weight: 600;
 }
 
+.rg-unsealed {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border: 1px dashed var(--rp-border-dark);
+  border-radius: 5px;
+  background: var(--rp-paper);
+  color: var(--rp-ink);
+  font-size: 0.8rem;
+}
+
+.rg-unsealed strong {
+  font-family: var(--rp-font-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-right: 6px;
+}
+
+.rg-empty-drop .rp-btn {
+  margin-left: 8px;
+}
+
 .rg-empty-drop {
   flex: 1;
   background: var(--rp-paper);
