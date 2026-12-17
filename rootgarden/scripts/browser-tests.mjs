@@ -273,8 +273,14 @@ try {
     await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
     const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');
     await chosen.waitFor({ timeout: 5000 });
-    const [row, list] = [await chosen.boundingBox(), await page.locator('.rg-trace-viewport').boundingBox()];
-    if (!row || !list || row.y < list.y || row.y + row.height > list.y + list.height) fail(`step ${at} of the example: the order it is about does not show in the list`);
+    // The virtual list draws its rows again after a step, and a row has no box while it does, so ask again until it settles.
+    let shown = false;
+    for (const until = Date.now() + 5000; !shown && Date.now() < until; ) {
+      const [row, list] = [await chosen.boundingBox(), await page.locator('.rg-trace-viewport').boundingBox()];
+      shown = !!row && !!list && row.y >= list.y && row.y + row.height <= list.y + list.height;
+      if (!shown) await page.waitForTimeout(100);
+    }
+    if (!shown) fail(`step ${at} of the example: the order it is about does not show in the list`);
     if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
     if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
   }
