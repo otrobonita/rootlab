@@ -93,7 +93,7 @@
 
   /* sheet 2 */
   #s2 { grid-template-rows: auto 1fr; }
-  #registers { columns: 3; column-gap: 7mm; column-fill: balance; min-height: 0; font-size: 9.9pt; }
+  #registers { columns: 3; column-gap: 7mm; column-fill: auto; min-height: 0; font-size: 9.3pt; }
   .reg { break-inside: avoid; margin: 0 0 4.5mm; }
   .reg h2 { margin: 0 0 1mm; font: 600 13.5pt/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 0.3mm solid var(--ink); padding-bottom: 0.4mm; }
   .reg p { margin: 0 0 0.8mm; color: var(--ink-2); }
@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-17',
-  commit: 'v2.3.0 + 5327561',
+  commit: 'v2.3.0 + c07eac1',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -257,13 +257,20 @@ const MAP = {
       ['On npm', '<code>rootlab</code>, published by the owner from a clean checkout of the tag; the same two files as the release'],
       ['In a bundle', 'Rootplant\'s version in the manifest, the bundle id and the file name'],
       ['In a scorecard', '<code>scorer.version</code>, and the generator versions of the set'],
-      ['v1.0.0', '2026-12-07: Rootplant, before Rootproof'],
-      ['v1.1.0', '2026-12-10: Introducing Rootproof'],
+      ['v1.0.0, v1.1.0', '2026-12-07: Rootplant; 2026-12-10: Rootproof'],
       ['v2.0.0', '2026-12-13: Vendor-neutral traces, bundle format 0.3'],
       ['v2.1.0', '2026-12-13: One command, <code>rootlab</code>; the table and the reference baseline'],
       ['v2.2.0', '2026-12-14: Decoys counted, scoring rules 0.3; the reference board'],
       ['v2.2.1', '2026-12-14: The set <code>rootplant-dev-v3</code> and its board; two fixes it showed'],
       ['v2.3.0', '2026-12-14: Rootgarden 0.1; <code>rootlab inspect</code> and <code>rootlab mcp</code>; tabular 0.2'],
+    ] },
+    { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
+      ['2', 'A published set with the baseline\'s scorecard to read every score against'],
+      ['3', 'Rootgarden 0.2: a first-time reader, then the release'],
+      ['4', 'Adapters for observability platforms: Langfuse first, then Grafana and Datadog'],
+      ['5', 'The Rootproof app in a browser'],
+      ['6', 'Public results that anyone can make again'],
+      ['7', 'Real traces with a reviewed cause'],
     ] },
     { title: 'Documents', cols: ['File', 'Says'], rows: [
       ['specs/vision.md', 'Why Rootlab exists'],
@@ -294,14 +301,6 @@ const MAP = {
       ['D-012', 'A value that was not seen is empty in the table, never 0'],
       ['D-013', 'The table has a schema of its own'],
       ['D-014', 'The baseline looks upstream; its gate counts <code>shuffled</code>'],
-    ] },
-    { title: 'Not built yet', wrap: true, cols: ['Step', 'What'], rows: [
-      ['2', 'A published set with the baseline\'s scorecard to read every score against'],
-      ['3', 'Rootgarden 0.2: its speed on a named machine, then the release'],
-      ['4', 'Adapters for observability platforms: Langfuse first, then Grafana and Datadog'],
-      ['5', 'The Rootproof app in a browser'],
-      ['6', 'Public results that anyone can make again'],
-      ['7', 'Real traces with a reviewed cause'],
     ] },
   ],
 };
