@@ -6,8 +6,10 @@ import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
 import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import { openAbout } from './about.ts';
 import { caseName, createCasesView } from './cases.ts';
 import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
+import { createInfoIcons, openHelp } from './help.ts';
 import { renderLogs, renderSignals } from './signals.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
@@ -85,6 +87,8 @@ export interface RootgardenController {
   /** Adds a scorecard to the open folder, or opens it by itself. */
   loadScorecard(fileName: string, file: Uint8Array | Blob): Promise<void>;
   setKeyVisible(visible: boolean): Promise<void>;
+  /** Opens the window that says what Rootgarden is for. */
+  showAbout(): void;
   dispose(): void;
 }
 
@@ -224,6 +228,17 @@ export function mountRootgarden(
 
   // the inputs that came later stand last, so that the place of the others stays
   toolbar.append(bundleInput, openBundleBtn, openFolderBtn, tracesInput, openTracesBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
+
+  const info = createInfoIcons();
+  const aboutBtn = el('button', 'rp-btn', 'About');
+  aboutBtn.type = 'button';
+  const helpBtn = el('button', 'rp-btn', 'Help');
+  helpBtn.type = 'button';
+  const showHelp = (): void => openHelp(main, helpBtn);
+  const showAbout = (): void => openAbout(main, aboutBtn, showHelp);
+  aboutBtn.addEventListener('click', showAbout);
+  helpBtn.addEventListener('click', showHelp);
+  toolbar.append(aboutBtn, helpBtn);
   topbar.append(brand, toolbar);
 
   // Status / error banner
@@ -411,7 +426,7 @@ export function mountRootgarden(
   // Virtual trace list persistent elements so scrolling is fast without rebuilding the whole left module
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
-  traceHeader.append(traceTitle);
+  traceHeader.append(traceTitle, info.icon('traces'));
 
   const filterBar = el('div', 'rg-filter-bar');
   const searchInput = el('input', 'rg-search-input');
@@ -1266,6 +1281,7 @@ export function mountRootgarden(
       });
       header.append(backBtn);
     }
+    header.append(info.icon('waterfall'));
     waterfallSection.append(header);
 
     if (!trace) {
@@ -1972,7 +1988,9 @@ export function mountRootgarden(
     loadFolder,
     loadScorecard,
     setKeyVisible: setKeyVisibleState,
+    showAbout,
     dispose: () => {
+      info.dispose();
       resizeWatch?.disconnect();
       backend.dispose();
     },

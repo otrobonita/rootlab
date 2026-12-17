@@ -46,6 +46,9 @@
   --rp-bevel-engraved: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.6);
   --rp-text-silkscreen: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.55);
   --rp-text-engraved: 0 1px 0 rgba(255, 255, 255, 0.85);
+  --rp-orange-glow: #ff6a38;
+  --rp-elev-popover: 0 10px 24px rgba(0, 0, 0, 0.42);
+  --rp-elev-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
   --rp-key-low:
     inset 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.7),
     inset 0 -1px 0 rgb(var(--rp-shadow-rgb) / 0.16),
@@ -1201,4 +1204,245 @@ select.rg-field:first-child {
 
 .rg-muted {
   color: var(--rp-ink-muted);
+}
+
+/* Help and About, as in Rootplant (RG-007) */
+
+.rg-info {
+  position: relative;
+  margin-left: auto;
+}
+
+.rp-info-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--rp-ink);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.rp-info-btn:hover,
+.rp-info-btn[aria-expanded='true'] {
+  background: var(--rp-ink);
+  color: var(--rp-plate-hi);
+}
+
+.rp-help-popover {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  width: 288px;
+  z-index: 60;
+  background: #1b201e;
+  color: #f4f1ea;
+  border: 1px solid var(--rp-orange-glow);
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: var(--rp-elev-popover);
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.rp-help-popover-title {
+  font-family: var(--rp-font-label);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.rp-help-popover-body {
+  margin: 0 0 8px;
+  color: #e6e2d8;
+}
+
+.rp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(16, 19, 18, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rp-about-modal {
+  max-width: 520px;
+  width: 100%;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-about-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-about-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-about-serial {
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-about-subtitle {
+  margin: 12px 0 6px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-about-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.rp-about-note {
+  background: var(--rp-plate);
+  border-left: 3px solid var(--rp-orange);
+  padding: 8px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+}
+
+.rp-about-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-about-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.rp-help-modal {
+  max-width: 680px;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-help-header {
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-help-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
+}
+
+.rp-help-toc {
+  background: var(--rp-plate);
+  border-radius: 3px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.rp-help-toc-group {
+  margin: 8px 0 2px;
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.rp-help-heading {
+  margin: 18px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.2rem;
+  letter-spacing: 0.05em;
+  border-top: 2px solid var(--rp-border);
+  padding-top: 12px;
+}
+
+.rp-help-subtitle {
+  margin: 14px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-help-text {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+
+.rp-help-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rp-about-note a {
+  color: inherit;
+}
+
+.rp-about-buttons {
+  display: flex;
+  gap: 8px;
 }

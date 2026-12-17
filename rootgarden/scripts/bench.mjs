@@ -174,6 +174,7 @@ const browser = await launch();
 try {
   for (const file of zips()) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => localStorage.setItem('rootgarden.about.hidden', 'true'));
     await page.goto(`http://127.0.0.1:${PORT}`);
     const start = performance.now();
     await page.locator('input[type="file"]').nth(0).setInputFiles(path.join(folder, file));
@@ -185,6 +186,7 @@ try {
     await page.close();
   }
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => localStorage.setItem('rootgarden.about.hidden', 'true'));
   await page.goto(`http://127.0.0.1:${PORT}`);
   await page.locator('input[type="file"]').last().setInputFiles({ name: 'scorecard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(longScorecard(432))) });
   await page.getByRole('status').filter({ hasText: '432 cases' }).waitFor({ timeout: 20_000 });

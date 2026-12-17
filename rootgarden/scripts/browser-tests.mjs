@@ -262,6 +262,18 @@ try {
     fail('the page was served without a Content-Security-Policy');
   }
 
+  // RG-007: About at the start, the guide from it, and neither comes back by itself
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Show me how' }).click();
+  await dialog.getByRole('heading', { name: 'Help', exact: true }).waitFor();
+  const last = dialog.getByRole('heading', { name: 'Waterfall' });
+  await dialog.getByRole('button', { name: 'Waterfall' }).click();
+  const [box, windowBox] = [await last.boundingBox(), await dialog.boundingBox()];
+  if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the contents of Help do not lead to their text');
+  await page.keyboard.press('Escape');
+  await page.reload({ waitUntil: 'networkidle' });
+  if ((await dialog.count()) !== 0) fail('About shows again in the same session');
+
   // Load bundle through the real Web Worker
   const fileInputs = page.locator('input[type="file"]');
   await fileInputs.nth(0).setInputFiles({

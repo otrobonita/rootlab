@@ -1,0 +1,58 @@
+# The guide in the Help window (RG-007, RG-008, RG-009). Plain English, at most 60 words in a section.
+# The first sections follow one real case, made with Rootplant: credit, tool_timeout, seed 8, 400 flows.
+# Every figure in them can be read on the screen with that bundle open.
+sections:
+  - id: all_green
+    title: Everything says OK, and the answer is wrong
+    paragraphs:
+      - >
+        A customer earns 61,281 a month and applies for a loan. Seven AI agents handle the application, one after another.
+        Every step reports OK. The customer gets a no.
+      - >
+        58 more customers get the same wrong no. Nothing crashed, so no alarm went off. Where do you start to look?
+
+  - id: follow_one
+    title: Follow one case, step by step
+    paragraphs:
+      - >
+        Pick one customer in the list. You now see everything that happened to that application. This is called a trace.
+      - >
+        Each row is one step: an agent doing its part, or a tool it used. This is called a span. Click a row to read
+        what the step wrote down. Start at the no, and work backwards.
+
+  - id: not_to_blame
+    title: The step that said no is not to blame
+    paragraphs:
+      - >
+        The policy agent said no because the debt was too high for the income. By then, the income said 3,919.
+      - >
+        The credit bureau had reported 55,355, but that number never reached the income agent. So the agent filled in a
+        default value, and carried on. That is the root cause.
+
+  - id: how_many
+    title: Find out how many it hit
+    paragraphs:
+      - >
+        One strange case can be bad luck. Filter the list on credit.verified_monthly_income, at most 10000. You get 88
+        customers, all with a no. For 59 of them, the no was wrong.
+      - >
+        The first came after 5 hours and 11 minutes. Before that there are none. Now you know what broke, when it
+        started, and who to call.
+
+  - id: were_you_right
+    title: Check if you were right
+    paragraphs:
+      - >
+        We broke this system on purpose, so the true cause is known. Press Show answer key, and compare it with yours.
+      - >
+        The key also shows the false leads: changes that happened at the same time, but did no harm. They are there
+        because real systems have them too.
+
+  - id: your_tools
+    title: Now test the tools you already use
+    paragraphs:
+      - >
+        Would your monitoring tool have found this? Would your AI assistant? Give them the same data, without the
+        answer key, and ask for the cause.
+      - >
+        Then open the answer here. You see at once if it found the cause, stopped halfway, or fell for a false lead.

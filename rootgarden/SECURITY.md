@@ -28,3 +28,5 @@ Each line names what enforces it: a rule of `npm run check` (`scripts/check.mjs`
 | Key | Where | What it holds | How long |
 |---|---|---|---|
 | `rootgarden-shell-<version>` | Cache Storage | The app's own HTML, CSS, JS, fonts and icons for offline use | Until a newer build replaces it |
+| `rootgarden.about.hidden` | `localStorage` | Whether About shows at start | Until the user clears it |
+| `rootgarden.about.shownThisSession` | `sessionStorage` | That About was shown in this session, so a reload does not show it again | Until the tab closes |

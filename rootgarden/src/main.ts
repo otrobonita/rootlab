@@ -8,11 +8,13 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import './ui/styles.css';
 
+import { aboutIsDue } from './ui/about.ts';
 import { mountRootgarden } from './ui/app.ts';
 
 const appRoot = document.getElementById('app');
 if (appRoot) {
-  mountRootgarden(appRoot);
+  const app = mountRootgarden(appRoot);
+  if (aboutIsDue()) app.showAbout();
 }
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
