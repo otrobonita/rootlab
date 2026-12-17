@@ -77,3 +77,25 @@ node cli/bin/rootlab.mjs generate --template healthcare --fault tool_timeout --s
 ```
 
 The answer is what `rootlab baseline` gives to it. When you make the example again, run `npm test`: it says which figures in the guide no longer hold.
+
+## Speed on the reference machine (`RG-ACC-008`)
+
+`RG-004` asks for a named machine and browser. This is it:
+
+- CPU: AMD Ryzen Threadripper PRO 3975WX (32 cores, 64 threads)
+- RAM: 384 GB
+- OS: Windows 11 Pro N (`10.0.26300`)
+- Browser: Google Chrome `159.0.8154.59`, headless, started by `npm run bench`
+- Node.js `24.14.1`
+
+Measured on 2026-12-17 with `npm run bench`, on Rootplant's largest bundle (4,000 flows, with logs and metrics) of each of the three templates:
+
+| What | Measured | Limit |
+|---|---|---|
+| Open the bundle until the first rows show | 1,881 to 1,895 ms | 10,000 ms |
+| Open the bundle until it can be filtered | 1,899 to 2,094 ms | 10,000 ms |
+| 95th percentile of all 1,173 timed actions | 25 ms | 50 ms for each kind |
+| Slowest kind, 95th percentile (answer key on or off) | 28 ms | 50 ms |
+| Slowest single action (raw text of a file) | 82 ms | none |
+
+A slower computer gives other figures. Run `npm run bench` on yours, on a computer that does nothing else.

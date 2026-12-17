@@ -129,6 +129,7 @@ A loose file is shown as **unsealed**: there is no manifest to check it against,
 
 ## Open questions
 
-1. **Reference machine.** RG-004 needs a named machine and browser. Rootproof's evaluation plan names none yet; one machine
-   should serve both.
+1. **Reference machine.** RG-004 needs a named machine and browser. Answered 2026-12-17: the machine and the figures are in
+   [`rootgarden/README.md`](../rootgarden/README.md#speed-on-the-reference-machine-rg-acc-008). Rootproof's evaluation plan
+   names none yet; the same machine should serve both.
 2. **Translations.** Help texts are English first, kept under keys so that other languages can follow.
