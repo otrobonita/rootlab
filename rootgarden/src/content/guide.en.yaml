@@ -18,11 +18,11 @@ parts:
         title: Follow one order, step by step
         paragraphs:
           - >
-            In the list, each row is one order. Pick one, and the waterfall shows everything that happened to it.
-            This is called a trace.
+            Pick an order in the list, and the waterfall graph shows everything that happened to it. This is called a
+            trace, and every AI agent leaves its steps in it.
           - >
-            Each row in the waterfall is one step. This is called a span. Click a step to read what it wrote down.
-            Start at the end, where the decision is "deny", and work backwards.
+            Each row is one step, called a span: many steps, one after the other. Click a step to see its values. Start at
+            the end, at "deny", and work backwards.
 
       - id: not_to_blame
         title: The agent that stopped the order is not to blame

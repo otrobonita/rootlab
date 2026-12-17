@@ -268,7 +268,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   if ((await dialog.count()) !== 0) fail('About shows again in the same session');
   await page.getByRole('button', { name: 'Open the example' }).click();
-  const guide = page.getByRole('region', { name: 'Guide to the example' });
+  const guide = page.getByRole('region', { name: 'The example, step by step' });
   for (let at = 1; at <= 6; at++) {
     await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
     const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');

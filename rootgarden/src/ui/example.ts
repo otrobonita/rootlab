@@ -50,7 +50,7 @@ export interface Tour {
 export function createTour(hooks: { show: (step: ExampleStep) => void; finish: () => void }): Tour {
   const steps = GUIDE[0]!.sections;
   const section = el('section', 'rg-tour');
-  section.setAttribute('aria-label', 'Guide to the example');
+  section.setAttribute('aria-label', 'The example, step by step');
   section.hidden = true;
   const text = el('div', 'rg-tour-text');
   text.setAttribute('aria-live', 'polite');
@@ -63,7 +63,7 @@ export function createTour(hooks: { show: (step: ExampleStep) => void; finish: (
   let at = -1;
   const back = button('Back', () => go(at - 1));
   const next = button('Next', () => (at === steps.length - 1 ? finish() : go(at + 1)), 'rp-btn-primary');
-  const leave = button('Leave the guide', () => stop());
+  const leave = button('Leave the example', () => stop());
   const buttons = el('div', 'rg-tour-buttons');
   buttons.append(leave, back, next);
   section.append(text, buttons);
