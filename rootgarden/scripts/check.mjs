@@ -41,6 +41,13 @@ const URL_ALLOWED = [
   /^https:\/\/github\.com\/otrobonita\/rootlab$/,
 ];
 
+/** The two requests of the example: by constants that hold a path beside the page, and with nothing sent along. */
+function exampleOnly(line) {
+  const names = [...line.matchAll(/\bfetch\(([^)]*)\)/g)].map((m) => m[1]);
+  const text = read('src/ui/example.ts');
+  return names.length > 0 && names.every((name) => /^EXAMPLE_[A-Z]+$/.test(name) && new RegExp(`^const ${name} = '\\./example/[a-z.-]+';$`, 'm').test(text));
+}
+
 function storageKeysInCode() {
   const keys = new Set();
   for (const f of browserCode) {
@@ -78,11 +85,11 @@ const RULES = {
       ),
   },
   'no-network': {
-    what: 'Browser code sends nothing anywhere: only public/sw.js fetches same-origin shell files (RG-018).',
+    what: 'Browser code sends nothing anywhere: only public/sw.js fetches same-origin shell files, and src/ui/example.ts the two files of the example from the same place (RG-018).',
     run: () =>
       browserCode
         .filter((f) => f !== 'public/sw.js')
-        .flatMap((f) => hits(f, /\bfetch\(|XMLHttpRequest|new WebSocket|sendBeacon|new EventSource/)),
+        .flatMap((f) => hits(f, /\bfetch\(|XMLHttpRequest|new WebSocket|sendBeacon|new EventSource/, (line) => f === 'src/ui/example.ts' && exampleOnly(line))),
   },
   'no-url-state': {
     what: 'The browser address never carries data from a file, trace/span ids, or whether the key is on (RG-020).',

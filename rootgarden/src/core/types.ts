@@ -61,6 +61,31 @@ export interface FileOverviewRow {
   check: 'manifest' | 'verified';
 }
 
+/** A field of a file, or an item of a list in it, as a person reads it (RG-006). */
+export interface FieldEntry {
+  key: string | number;
+  label: string;
+  kind: 'value' | 'object' | 'list';
+  /** The value, when it is a single one. */
+  text: string | null;
+  /** How many fields or items are in it; null when it has to be opened to know. */
+  size: number | null;
+  /** What the schema says the field is. */
+  help: string | null;
+}
+
+export interface FieldPart {
+  total: number;
+  entries: FieldEntry[];
+}
+
+/** A part of the text of a file; `next` is where the next one starts. */
+export interface RawPart {
+  text: string;
+  next: number | null;
+  size: number;
+}
+
 export interface SpanAttribute {
   key: string;
   value: string;
@@ -432,6 +457,8 @@ export interface SetView {
 
 export type WorkerRequest =
   | { id: number; type: 'read_signals' }
+  | { id: number; type: 'file_fields'; name: string; path: Array<string | number>; from: number }
+  | { id: number; type: 'file_raw'; name: string; from: number }
   | { id: number; type: 'logs_apart'; from: number; count: number }
   | { id: number; type: 'open_case'; at: number }
   | { id: number; type: 'open_set'; name: string; files: SetFile[] }
@@ -447,7 +474,7 @@ export type WorkerRequest =
   | { id: number; type: 'clear_answer' };
 
 /** What a failed request was about. */
-export type Scope = 'bundle' | 'answer' | 'key' | 'query' | 'set' | 'signals';
+export type Scope = 'file' | 'bundle' | 'answer' | 'key' | 'query' | 'set' | 'signals';
 
 export type WorkerResponse =
   | { id: number; type: 'progress'; bytesRead: number }
@@ -455,6 +482,8 @@ export type WorkerResponse =
   | { id: number; type: 'rows'; rows: TraceSummary[] }
   | { id: number; type: 'open_done'; attributes: AttributeFacet[] }
   | { id: number; type: 'matches'; places: Uint32Array }
+  | { id: number; type: 'file_fields'; part: FieldPart }
+  | { id: number; type: 'file_raw'; part: RawPart }
   | { id: number; type: 'signals'; signals: SignalsSummary }
   | { id: number; type: 'logs_apart'; total: number; records: LogRecord[] }
   | { id: number; type: 'set'; view: SetView }

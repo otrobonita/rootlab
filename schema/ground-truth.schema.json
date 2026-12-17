@@ -219,7 +219,10 @@
         "attributes": {
           "type": "object",
           "minProperties": 1,
-          "description": "The values that the step wrote down, by name."
+          "description": "The values that the step wrote down, by name.",
+          "additionalProperties": {
+            "description": "A value that the step wrote down, under the name it has in the telemetry."
+          }
         },
         "duration_ms": {
           "type": "number",
@@ -555,7 +558,8 @@
         "aliases": {
           "type": "object",
           "additionalProperties": {
-            "type": "string"
+            "type": "string",
+            "description": "The name that this other name stands for."
           },
           "default": {},
           "description": "Other names for the outcome that a tool may use."

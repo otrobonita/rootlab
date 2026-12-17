@@ -7,7 +7,7 @@ import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/arch
 import { BundleSession } from '../core/bundle-session.ts';
 import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, type OpenKind, type OpenParts } from '../core/open-file.ts';
 import type { AttributeFacet, TraceQuery } from '../core/query.ts';
-import type { AnswerReading, KeyView, LogRecord, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import type { AnswerReading, FieldPart, KeyView, LogRecord, RawPart, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
 /** Where the parts of an opened file go, in order: its head, then its traces in batches. */
@@ -37,6 +37,10 @@ export interface GardenBackend {
   addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView>;
   /** The list for one scorecard of the open folder, or for the folder itself. */
   viewSet(card: number | null): Promise<SetView>;
+  /** The fields of a file of the open bundle under a path, from a place on (RG-006). */
+  fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart>;
+  /** The text of a file of the open bundle, from a byte on. */
+  fileRaw(name: string, from: number): Promise<RawPart>;
   /** Opens a case of the list, as `open` opens a file. */
   openCase(at: number, sink: OpenSink): Promise<AttributeFacet[]>;
   /** Opens the answer of a tool to the open case; null when the folder has none. */
@@ -157,6 +161,18 @@ export class WebWorkerBackend implements GardenBackend {
     const res = await this.request({ id: this.nextId++, type: 'read_signals' });
     if (res.type !== 'signals') throw new BackendError('signals', 'unexpected', 'unexpected worker reply');
     return res.signals;
+  }
+
+  async fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
+    const res = await this.request({ id: this.nextId++, type: 'file_fields', name, path, from });
+    if (res.type !== 'file_fields') throw new BackendError('file', 'unexpected', 'unexpected worker reply');
+    return res.part;
+  }
+
+  async fileRaw(name: string, from: number): Promise<RawPart> {
+    const res = await this.request({ id: this.nextId++, type: 'file_raw', name, from });
+    if (res.type !== 'file_raw') throw new BackendError('file', 'unexpected', 'unexpected worker reply');
+    return res.part;
   }
 
   async logsApart(from: number, count: number): Promise<{ total: number; records: LogRecord[] }> {
@@ -282,6 +298,14 @@ export class SessionBackend implements GardenBackend {
 
   readSignals(): Promise<SignalsSummary> {
     return this.wrap('signals', () => this.session.readSignals());
+  }
+
+  fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
+    return this.wrap('file', () => this.session.fileFields(name, path, from));
+  }
+
+  fileRaw(name: string, from: number): Promise<RawPart> {
+    return this.wrap('file', () => this.session.fileRaw(name, from));
   }
 
   logsApart(from: number, count: number): Promise<{ total: number; records: LogRecord[] }> {

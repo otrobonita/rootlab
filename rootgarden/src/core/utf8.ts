@@ -4,7 +4,7 @@
 
 import { CheckError } from '../../../rootproof/src/core/archive.ts';
 
-export type GardenErrorCode = 'invalid_archive' | 'invalid_bundle' | 'invalid_answer' | 'invalid_traces' | 'invalid_query' | 'invalid_folder' | 'invalid_scorecard' | 'missing_file' | 'invalid_signals' | 'superseded';
+export type GardenErrorCode = 'invalid_archive' | 'invalid_bundle' | 'invalid_answer' | 'invalid_traces' | 'invalid_query' | 'key_hidden' | 'invalid_folder' | 'invalid_scorecard' | 'missing_file' | 'invalid_signals' | 'key_hidden' | 'superseded';
 
 export class GardenError extends Error {
   readonly code: GardenErrorCode;

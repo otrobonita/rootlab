@@ -64,4 +64,16 @@ A trace stays when every filter in use keeps it.
 
 A file name can name the fault, `index.json` lists the faults, and the order of the names groups them. So the list of cases names a bundle by its id only, in the order of the ids, and each bundle opens with its key hidden. A scorecard is another matter: its rows say how the tool did on each case, and that is what it is opened for. To read a bundle with fresh eyes, open the folder without a scorecard. When the bundle of a row is missing, the page names the file, since there is nothing left to spoil.
 
-Planned for later releases: help popovers and schema field info icons.
+### Help, and the example
+
+- **About** shows at the start, until the reader turns that off. **Help** holds the guide (`src/content/guide.en.yaml`) and the text of every info icon (`src/content/help.en.yaml`) (`RG-007`..`RG-009`). A text has at most 60 words; `tests/help.test.ts` counts them.
+- **Open the example** opens a bundle that comes with the page and leads through it in six steps: a medicine order that was stopped by mistake. The words are the first part of the guide, and `src/ui/example.ts` says what each step shows. Every figure in them is compared with the bundle by `tests/help.test.ts`.
+- **Files** shows each JSON and YAML file of a bundle, as fields or as its text (`RG-006`). The explanation of a field is its `description` in `../schema/`, read by the worker. `ground-truth.json` and `scenario.yaml` open only while the answer key shows, and the two names in `manifest.json` that can tell the fault are covered until then. The telemetry files, `edge.yaml` and `actions.yaml` have no schema of their own, so their fields have no explanation.
+
+The two files of the example are in `public/example/`. From the root of the repository, `ROOTPLANT_VERSION` set to `2.3.0`:
+
+```powershell
+node cli/bin/rootlab.mjs generate --template healthcare --fault tool_timeout --seed 8 --traces 300 --signals traces,logs,metrics --annotation blind --out example
+```
+
+The answer is what `rootlab baseline` gives to it. When you make the example again, run `npm test`: it says which figures in the guide no longer hold.

@@ -39,7 +39,7 @@ function note(lead: string, ...rest: Array<string | Node>): HTMLElement {
   return p;
 }
 
-export function openAbout(page: HTMLElement, returnTo: HTMLElement, showHelp: () => void): void {
+export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample: () => void): void {
   const dialog = el('div', 'rp-about-modal');
   dialog.setAttribute('aria-labelledby', 'rg-about-title');
 
@@ -73,12 +73,12 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, showHelp: ()
   const hideLabel = el('label', 'rp-about-checkbox-label');
   hideLabel.append(hide, "Don't show this on startup");
 
-  const guideBtn = el('button', 'rp-btn', 'Show me how');
-  guideBtn.type = 'button';
+  const exampleBtn = el('button', 'rp-btn', 'Open the example');
+  exampleBtn.type = 'button';
   const startBtn = el('button', 'rp-btn-primary', 'Start');
   startBtn.type = 'button';
   const buttons = el('div', 'rp-about-buttons');
-  buttons.append(guideBtn, startBtn);
+  buttons.append(exampleBtn, startBtn);
   const actions = el('div', 'rp-about-actions');
   actions.append(hideLabel, buttons);
 
@@ -99,8 +99,8 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, showHelp: ()
 
   const close = showModal(page, dialog, startBtn, returnTo);
   startBtn.addEventListener('click', close);
-  guideBtn.addEventListener('click', () => {
+  exampleBtn.addEventListener('click', () => {
     close();
-    showHelp();
+    openExample();
   });
 }

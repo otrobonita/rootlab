@@ -22,7 +22,7 @@ export default defineConfig({
     strictPort: true,
     headers: devHeaders,
     fs: {
-      allow: [here, path.resolve(here, '../rootproof/src/core')],
+      allow: [here, path.resolve(here, '../rootproof/src/core'), path.resolve(here, '../schema')],
     },
   },
   preview: {

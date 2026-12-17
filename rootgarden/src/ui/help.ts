@@ -9,7 +9,9 @@ import { showModal } from './modal.ts';
 
 export interface InfoIcons {
   /** The icon of a section, to stand last in its header. */
-  icon(section: SectionId): HTMLElement;
+  section(id: SectionId): HTMLElement;
+  /** The icon of a field of a file. Its text opens under `row`, in the flow of the page, so that no list cuts it off. */
+  field(name: string, text: string, row: HTMLElement): HTMLButtonElement;
   dispose(): void;
 }
 
@@ -37,29 +39,39 @@ export function createInfoIcons(): InfoIcons {
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
 
+  const icon = (title: string, body: string, show: (popover: HTMLElement) => void): HTMLButtonElement => {
+    const button = el('button', 'rp-info-btn', 'i');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Help: ${title}`);
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => {
+      const again = open?.button === button;
+      close(again);
+      if (again) return;
+      const popover = el('div', 'rp-help-popover');
+      popover.setAttribute('role', 'region');
+      popover.setAttribute('aria-label', `${title} help`);
+      popover.append(el('div', 'rp-help-popover-title', title), el('p', 'rp-help-popover-body', body));
+      show(popover);
+      button.setAttribute('aria-expanded', 'true');
+      open = { popover, button };
+    });
+    return button;
+  };
+
   return {
-    icon(section) {
-      const { title, body } = SECTION_HELP[section];
+    section(id) {
+      const { title, body } = SECTION_HELP[id];
       const place = el('div', 'rg-info');
-      const button = el('button', 'rp-info-btn', 'i');
-      button.type = 'button';
-      button.setAttribute('aria-label', `Help: ${title}`);
-      button.setAttribute('aria-expanded', 'false');
-      button.addEventListener('click', () => {
-        const again = open?.button === button;
-        close(again);
-        if (again) return;
-        const popover = el('div', 'rp-help-popover');
-        popover.setAttribute('role', 'region');
-        popover.setAttribute('aria-label', `${title} help`);
-        popover.append(el('div', 'rp-help-popover-title', title), el('p', 'rp-help-popover-body', body));
-        place.append(popover);
-        button.setAttribute('aria-expanded', 'true');
-        open = { popover, button };
-      });
-      place.append(button);
+      place.append(icon(title, body, (popover) => place.append(popover)));
       return place;
     },
+    field: (name, text, row) =>
+      icon(name, text, (popover) => {
+        popover.classList.add('is-inline');
+        row.after(popover);
+        popover.scrollIntoView?.({ block: 'nearest' });
+      }),
     dispose() {
       close(false);
       document.removeEventListener('click', onClick);
@@ -68,8 +80,28 @@ export function createInfoIcons(): InfoIcons {
   };
 }
 
-/** The Help window: contents, the guide, and the text of every info icon (RP-UX-056). */
-export function openHelp(page: HTMLElement, returnTo: HTMLElement): void {
+/** Lines to copy as they are: a long one is broken on the screen, and not in the copy. */
+function copyable(title: string, text: string): HTMLElement {
+  const box = el('div', 'rg-help-copy');
+  const btn = el('button', 'rp-btn', 'Copy');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', `Copy: ${title}`);
+  btn.addEventListener('click', () => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Select the text to copy it';
+      }
+    })();
+  });
+  box.append(el('pre', 'rg-help-commands', text), btn);
+  return box;
+}
+
+/** The Help window: contents, the guide, and the text of every info icon (RP-UX-056). It opens at a section when one is named. */
+export function openHelp(page: HTMLElement, returnTo: HTMLElement, example: (() => void) | null, at: string | null = null): void {
   const dialog = el('div', 'rp-help-modal');
   dialog.setAttribute('aria-labelledby', 'rg-help-title');
   const header = el('div', 'rp-help-header');
@@ -87,29 +119,39 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement): void {
   contents.append(el('h3', 'rp-help-subtitle', 'Contents'));
   scroll.append(contents);
 
-  const addPart = (label: string, entries: Array<{ title: string; paragraphs: readonly string[] }>): void => {
+  const goTo = new Map<string, () => void>();
+  const addPart = (label: string, entries: ReadonlyArray<{ id: string; title: string; paragraphs: readonly string[]; commands?: readonly string[] }>): HTMLElement => {
     const list = el('ul', 'rp-help-toc-list');
     contents.append(el('p', 'rp-help-toc-group', label), list);
-    scroll.append(el('h3', 'rp-help-heading', label));
+    const partHeading = el('h3', 'rp-help-heading', label);
+    scroll.append(partHeading);
     for (const entry of entries) {
       const section = el('section', 'rp-help-section');
+      section.dataset.help = entry.id;
       const heading = el('h4', 'rp-help-subtitle', entry.title);
       heading.tabIndex = -1;
       section.append(heading, ...entry.paragraphs.map((text) => el('p', 'rp-help-text', text)));
+      if (entry.commands) section.append(copyable(entry.title, entry.commands.join('\n')));
       scroll.append(section);
-      const link = el('button', 'rp-btn', entry.title);
-      link.type = 'button';
-      link.addEventListener('click', () => {
+      const go = (): void => {
         section.scrollIntoView?.({ block: 'start' });
         heading.focus({ preventScroll: true });
-      });
+      };
+      goTo.set(entry.id, go);
+      const link = el('button', 'rp-btn', entry.title);
+      link.type = 'button';
+      link.addEventListener('click', go);
       const item = el('li');
       item.append(link);
       list.append(item);
     }
+    return partHeading;
   };
-  addPart('Find your first root cause', [...GUIDE]);
-  addPart('What you see on the screen', Object.values(SECTION_HELP).map(({ title: name, body }) => ({ title: name, paragraphs: [body] })));
+  const headings = GUIDE.map((part) => addPart(part.title, part.sections));
+  addPart(
+    'What you see on the screen',
+    Object.entries(SECTION_HELP).map(([id, { title: name, body }]) => ({ id: `screen-${id}`, title: name, paragraphs: [body] })),
+  );
 
   const actions = el('div', 'rp-help-actions');
   const closeBtn = el('button', 'rp-btn-primary', 'Close');
@@ -118,4 +160,14 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement): void {
   dialog.append(header, scroll, actions);
   const close = showModal(page, dialog, closeBtn, returnTo);
   closeBtn.addEventListener('click', close);
+  if (example) {
+    const btn = el('button', 'rp-btn', 'Open the example');
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      close();
+      example();
+    });
+    headings[0]?.after(el('p', 'rp-help-text', 'You can follow this on the screen, step by step.'), btn);
+  }
+  if (at) goTo.get(at)?.();
 }

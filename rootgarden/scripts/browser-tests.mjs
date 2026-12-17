@@ -262,17 +262,46 @@ try {
     fail('the page was served without a Content-Security-Policy');
   }
 
-  // RG-007: About at the start, the guide from it, and neither comes back by itself
+  // RG-007: About at the start, and not again in the session. Then the example, through its guide to the help.
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Show me how' }).click();
-  await dialog.getByRole('heading', { name: 'Help', exact: true }).waitFor();
-  const last = dialog.getByRole('heading', { name: 'Waterfall' });
-  await dialog.getByRole('button', { name: 'Waterfall' }).click();
-  const [box, windowBox] = [await last.boundingBox(), await dialog.boundingBox()];
-  if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the contents of Help do not lead to their text');
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
   await page.reload({ waitUntil: 'networkidle' });
   if ((await dialog.count()) !== 0) fail('About shows again in the same session');
+  await page.getByRole('button', { name: 'Open the example' }).click();
+  const guide = page.getByRole('region', { name: 'Guide to the example' });
+  for (let at = 1; at <= 6; at++) {
+    await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
+    const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');
+    await chosen.waitFor({ timeout: 5000 });
+    const [row, list] = [await chosen.boundingBox(), await page.locator('.rg-trace-viewport').boundingBox()];
+    if (!row || !list || row.y < list.y || row.y + row.height > list.y + list.height) fail(`step ${at} of the example: the order it is about does not show in the list`);
+    if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
+    if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
+  }
+  await page.getByText('rootproof-baseline-rank-corr').first().waitFor({ timeout: 5000 });
+  if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
+  await guide.getByRole('button', { name: 'Test your own tools' }).click();
+  const heading = dialog.getByRole('heading', { name: 'The quick test' });
+  const [box, windowBox] = [await heading.boundingBox(), await dialog.boundingBox()];
+  if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the end of the example does not lead to its place in Help');
+  await page.keyboard.press('Escape');
+
+  // a narrow screen shows one pane at a time, and the list stands where it was when it comes back
+  const wide = page.viewportSize();
+  const chosenRow = page.locator('.rg-trace-row[aria-pressed="true"]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const pane of ['Waterfall', 'Traces']) await page.getByRole('button', { name: pane, exact: true }).click();
+  await chosenRow.waitFor({ timeout: 5000 });
+  await page.setViewportSize(wide);
+  await chosenRow.waitFor({ timeout: 5000 });
+
+  // RG-006: a file of the bundle, with the text of its schema
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.getByRole('button', { name: 'Read manifest.json' }).click();
+  await page.getByRole('button', { name: 'Help: bundle_id' }).click();
+  if (!(await page.getByText('The number plate of the bundle').isVisible())) fail('RG-006: a field has no text of its schema');
+  await page.getByRole('button', { name: 'Raw text' }).click();
+  await page.getByText('"manifest_version": "0.3"').waitFor({ timeout: 5000 });
 
   // Load bundle through the real Web Worker
   const fileInputs = page.locator('input[type="file"]');
@@ -415,7 +444,7 @@ try {
 
   for (const v of await page.evaluate(() => window.__csp)) fail(`Content-Security-Policy violation: ${v}`);
 } catch (err) {
-  fail(`a step failed: ${err.message.split('\n')[0]}`);
+  fail(`a step failed: ${err.message.split('\n').slice(0, 4).join(' | ')} ${(err.stack ?? '').split('\n').filter((l) => l.includes('browser-tests')).join(' ')}`);
 } finally {
   await browser.close();
   preview.kill();

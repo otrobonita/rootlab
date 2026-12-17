@@ -15,15 +15,23 @@ export interface GuideSection {
   id: string;
   title: string;
   paragraphs: string[];
+  /** Lines to copy: commands, or a text to give to a tool. */
+  commands?: string[];
 }
 
-export type SectionId = 'traces' | 'waterfall';
+export interface GuidePart {
+  title: string;
+  sections: GuideSection[];
+}
+
+export type SectionId = 'open' | 'traces' | 'waterfall' | 'span' | 'key' | 'answer' | 'signals' | 'files' | 'cases' | 'scorecard';
 
 export const SECTION_HELP: Readonly<Record<SectionId, SectionHelp>> = Object.fromEntries(
   Object.entries(parse(helpYaml) as Record<SectionId, SectionHelp>).map(([id, { title, body }]) => [id, { title, body: body.trim() }]),
 ) as Record<SectionId, SectionHelp>;
 
-export const GUIDE: readonly GuideSection[] = (parse(guideYaml) as { sections: GuideSection[] }).sections.map((section) => ({
-  ...section,
-  paragraphs: section.paragraphs.map((text) => text.trim()),
+/** The first part is also the guide through the example. */
+export const GUIDE: readonly GuidePart[] = (parse(guideYaml) as { parts: GuidePart[] }).parts.map((part) => ({
+  ...part,
+  sections: part.sections.map((section) => ({ ...section, paragraphs: section.paragraphs.map((text) => text.trim()) })),
 }));

@@ -1,52 +1,69 @@
 import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GUIDE, SECTION_HELP } from '../src/content/help.ts';
+import { BundleSession } from '../src/core/bundle-session.ts';
+import { ANY_TRACE } from '../src/core/query.ts';
 import { aboutIsDue } from '../src/ui/about.ts';
 import { mountRootgarden, type RootgardenController } from '../src/ui/app.ts';
+import { EXAMPLE_STEPS, EXAMPLE_TRACE } from '../src/ui/example.ts';
 import { SessionBackend } from '../src/ui/worker-client.ts';
-import { makeSampleBundle } from './fixtures.ts';
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 const press = (key: string, shiftKey = false): void => {
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
 };
+const ours = (file: string): Uint8Array => new Uint8Array(readFileSync(`public/${file}`));
+const settle = (ms = 20): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const violations = async () =>
+  (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }, rules: { 'document-title': { enabled: false }, 'html-has-lang': { enabled: false } } })).violations;
 
-let host: HTMLElement;
 let app: RootgardenController;
 const button = (label: string): HTMLButtonElement =>
-  [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)!;
+  [...document.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent) === label).at(-1)!;
+const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  host = document.createElement('div');
+  const host = document.createElement('div');
   document.body.replaceChildren(host);
+  vi.stubGlobal('fetch', (file: string) => Promise.resolve(new Response(ours(file) as Uint8Array<ArrayBuffer>)));
   app = mountRootgarden(host, { backend: new SessionBackend() });
 });
-afterEach(() => app.dispose());
+afterEach(() => {
+  app.dispose();
+  vi.unstubAllGlobals();
+});
 
 describe('help (RG-007, RG-009)', () => {
-  it('keeps every text at 60 words or fewer', () => {
+  it('keeps every text at 60 words or fewer, and names no section twice', () => {
     for (const { title, body } of Object.values(SECTION_HELP)) expect(words(body), title).toBeLessThanOrEqual(60);
-    for (const { title, paragraphs } of GUIDE) expect(words(paragraphs.join(' ')), title).toBeLessThanOrEqual(60);
+    const sections = GUIDE.flatMap((part) => part.sections);
+    for (const { title, paragraphs } of sections) expect(words(paragraphs.join(' ')), title).toBeLessThanOrEqual(60);
+    expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
   });
 
-  it('opens one info text at a time, and closes it by the icon, Escape or a click beside it', async () => {
-    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+  it('RG-ACC-006: every section has an info icon that opens its text', async () => {
+    await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
+    for (const { title, body } of Object.values(SECTION_HELP)) {
+      const icon = button(`Help: ${title}`);
+      expect(icon, title).toBeDefined();
+      icon.click();
+      expect([...document.querySelectorAll('.rp-help-popover')].map((p) => p.textContent)).toEqual([title + body]);
+      icon.click();
+      expect(document.querySelector('.rp-help-popover')).toBeNull();
+    }
+  });
+
+  it('opens one info text at a time, and closes it by Escape or a click beside it', async () => {
+    await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
     const open = () => [...document.querySelectorAll('.rp-help-popover')];
     const traces = button('Help: Traces');
-    const waterfall = button('Help: Waterfall');
-
     traces.click();
-    expect(open().map((p) => p.textContent)).toEqual([SECTION_HELP.traces.title + SECTION_HELP.traces.body]);
-    expect(traces.getAttribute('aria-expanded')).toBe('true');
-    waterfall.click();
+    button('Help: Waterfall').click();
     expect(open()).toHaveLength(1);
-    expect(open()[0]!.textContent).toContain(SECTION_HELP.waterfall.body);
     expect(traces.getAttribute('aria-expanded')).toBe('false');
-
-    waterfall.click();
-    expect(open()).toHaveLength(0);
     traces.click();
     press('Escape');
     expect(open()).toHaveLength(0);
@@ -56,44 +73,108 @@ describe('help (RG-007, RG-009)', () => {
     expect(open()).toHaveLength(0);
   });
 
-  it('holds the guide and every info text in the Help window, keeps Tab inside and gives the focus back', () => {
+  it('holds the guide and every info text in the Help window, keeps Tab inside and gives the focus back', async () => {
     button('Help').click();
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    for (const { title, paragraphs } of GUIDE) for (const text of [title, ...paragraphs]) expect(dialog.textContent).toContain(text);
-    for (const { body } of Object.values(SECTION_HELP)) expect(dialog.textContent).toContain(body);
+    const text = dialog()!.textContent!;
+    for (const { title, paragraphs, commands = [] } of GUIDE.flatMap((part) => part.sections)) for (const one of [title, ...paragraphs, ...commands]) expect(text).toContain(one);
+    for (const { body } of Object.values(SECTION_HELP)) expect(text).toContain(body);
+    expect(await violations()).toEqual([]);
 
     expect(document.activeElement!.textContent).toBe('Close');
     press('Tab');
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
     expect(document.activeElement!.textContent).not.toBe('Close');
     press('Tab', true);
     expect(document.activeElement!.textContent).toBe('Close');
     press('Escape');
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(button('Help'));
   });
 
-  it('shows About once for a session, and not at all when the reader says so', () => {
+  it('shows About once for a session, and not at all when the reader says so', async () => {
     expect(aboutIsDue()).toBe(true);
     expect(aboutIsDue()).toBe(false);
-
     app.showAbout();
+    expect(await violations()).toEqual([]);
     document.querySelector<HTMLInputElement>('[role="dialog"] input')!.click();
     button('Start').click();
+    expect(document.querySelector('main')!.hasAttribute('aria-hidden')).toBe(false);
     sessionStorage.clear();
     expect(aboutIsDue()).toBe(false);
   });
+});
 
-  it('goes from About to the guide, and both pass axe', async () => {
-    const violations = async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }, rules: { 'document-title': { enabled: false }, 'html-has-lang': { enabled: false } } })).violations;
+describe('the example (RG-008)', () => {
+  const step = (id: string): string => GUIDE[0]!.sections.find((s) => s.id === id)!.paragraphs.join(' ');
+
+  it('says nothing in the guide that is not so in the file', () => {
+    const session = new BundleSession();
+    const { index } = session.readBundle('example.zip', ours('example/medicine-orders.zip'));
+    index.build();
+    const trace = session.trace(EXAMPLE_TRACE);
+    const value = (component: string, key: string) => trace.spans.find((s) => s.component === component)!.attributes.find((a) => a.key === key)?.value;
+    expect(trace.spans.every((s) => s.statusCode === 1)).toBe(true);
+    // seven agents beside the one that runs the order through them
+    expect(new Set(trace.spans.map((s) => s.component).filter((c) => c.startsWith('agent:') && c !== 'agent:order_orchestrator')).size).toBe(7);
+    expect(step('all_green')).toContain('Seven AI agents');
+    expect(value('agent:dispensing_policy_agent', 'clinical.decision')).toBe('deny');
+    expect(step('follow_one')).toContain('"deny"');
+    expect(step('not_to_blame')).toContain(`${value('agent:order_intake_agent', 'clinical.dose_given_today_mg')} mg`);
+    expect(step('not_to_blame')).toContain(`${value('agent:dose_verification_agent', 'clinical.verified_daily_limit_mg')} mg`);
+    expect(step('not_to_blame')).toContain(`formulary_fetch had read ${Number(value('tool:formulary_fetch', 'clinical.formulary_daily_limit_mg')).toLocaleString('en-US')} mg`);
+
+    const filter = EXAMPLE_STEPS.how_many!.filter!;
+    expect(step('how_many')).toContain(`${filter.key}, at most ${filter.value}`);
+    const hit = [...session.query({ ...ANY_TRACE, attributes: [filter] })].map((at) => index.rows(at, at + 1)[0]!);
+    expect(step('how_many')).toContain(`${hit.length} orders, all of them stopped`);
+    const minutes = Math.floor(Math.min(...hit.map((t) => t.startMs)) / 60_000);
+    expect(step('how_many')).toContain(`after ${Math.floor(minutes / 60)} hours and ${minutes % 60} minutes`);
+
+    const { key } = session.setKeyVisible(true);
+    expect(session.query({ ...ANY_TRACE, attributes: [filter], outcome: true })).toHaveLength(hit.length);
+    const wrongly = new Set(key!.affectedTraceIds);
+    expect(hit.filter((t) => wrongly.has(t.traceId))).toHaveLength(wrongly.size);
+    expect(step('how_many')).toContain(`For ${wrongly.size} of them`);
+    expect(step('all_green')).toContain(`${wrongly.size - 1} more patients`);
+    expect(wrongly.has(EXAMPLE_TRACE)).toBe(true);
+    expect(key!.root_cause!.origin).toBe('agent:dose_verification_agent');
+
+    session.openAnswer(ours('example/simple-tool.answer.json'));
+    expect(session.readAnswer()).toMatchObject({ rank: 3, first_suspect: 'path' });
+    expect(step('simple_tool')).toContain('The real cause is third');
+  });
+
+  it('leads through the case, leaves the key to the reader, and ends with their own tools', async () => {
     app.showAbout();
-    expect(await violations()).toEqual([]);
-    button('Show me how').click();
-    const dialogs = document.querySelectorAll('[role="dialog"]');
-    expect(dialogs).toHaveLength(1);
-    expect(dialogs[0]!.textContent).toContain(GUIDE[0]!.title);
-    expect(await violations()).toEqual([]);
-    press('Escape');
-    expect(document.querySelector('main')!.hasAttribute('aria-hidden')).toBe(false);
+    button('Open the example').click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(false), { timeout: 10_000 });
+    await settle(80);
+    const tour = document.querySelector<HTMLElement>('.rg-tour')!;
+    const steps = GUIDE[0]!.sections;
+    const shown = () => document.querySelector('[data-section="span"] .rg-panel-title')!.textContent;
+    expect(Object.keys(EXAMPLE_STEPS)).toEqual(steps.map((s) => s.id));
+    for (const [at, { id, title }] of steps.entries()) {
+      expect(tour.textContent).toContain(`Step ${at + 1} of ${steps.length}${title}`);
+      const { component, filter } = EXAMPLE_STEPS[id]!;
+      if (component) expect(shown()).toContain(component);
+      expect(document.querySelectorAll('[data-clause]')).toHaveLength(filter ? 1 : 0);
+      expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+      if (at === 0) expect(await violations()).toEqual([]);
+      if (at < steps.length - 1) tour.querySelector<HTMLButtonElement>('.rp-btn-primary')!.click();
+      await settle(80);
+    }
+    expect(document.querySelector('[data-section="tool-answer"]')!.textContent).toContain('agent:dose_capacity_agent');
+    button('Test your own tools').click();
+    expect(tour.hidden).toBe(true);
+    expect(document.activeElement!.textContent).toBe(GUIDE[1]!.sections[0]!.title);
+  });
+
+  it('stops when another file is opened', async () => {
+    button('Open the example').click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(false), { timeout: 10_000 });
+    await settle(80);
+    expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(false);
+    await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
+    expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(true);
   });
 });

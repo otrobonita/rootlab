@@ -882,6 +882,8 @@ select.rg-field:first-child {
 }
 
 .rg-trace-viewport {
+  /* the list draws its own rows around the place it is scrolled to: the browser must not move that place as they change */
+  overflow-anchor: none;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1445,4 +1447,235 @@ select.rg-field:first-child {
 .rp-about-buttons {
   display: flex;
   gap: 8px;
+}
+
+.rp-help-popover.is-inline {
+  position: static;
+  width: auto;
+  max-width: 460px;
+  margin: 4px 0 8px;
+}
+
+.rg-help-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rg-help-commands {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--rp-crt-bg);
+  color: #e6e2d8;
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rg-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.rg-tab-row .rg-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.rg-info[hidden] {
+  display: none;
+}
+
+.rg-empty-head,
+.rg-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rg-empty-head {
+  justify-content: center;
+}
+
+.rg-empty-head .rg-info,
+.rg-card-head .rg-info {
+  margin-left: 0;
+}
+
+.rg-empty-head .rp-help-popover,
+.rg-card-head .rp-help-popover {
+  text-align: left;
+}
+
+.rg-card-head .rp-help-popover {
+  right: auto;
+  left: 0;
+}
+
+.rg-card-head[hidden] {
+  display: none;
+}
+
+/* The guide through the example: a strip over the case, so that both are seen at once */
+.rg-tour {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex: none;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border-dark);
+  border-left: 4px solid var(--rp-orange);
+  border-radius: 5px;
+}
+
+.rg-tour[hidden] {
+  display: none;
+}
+
+.rg-tour-text {
+  flex: 1;
+  min-width: 0;
+  max-width: 920px;
+}
+
+.rg-tour-text p {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.rg-tour-text .rg-tour-place {
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rg-tour-title {
+  margin: 0 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+}
+
+.rg-tour-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 1000px) {
+  .rg-tour {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  /* on a small screen the page scrolls, so that the case under the guide keeps its room */
+  .rp-shell:has(.rg-tour:not([hidden])),
+  .rp-shell:has(.rg-tour:not([hidden])) .rp-chassis {
+    height: auto;
+  }
+
+  .rg-tour:not([hidden]) ~ .rg-content {
+    flex: none;
+    height: 75vh;
+  }
+}
+
+/* A file of the bundle, field by field (RG-006) */
+.rg-file-title {
+  margin-top: 10px;
+  text-transform: none;
+}
+
+.rg-fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rg-fields .rg-fields {
+  padding-left: 14px;
+  border-left: 2px solid var(--rp-border);
+  margin-left: 5px;
+}
+
+.rg-fields > li {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 4px 0;
+}
+
+.rg-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.rg-field-row .rp-info-btn {
+  flex: none;
+}
+
+.rg-field-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rg-field-value {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rg-field-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  color: var(--rp-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rg-field-toggle::before {
+  content: '';
+  flex: none;
+  border: 5px solid transparent;
+  border-left: 7px solid currentColor;
+  border-right-width: 0;
+}
+
+.rg-field-toggle[aria-expanded='true']::before {
+  border: 5px solid transparent;
+  border-top: 7px solid currentColor;
+  border-bottom-width: 0;
+}
+
+.rg-raw {
+  margin: 0 0 8px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border);
+  border-radius: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
