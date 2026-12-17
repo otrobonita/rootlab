@@ -143,8 +143,8 @@ an agent that reads it into its context pays for every token. So:
 A bundle tests the tool you already use for traces. You load the telemetry into it, let it find a cause, and compare what it
 found with the answer key. How you compare is up to you; Rootproof (planned) will score it for you later.
 
-**1. Make a bundle with a window near the present.** Many tools drop or hide data much older than now, and a bundle's times
-start at the scenario's `time_anchor`:
+**1. Make a bundle with a window that ends now.** Many tools drop or hide data much older than now, or later than now, and a
+bundle's times start at the scenario's `time_anchor`. With `now`, the window is the last 12 hours, or as long as `--window` says:
 
 ```powershell
 npm run rootplant -- generate --template credit --fault stale_cache --time-anchor now --signals traces,logs,metrics --unpack --out mine

@@ -145,12 +145,29 @@ describe('rootplant generate', () => {
     const anchor = (argv: string[], at?: Date) =>
       JSON.parse(runCli(['scenario', ...argv, '--json'], at ? { ...io, now: () => at } : io).stdout);
     expect(anchor(['--time-anchor', '2026-12-02T09:00:00Z']).scenario.time_anchor).toBe('2026-12-02T09:00:00Z');
-    expect(anchor(['--time-anchor', 'now'], new Date('2026-12-02T09:41:07.523Z')).scenario.time_anchor).toBe('2026-12-02T09:41:07Z');
+    // `now` ends the window, whoever set its length, so nothing in the bundle lies in the future
+    const clock = new Date('2026-12-02T09:41:07.523Z');
+    expect(anchor(['--time-anchor', 'now'], clock).scenario).toMatchObject({ time_anchor: '2026-12-01T21:41:07Z', size: { window: 'PT12H' } });
+    expect(anchor(['--time-anchor', 'now', '--window', 'PT24H'], clock).scenario.time_anchor).toBe('2026-12-01T09:41:07Z');
+    expect(anchor(['--time-anchor', 'now', '--set', 'size/window="PT24H"'], clock).scenario.time_anchor).toBe('2026-12-01T09:41:07Z');
+    expect(anchor(['--time-anchor', 'now', '--set', 'time_anchor="2026-11-01T06:00:00Z"'], clock).scenario.time_anchor).toBe('2026-11-01T06:00:00Z');
+    expect(anchor(['--time-anchor', 'now', '--window', 'soon'], clock).error.code).toBe(anchor(['--window', 'soon']).error.code);
     for (const bad of ['yesterday', '2026-12-02', '2026-12-02T09:00:00+01:00', '2026-13-40T09:00:00Z']) {
       expect(anchor(['--time-anchor', bad]).error.code, bad).toBe('usage');
     }
     expect(anchor(['--time-anchor', 'now']).error.code).toBe('internal');
   });
+
+  it('writes nothing after the clock with --time-anchor now (RP-CLI-016)', () => {
+    const clock = new Date('2026-12-02T09:41:07.523Z');
+    const out = runCli(['generate', ...small, '--time-anchor', 'now', '--signals', 'traces,logs,metrics', '--out', 'now'], { ...io, now: () => clock });
+    const files = extractBundleZip(zipOf(out));
+    for (const name of ['traces.otlp.json', 'logs.otlp.json', 'metrics.otlp.json']) {
+      const times = [...files[name].matchAll(/"(?:start|end|observed)?[tT]imeUnixNano":"(\d+)"/g)].map((m) => Number(BigInt(m[1]) / 1_000_000n));
+      expect(times.length, name).toBeGreaterThan(0);
+      expect(times.reduce((a, b) => Math.max(a, b)), name).toBeLessThanOrEqual(clock.getTime());
+    }
+  }, 60000);
 
   it('adds the twin and the trace formats when asked, and unpacks beside the zip (RP-CLI-023, RP-CLI-024)', () => {
     const out = run('generate', ...small, '--twin', '--formats', 'zipkin,chrome', '--unpack', '--out', 'u');
