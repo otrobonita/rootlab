@@ -27,6 +27,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **Fixed: `--time-anchor now` ends the window now** (`rootplant/specs/cli-spec.md`, RP-CLI-016). It used to start the window now,
   so almost all of a bundle had times up to 12 hours in the future, which a tool for traces may drop or hide. A bundle made
   from a scenario file, or with a time given, keeps its bytes.
+- **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand
+  with the span, those under no span in a list of their own, and an exemplar of a metric leads to its span.
+- `npm run oracle` also compares the logs of every span, the exemplars, and the golden cases G1 to G5 of Rootproof (RG-ACC-005).
 - **New: Rootgarden opens folders and scorecards** (RG-002, RG-016, RG-017): bundles with their answers and scorecards, or a blind
   folder. With a scorecard it shows the totals and a line for each case, and a line opens the bundle with the answer that was
   scored. A held-out folder says so on every view, and nothing of an answer key in it is read.

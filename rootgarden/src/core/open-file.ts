@@ -5,7 +5,7 @@
 
 import type { BundleSession } from './bundle-session.ts';
 import type { TraceIndex } from './trace-index.ts';
-import { CaseSet } from './case-set.ts';
+import { bytesOf, CaseSet } from './case-set.ts';
 import type { OpenedHead, SetFile, SetView, ToolAnswer, TraceRecord, TraceSummary } from './types.ts';
 import { GardenError } from './utf8.ts';
 
@@ -74,8 +74,9 @@ export async function openFile(
 export async function openCase(session: BundleSession, at: number, parts: OpenParts, check: () => void = () => {}): Promise<void> {
   const set = openSet(session);
   if (set.isBlind(at)) {
-    const { traces, ...blind } = set.blindOf(at);
-    sendOut(await session.openTraces('traces.otlp.json', chunksOf(traces), check, blind), parts);
+    const { traces, signals, ...blind } = set.blindOf(at);
+    const beside = signals.map(({ path, file }) => ({ label: path.slice(path.lastIndexOf('/') + 1), bytes: () => bytesOf(file) }));
+    sendOut(await session.openTraces('traces.otlp.json', chunksOf(traces), check, blind, beside), parts);
     return;
   }
   const { bytes, expected } = await set.bundleOf(at, (size) => session.checkArchiveSize('the bundle', size));

@@ -344,6 +344,18 @@ try {
   if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');
   if ((await page.content()).includes('BROWSER_CANARY')) fail('RG-014: the key of the bundle before stays in the page');
 
+  // RG-013: a loose file of logs, read by the worker after it has opened, with a hostile line that stays text
+  const hostileLog = '<script>window.__xss=1</script> [x](https://evil.example)';
+  const logs = JSON.stringify({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ timeUnixNano: '1700000000000000000', severityNumber: 17, body: { stringValue: hostileLog } }] }] }] });
+  await fileInputs.nth(1).setInputFiles({ name: 'logs.otlp.json', mimeType: 'application/json', buffer: Buffer.from(`${logs}\n${fixture.tracesBytes}`) });
+  await page.getByRole('tab', { name: 'Signals' }).click();
+  await page.getByRole('button', { name: '1 record under no span' }).waitFor({ timeout: 5000 });
+  if (!(await page.locator('[data-section="signals"]').innerText()).includes('<script>')) {
+    await page.getByRole('button', { name: '1 record under no span' }).click();
+    await page.locator('[data-section="signals"]').filter({ hasText: hostileLog }).waitFor({ timeout: 5000 });
+  }
+  if (await page.evaluate(() => Boolean(window.__xss) || document.querySelectorAll('[data-section="signals"] a').length > 0)) fail('RG-ACC-015: the text of a log became more than text');
+
   // RG-ACC-003: the archive of G7 is refused with the reason, and the page answers while the worker inflates it
   await page.evaluate(() => {
     window.__gap = 0;

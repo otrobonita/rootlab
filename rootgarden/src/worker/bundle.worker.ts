@@ -18,6 +18,8 @@ const SCOPES: Record<WorkerRequest['type'], Scope> = {
   add_card: 'set',
   view_set: 'set',
   case_answer: 'answer',
+  read_signals: 'signals',
+  logs_apart: 'signals',
   get_trace: 'query',
   query: 'query',
   set_key_visible: 'key',
@@ -39,8 +41,13 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   const req = event.data;
   if (!req || typeof req !== 'object' || typeof req.id !== 'number') return;
   if (req.type === 'open' || req.type === 'open_case' || req.type === 'open_set') newestOpen = req.id;
-  queue = queue.then(() => answer(req));
+  // logs and metrics are read beside the rest: what the reader of the page asks in the meantime does not wait for them
+  if (req.type === 'read_signals') void queue.then(() => answer(req));
+  else queue = queue.then(() => answer(req));
 });
+
+/** Lets the messages that have come in have their turn. */
+const turn = (): Promise<void> => new Promise((done) => setTimeout(done));
 
 async function answer(req: WorkerRequest): Promise<void> {
   const { id } = req;
@@ -60,6 +67,8 @@ async function answer(req: WorkerRequest): Promise<void> {
         if (req.type === 'open') await openFile(session, req.kind, req.fileName, req.input, parts, check);
         else await openCase(session, req.at, parts, check);
         reply({ id, type: 'open_done', attributes: session.attributes() });
+        // the page has what it waits for
+        session.getReady();
         return;
       }
       case 'open_set': {
@@ -75,12 +84,20 @@ async function answer(req: WorkerRequest): Promise<void> {
         reply({ id, type: 'set', view: openSet(session).view(req.card) });
         return;
       }
+      case 'read_signals': {
+        reply({ id, type: 'signals', signals: await session.readSignals(turn) });
+        return;
+      }
+      case 'logs_apart': {
+        reply({ id, type: 'logs_apart', ...session.logsApart(req.from, req.count) });
+        return;
+      }
       case 'case_answer': {
         reply({ id, type: 'case_answer', found: await openCaseAnswer(session, req.at, req.tool) });
         return;
       }
       case 'get_trace': {
-        reply({ id, type: 'trace', trace: session.trace(req.traceId) });
+        reply({ id, type: 'trace', trace: session.trace(req.traceId), marks: session.marks(req.traceId) });
         return;
       }
       case 'query': {
@@ -88,8 +105,8 @@ async function answer(req: WorkerRequest): Promise<void> {
         return;
       }
       case 'set_key_visible': {
-        const res = session.setKeyVisible(req.visible);
-        reply({ id, type: 'key_visibility', visible: res.visible, groundTruth: res.groundTruth });
+        const res = session.setKeyVisible(req.visible, req.traceId);
+        reply({ id, type: 'key_visibility', ...res });
         return;
       }
       case 'open_answer': {

@@ -11,11 +11,13 @@ import type { GroundTruth as ScoringKey } from '../../../rootproof/src/core/type
 import validateGroundTruth from '../generated/ground-truth-schema.validate.js';
 import { parseToolAnswer } from './answer.ts';
 import type { CaseSet } from './case-set.ts';
+import { keyViewOf, marksOf } from './key-view.ts';
 import { buildFileOverview } from './overview.ts';
 import type { AttributeFacet, TraceQuery } from './query.ts';
+import { readSignals, SignalStore, takeRequest } from './signals.ts';
 import { TraceIndex } from './trace-index.ts';
-import { collectTraces, TraceCollector } from './traces.ts';
-import type { AnswerReading, BlindHead, BundleHead, BundleViewData, GroundTruth, LooseHead, Manifest, PublicBundleMeta, ToolAnswer, TraceRecord } from './types.ts';
+import { collectTraces, TraceCollector, type TracesSource } from './traces.ts';
+import type { AnswerReading, BlindHead, BundleHead, BundleViewData, GroundTruth, KeyView, LogRecord, LooseHead, Manifest, PublicBundleMeta, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -29,6 +31,11 @@ export class BundleSession {
   private loose = false;
   /** The index of the open file, which holds its traces. */
   private index: TraceIndex | null = null;
+  /** The files of logs and metrics of the open file that are still to be read. */
+  private unread: Array<{ label: string; bytes: () => Promise<Uint8Array> }> = [];
+  /** What has been read of them, and that once it is tied to the traces. */
+  private store = new SignalStore();
+  private signals: SignalStore | null = null;
   /** The folder that is open, if one is. A file opened by itself closes it. */
   set: CaseSet | null = null;
   private readonly limits: ArchiveLimits;
@@ -114,12 +121,19 @@ export class BundleSession {
     this.keyVisible = false;
     this.answer = null;
     this.loose = false;
+    this.signals = null;
+    this.store = new SignalStore();
+    // the bytes have matched the manifest with the rest
+    this.unread = ['logs.otlp.json', 'metrics.otlp.json'].flatMap((label) => {
+      const found = checked.files.get(label);
+      return found ? [{ label, bytes: () => Promise.resolve(found) }] : [];
+    });
 
-    return { head: { sealed: true, meta, overview }, index: (this.index = new TraceIndex(traces)) };
+    return { head: { sealed: true, signals: this.unread.length > 0, meta, overview }, index: (this.index = new TraceIndex(traces)) };
   }
 
   /**
-   * Opens a loose file of traces from a stream: each line is parsed as it comes and the file is never held as a whole
+   * Opens a loose file of traces, logs or metrics, or of all three, from a stream: each line is parsed as it comes and the file is never held as a whole
    * (RG-002, RG-004). It may be as large as the files of a bundle may be together, counted while it is read.
    */
   async openTraces(
@@ -127,19 +141,22 @@ export class BundleSession {
     chunks: AsyncIterable<Uint8Array>,
     onRead: (bytesRead: number) => void = () => {},
     blind: BlindHead['blind'] | null = null,
+    beside: Array<{ label: string; bytes: () => Promise<Uint8Array> }> = [],
   ): Promise<{ head: LooseHead | BlindHead; index: TraceIndex }> {
     const refuse = (why: string) => new GardenError('invalid_traces', why);
-    const collector = new TraceCollector({ label: 'the traces file', refuse });
+    const source = { label: 'the file', refuse };
+    const store = new SignalStore();
+    const collector = new TraceCollector(source, (request, lineNo) => takeRequest(request, lineNo, source, store));
     const max = this.limits.maxInflatedBytes;
     let fileBytes = 0;
     for await (const chunk of chunks) {
       fileBytes += chunk.length;
-      if (fileBytes > max) throw refuse(`the traces file is more than ${max} bytes`);
+      if (fileBytes > max) throw refuse(`the file is more than ${max} bytes`);
       collector.push(chunk);
       onRead(fileBytes);
     }
     const traces = collector.finish();
-    if (collector.nothingFound) throw refuse(collector.nothingFound);
+    if (traces.spanCount === 0 && store.empty) throw refuse('the file holds no spans, logs or metrics, so it is not an OTLP/JSON file');
 
     // an answer to a blind case can be looked at, and there is no key to read it against
     this.bundleId = blind?.bundleId ?? null;
@@ -147,10 +164,14 @@ export class BundleSession {
     this.keyVisible = false;
     this.answer = null;
     this.loose = true;
+    this.signals = null;
+    this.store = store;
+    this.unread = beside;
 
     const { flowCount, sharedRunCount, spanCount } = traces;
     const meta = { fileName, fileBytes, flowCount, sharedRunCount, spanCount };
-    return { head: blind ? { sealed: false, blind, meta } : { sealed: false, meta }, index: (this.index = new TraceIndex(traces)) };
+    const signals = beside.length > 0 || !store.empty;
+    return { head: blind ? { sealed: false, signals, blind, meta } : { sealed: false, signals, meta }, index: (this.index = new TraceIndex(traces)) };
   }
 
   private get openIndex(): TraceIndex {
@@ -162,7 +183,45 @@ export class BundleSession {
   trace(traceId: string): TraceRecord {
     const trace = this.openIndex.trace(traceId);
     if (!trace) throw new GardenError('invalid_query', 'the open file does not hold this trace');
-    return trace;
+    return this.signals?.withLogs(trace) ?? trace;
+  }
+
+  /**
+   * Reads the logs and metrics of the open file (RG-013). From then on a trace has the log records of its spans. `turn` is
+   * waited for between two pieces; when another file has been opened by then, this one is given up.
+   */
+  async readSignals(turn: () => Promise<void> = () => Promise.resolve()): Promise<SignalsSummary> {
+    const index = this.openIndex;
+    const { unread, store } = this;
+    const still = async () => {
+      await turn();
+      if (this.index !== index) throw new GardenError('superseded', 'another file was opened');
+    };
+    const problems: string[] = [];
+    let whole = store;
+    for (const { label, bytes } of unread) {
+      // a file that cannot be read leaves nothing of itself behind, and the other one stays
+      const source: TracesSource = { label, refuse: (why) => new GardenError('invalid_signals', why) };
+      const part = new SignalStore();
+      try {
+        await readSignals(await bytes(), source, part, still);
+        whole = whole.empty ? part : whole.join(part);
+      } catch (err) {
+        if (!(err instanceof GardenError) || err.code !== 'invalid_signals') throw err;
+        problems.push(err.message);
+      }
+    }
+    await still();
+    this.unread = [];
+    this.store = whole;
+    const summary = whole.tie({ hasSpan: (t, s) => index.hasSpan(t, s), zero: index.zero });
+    this.signals = whole;
+    return { ...summary, problems };
+  }
+
+  /** The log records that are under no span, a part at a time. */
+  logsApart(from: number, count: number): { total: number; records: LogRecord[] } {
+    return this.signals?.logsApart(from, count) ?? { total: 0, records: [] };
   }
 
   /** The attributes of the open file that can be filtered on. */
@@ -179,7 +238,8 @@ export class BundleSession {
     return this.openIndex.match(query, { targetOutcome: key?.target_outcome ?? null, affected: key?.affected_trace_ids ?? [] });
   }
 
-  setKeyVisible(visible: boolean): { visible: boolean; groundTruth: GroundTruth | null } {
+  /** Turns the key on or off. With it on, the view of it goes out, with the marks on the spans of one trace. */
+  setKeyVisible(visible: boolean, traceId: string | null = null): { visible: boolean; key: KeyView | null; marks: Map<string, SpanMarks> | null } {
     if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file or a blind case has no answer key');
     if (!this.bundleId || !this.groundTruth) {
       throw new CheckError('invalid_bundle', 'open a bundle first');
@@ -187,8 +247,19 @@ export class BundleSession {
     this.keyVisible = Boolean(visible);
     return {
       visible: this.keyVisible,
-      groundTruth: this.keyVisible ? this.groundTruth : null,
+      key: this.keyVisible ? keyViewOf(this.groundTruth) : null,
+      marks: traceId === null ? null : this.marks(traceId),
     };
+  }
+
+  /** Works out ahead what the filter on the outcome needs of the key, when there is time. It stays in the index. */
+  getReady(): void {
+    if (this.groundTruth) this.index?.outcome(this.groundTruth.target_outcome);
+  }
+
+  /** What the key says of the spans of a trace; null while it is hidden. */
+  marks(traceId: string): Map<string, SpanMarks> | null {
+    return this.keyVisible && this.groundTruth ? marksOf(this.groundTruth, traceId) : null;
   }
 
   openAnswer(bytes: Uint8Array): ToolAnswer {

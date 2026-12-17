@@ -4,6 +4,9 @@
 //   RG-ACC-012 time       the flows a filter on time keeps are the rows that `start_ms` in `tabular.json` selects
 //   RG-ACC-013 attribute  the traces a filter on an attribute keeps are those of the brute force over `traces.otlp.json`
 //   RG-012 text           the same for text and for the affected traces of the key
+//   RG-ACC-014 logs       each span has the log records that `logs.otlp.json` says, and the rest is listed apart
+//   RG-ACC-015 exemplars  each exemplar of `metrics.otlp.json` leads to its span, or says that the span is not there
+//   RG-ACC-005 golden     the golden cases G1 to G5 of Rootproof, suspect by suspect, against its scorer
 //   RG-ACC-010 scorecard  every row of the baseline's scorecard opens its bundle and the baseline's answer, which reads as the row
 //   RG-015 answer         an answer reads against the key as its row in the scorecard of `rootlab score` does
 // `tabular.json` is made by `rootlab prepare`, and the brute force is `reference-oracle.mjs`; neither shares code with
@@ -17,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import { createServer } from 'vite';
-import { referenceAttributes, referenceQuery, referenceTraces } from './reference-oracle.mjs';
+import { referenceAttributes, referenceQuery, referenceSignals, referenceTraces } from './reference-oracle.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const work = mkdtempSync(path.join(tmpdir(), 'rootgarden-oracle-'));
@@ -26,7 +29,7 @@ const text = (bytes) => new TextDecoder().decode(bytes);
 
 const ANY_TRACE = { kind: 'all', text: '', attributes: [], fromMs: null, toMs: null, outcome: false };
 const checks = Object.fromEntries(
-  ['RG-ACC-012 outcome', 'RG-ACC-012 time', 'RG-ACC-013 attribute', 'RG-012 text', 'RG-015 answer', 'RG-ACC-010 scorecard'].map((name) => [name, { queries: 0, kept: 0, telling: 0, problems: [] }]),
+  ['RG-ACC-012 outcome', 'RG-ACC-012 time', 'RG-ACC-013 attribute', 'RG-012 text', 'RG-015 answer', 'RG-ACC-010 scorecard', 'RG-ACC-014 logs', 'RG-ACC-015 exemplars', 'RG-ACC-005 golden'].map((name) => [name, { queries: 0, kept: 0, telling: 0, problems: [] }]),
 );
 let bundles = 0;
 
@@ -52,7 +55,7 @@ try {
   let folder = process.argv[2] && path.resolve(process.argv[2]);
   if (!folder) {
     folder = path.join(work, 'bundles');
-    const make = (...args) => rootlab('generate', '--seed', '7', '--traces', '120', '--out', folder, '--quiet', ...args);
+    const make = (...args) => rootlab('generate', '--seed', '7', '--traces', '120', '--signals', 'traces,logs,metrics', '--out', folder, '--quiet', ...args);
     make('--template', 'credit', '--fault', 'stale_cache');
     make('--template', 'logistics', '--fault', 'lossy_handoff', '--realism', 'dropped_links=0.15,dropped_attributes=0.1,retries=0.1');
   }
@@ -169,6 +172,31 @@ try {
     }
     for (const words of ['deny', 'AGENT', 'tool:', '0.', reference.at(-1).id.slice(3, 9), 'not there']) ask('RG-012 text', { text: words });
     ask('RG-012 text', { kind: 'affected', text: 'e' });
+    // RG-ACC-014 and RG-ACC-015: the logs of every span and every exemplar, against the raw files
+    if (unzipped['logs.otlp.json'] || unzipped['metrics.otlp.json']) {
+      const raw = referenceSignals(unzipped['logs.otlp.json'] && text(unzipped['logs.otlp.json']), unzipped['metrics.otlp.json'] && text(unzipped['metrics.otlp.json']));
+      const there = new Set(reference.flatMap((t) => t.spans.map((s) => `${s.traceId}:${s.spanId}`)));
+      const signals = await session.readSignals();
+      const told = (name, what, got, wanted) => {
+        const check = checks[name];
+        check.queries += 1;
+        check.telling += wanted.length > 0 ? 1 : 0;
+        check.kept += wanted.length;
+        if (JSON.stringify(got) !== JSON.stringify(wanted)) check.problems.push(`${file}  ${what}: ${JSON.stringify(got).slice(0, 80)}, the file has ${JSON.stringify(wanted).slice(0, 80)}`);
+      };
+      const bySpan = new Map();
+      for (const log of raw.logs) if (log.span && there.has(log.span)) bySpan.set(log.span, [...(bySpan.get(log.span) ?? []), log.body]);
+      for (const t of reference) {
+        for (const s of session.trace(t.id).spans) {
+          told('RG-ACC-014 logs', s.spanId, s.logs.map((l) => l.body).sort(), (bySpan.get(`${s.traceId}:${s.spanId}`) ?? []).sort());
+        }
+      }
+      told('RG-ACC-014 logs', 'apart', session.logsApart(0, 1e9).records.map((l) => l.body).sort(), raw.logs.filter((l) => !l.span || !there.has(l.span)).map((l) => l.body).sort());
+      const exemplars = (signals.metrics ?? []).flatMap((m) => m.points.flatMap((p) => p.exemplars));
+      told('RG-ACC-015 exemplars', 'exemplars', exemplars.map((e) => `${e.traceId}:${e.spanId} ${e.found}`).sort(), raw.exemplars.map((e) => `${e} ${there.has(e)}`).sort());
+      for (const e of exemplars) if (e.found && !session.trace(e.traceId).spans.some((s) => s.spanId === e.spanId)) checks['RG-ACC-015 exemplars'].problems.push(`${file}  ${e.spanId} leads nowhere`);
+    }
+
     // RG-015: what the page says of an answer, against the row of the scorecard
     const check = checks['RG-015 answer'];
     for (const kind of Object.keys(rows)) {
@@ -187,6 +215,47 @@ try {
     }
     process.stdout.write(process.stdout.isTTY ? `\r${bundles} bundles` : '');
   }
+
+  // RG-ACC-005: the micro-fixture of Rootproof's golden cases, each suspect classed by the page and by `inspect`, and each row
+  // Vite takes a path with `/` on every system
+  const rootproof = (file) => vite.ssrLoadModule(`/@fs/${path.join(root, '..', 'rootproof', file).replaceAll('\\', '/')}`);
+  const fixtures = await rootproof('tests/fixtures.ts');
+  const { score: scoreAnswers } = await rootproof('src/core/scorer.ts');
+  const { inspect } = await rootproof('src/core/inspect.ts');
+  const { CLI_LIMITS } = await rootproof('src/core/archive.ts');
+  const small = fixtures.microFixture();
+  const nothing = (b) => fixtures.answer(b, 'nothing_found');
+  const GOLDEN = {
+    'G1 oracle': (b) => (b.origin ? fixtures.answer(b, 'found', [b.origin]) : nothing(b)),
+    'G2 service only': (b) => (b.origin ? fixtures.answer(b, 'found', [b.service]) : nothing(b)),
+    'G3 misled': (b) => (b.origin ? fixtures.answer(b, 'found', [b.decoyId, 'someone_else', b.origin]) : nothing(b)),
+    'G4 false alarms': (b) => fixtures.answer(b, 'found', [b.origin ?? 'anything']),
+    'G5 abstains': nothing,
+  };
+  const golden = checks['RG-ACC-005 golden'];
+  for (const [name, answerTo] of Object.entries(GOLDEN)) {
+    const answers = small.map(answerTo);
+    const bytes = (value) => new TextEncoder().encode(JSON.stringify(value));
+    const { scorecard } = scoreAnswers({
+      bundles: small.map((b) => ({ name: b.file, bytes: b.bytes })), indexText: null, answers: answers.map((a, i) => ({ name: `${i}.json`, bytes: bytes(a) })),
+      set: null, kind: 'public', unseen: null, scorerVersion: 'oracle', validators: fixtures.validators, limits: CLI_LIMITS,
+    });
+    small.forEach((b, i) => {
+      const session = new BundleSession();
+      session.openBundle(b.file, b.bytes);
+      session.openAnswer(bytes(answers[i]));
+      session.setKeyVisible(true);
+      const { classes, rank, service_rank, first_suspect } = session.readAnswer();
+      const row = scorecard.rows.find((r) => r.bundle_id === b.bundleId);
+      const seen = inspect({ file: b.file, bytes: b.bytes, answer: () => ({ file: 'a', value: answers[i] }), validators: fixtures.validators, limits: CLI_LIMITS });
+      const got = JSON.stringify([classes, rank, service_rank, first_suspect]);
+      const wanted = JSON.stringify([seen.answer.suspects.map((s) => s.class), row.rank, row.service_rank, row.first_suspect]);
+      golden.queries += 1;
+      golden.telling += 1;
+      golden.kept += row.rank === null ? 0 : 1;
+      if (got !== wanted) golden.problems.push(`${name}, ${b.file}: ${got}, the scorer has ${wanted}`);
+    });
+  }
 } finally {
   await vite.close();
   rmSync(work, { recursive: true, force: true });
@@ -196,9 +265,21 @@ console.log(`${process.stdout.isTTY ? '\r' : ''}${bundles} bundles, against root
 let failed = 0;
 for (const [name, { queries, kept, telling, problems }] of Object.entries(checks)) {
   // a check that asked nothing, or only what keeps every trace or none, has shown nothing
+  // a folder whose bundles have no logs or metrics says nothing of them
+  if (queries === 0 && /ACC-01[45]/.test(name)) {
+    console.log(`----  ${name.padEnd(21)} the bundles have none`);
+    continue;
+  }
   const passed = problems.length === 0 && telling > 0;
   if (!passed) failed += 1;
-  const of = name === 'RG-015 answer' ? ['answers', 'name the cause'] : name === 'RG-ACC-010 scorecard' ? ['rows   ', 'name the cause'] : ['queries', 'traces to keep'];
+  const WORDS = {
+    'RG-015 answer': ['answers', 'name the cause'],
+    'RG-ACC-005 golden': ['answers', 'name the cause'],
+    'RG-ACC-010 scorecard': ['rows   ', 'name the cause'],
+    'RG-ACC-014 logs': ['spans  ', 'log records'],
+    'RG-ACC-015 exemplars': ['bundles', 'exemplars'],
+  };
+  const of = WORDS[name] ?? ['queries', 'traces to keep'];
   console.log(`${passed ? 'PASS' : 'FAIL'}  ${name.padEnd(21)} ${String(queries).padStart(5)} ${of[0]}, ${String(kept).padStart(7)} ${of[1]}${problems.length ? `, ${problems.length} wrong` : ''}`);
   for (const p of problems.slice(0, 3)) console.log(`        ${p.slice(0, 220)}`);
   if (problems.length > 3) console.log(`        and ${problems.length - 3} more`);

@@ -6,22 +6,8 @@
 
 import { CheckError } from '../../../rootproof/src/core/archive.ts';
 import { LineReader } from './line-reader.ts';
+import { findStringAttr, parseAttributes, type OtlpAttribute } from './otlp-values.ts';
 import type { SpanAttribute, SpanBackLink, SpanEvent, SpanLink, TraceRecord, TraceSpan, TraceSummary } from './types.ts';
-
-interface OtlpAnyValue {
-  stringValue?: string;
-  intValue?: string | number;
-  doubleValue?: number;
-  boolValue?: boolean;
-  arrayValue?: { values?: OtlpAnyValue[] };
-  kvlistValue?: { values?: OtlpAttribute[] };
-  bytesValue?: string;
-}
-
-interface OtlpAttribute {
-  key: string;
-  value?: OtlpAnyValue;
-}
 
 interface OtlpEvent {
   name?: string;
@@ -84,44 +70,6 @@ const BUNDLE_TRACES: TracesSource = {
   refuse: (why) => new CheckError('invalid_bundle', why),
 };
 
-function formatAnyValue(val: OtlpAnyValue | undefined): { value: string; kind: SpanAttribute['kind'] } | null {
-  if (!val) return null;
-  if (val.stringValue !== undefined) return { value: String(val.stringValue), kind: 'string' };
-  if (val.boolValue !== undefined) return { value: val.boolValue ? 'true' : 'false', kind: 'boolean' };
-  if (val.intValue !== undefined) return { value: String(val.intValue), kind: 'number' };
-  if (val.doubleValue !== undefined) {
-    return Number.isFinite(val.doubleValue) ? { value: String(val.doubleValue), kind: 'number' } : null;
-  }
-  if (val.bytesValue !== undefined) return { value: String(val.bytesValue), kind: 'complex' };
-  if (val.arrayValue !== undefined) {
-    const items = (val.arrayValue.values ?? []).map((item) => formatAnyValue(item)?.value ?? 'null');
-    return { value: `[${items.join(', ')}]`, kind: 'complex' };
-  }
-  if (val.kvlistValue !== undefined) {
-    const pairs = (val.kvlistValue.values ?? []).map((kv) => `${kv.key}: ${formatAnyValue(kv.value)?.value ?? 'null'}`);
-    return { value: `{${pairs.join(', ')}}`, kind: 'complex' };
-  }
-  return null;
-}
-
-function parseAttributes(list: OtlpAttribute[] | undefined): SpanAttribute[] {
-  if (!list || list.length === 0) return [];
-  const out: SpanAttribute[] = [];
-  for (const item of list) {
-    if (!item || typeof item.key !== 'string') continue;
-    const formatted = formatAnyValue(item.value);
-    if (formatted) out.push({ key: item.key, value: formatted.value, kind: formatted.kind });
-  }
-  return out;
-}
-
-function findStringAttr(attrs: readonly SpanAttribute[], key: string): string | null {
-  for (const attr of attrs) {
-    if (attr.key === key && attr.kind === 'string' && attr.value !== '') return attr.value;
-  }
-  return null;
-}
-
 export function componentOf(attrs: readonly SpanAttribute[], service: string): string {
   const tool = findStringAttr(attrs, 'gen_ai.tool.name');
   if (tool) return `tool:${tool}`;
@@ -148,6 +96,9 @@ export interface CollectedTraces {
   row(at: number): TraceSummary;
   /** The spans of one trace as they were read, for the index. */
   spans(at: number): readonly IndexedSpan[];
+  hasSpan(traceId: string, spanId: string): boolean;
+  /** The start of the first flow in nanoseconds, where the clock of the page is 0; null when there is no trace. */
+  zero: bigint | null;
   /** The places of the other traces that one trace links to. */
   reads(at: number): number[];
   /** One trace with its waterfall, built now. */
@@ -163,11 +114,12 @@ export class TraceCollector {
   private readonly lines: LineReader;
   private readonly byTrace = new Map<string, RawSpan[]>();
   private spanCount = 0;
-  /** What a file without spans holds instead, to say so: `resourceLogs` or `resourceMetrics`. */
-  private otherSignal: 'logs' | 'metrics' | null = null;
+  /** Takes the requests that hold logs or metrics, which a collector may write to the same file. */
+  private readonly other: (req: object, lineNo: number) => void;
 
-  constructor(source: TracesSource = BUNDLE_TRACES) {
+  constructor(source: TracesSource = BUNDLE_TRACES, other: (req: object, lineNo: number) => void = () => {}) {
     this.source = source;
+    this.other = other;
     this.lines = new LineReader(
       (text, lineNo) => this.readLine(text, lineNo),
       (why) => source.refuse(`${source.label} ${why}`),
@@ -182,14 +134,6 @@ export class TraceCollector {
   finish(): CollectedTraces {
     this.lines.end();
     return linkTraces(this.byTrace, this.spanCount);
-  }
-
-  /** Why a file that was read to its end holds no traces, or null when it does. */
-  get nothingFound(): string | null {
-    if (this.spanCount > 0) return null;
-    return this.otherSignal === null
-      ? `${this.source.label} holds no spans, so it is not an OTLP/JSON file of traces`
-      : `${this.source.label} holds ${this.otherSignal} and no spans; Rootgarden opens loose files of traces only`;
   }
 
   private nano(raw: string | undefined, field: string): bigint {
@@ -218,8 +162,7 @@ export class TraceCollector {
 
   private readRequest(req: OtlpRequest, lineNo: number): void {
     const { label, refuse } = this.source;
-    if ('resourceLogs' in req) this.otherSignal = 'logs';
-    else if ('resourceMetrics' in req) this.otherSignal = 'metrics';
+    if ('resourceLogs' in req || 'resourceMetrics' in req) this.other(req, lineNo);
     for (const rs of req.resourceSpans ?? []) {
       const resAttrs = parseAttributes(rs.resource?.attributes);
       const service = findStringAttr(resAttrs, 'service.name') ?? 'unknown';
@@ -281,6 +224,9 @@ export class TraceCollector {
     }
   }
 }
+
+/** Spans that link to one span, as many as the page lists. */
+const MAX_BACK_LINKS = 25;
 
 const PIECE = 1024 * 1024;
 
@@ -407,7 +353,7 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
           targetSpanName: target?.name ?? null,
         };
       });
-      const backLinks = backLinksByTarget.get(`${traceId}:${raw.spanId}`) ?? [];
+      const back = backLinksByTarget.get(`${traceId}:${raw.spanId}`) ?? [];
 
       const events: SpanEvent[] = raw.events.map((ev) => ({
         name: ev.name,
@@ -433,7 +379,9 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
         attributes: raw.attributes,
         events,
         links,
-        backLinks,
+        // a run can be read by every flow of the file, and the page lists the first of them
+        backLinks: back.slice(0, MAX_BACK_LINKS),
+        backLinkCount: back.length,
       };
     });
   };
@@ -483,6 +431,8 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
     length: order.length,
     placeOf: (traceId) => places.get(traceId),
     row,
+    hasSpan: (traceId, spanId) => spanLookup.has(`${traceId}:${spanId}`),
+    zero: order.length > 0 ? firstFlow : null,
     spans: (at) => order[at]!.spans,
     reads: (at) => {
       const { traceId, spans } = order[at]!;
@@ -494,7 +444,7 @@ function linkTraces(byTrace: ReadonlyMap<string, RawSpan[]>, spanCount: number):
 }
 
 /** Whole milliseconds, rounded down, also below 0. */
-function wholeMs(nanos: bigint): number {
+export function wholeMs(nanos: bigint): number {
   const ms = nanos / 1_000_000n;
   return Number(ms * 1_000_000n > nanos ? ms - 1n : ms);
 }

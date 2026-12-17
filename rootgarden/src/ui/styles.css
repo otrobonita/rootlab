@@ -992,7 +992,8 @@ select.rg-field:first-child {
 
 .rg-wf-row {
   display: grid;
-  grid-template-columns: minmax(190px, 44%) minmax(120px, 1fr) auto;
+  /* the last column is as wide in every row, so that the bars of all rows share one time scale */
+  grid-template-columns: minmax(190px, 42%) minmax(100px, 1fr) 4.6rem;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -1008,6 +1009,10 @@ select.rg-field:first-child {
   font-size: 0.75rem;
 }
 
+.has-logs .rg-wf-row {
+  grid-template-columns: minmax(180px, 40%) minmax(100px, 1fr) 8rem;
+}
+
 .rg-wf-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
@@ -1018,7 +1023,8 @@ select.rg-field:first-child {
 }
 
 @media (max-width: 640px) {
-  .rg-wf-row {
+  .rg-wf-row,
+  .has-logs .rg-wf-row {
     grid-template-columns: 1fr auto;
   }
   .rg-bar-svg {
@@ -1082,6 +1088,78 @@ select.rg-field:first-child {
 
 .rg-bar-event {
   fill: #ffffff;
+}
+
+.rg-wf-logs {
+  opacity: 0.8;
+}
+
+.rg-disclosure-btn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rg-disclosure-btn::before {
+  content: '▸';
+}
+
+.rg-disclosure-btn[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.rg-disclosure > :last-child:not(:first-child) {
+  padding: 8px 2px 4px;
+}
+
+.rg-buckets caption {
+  text-align: left;
+  font-size: 0.78rem;
+  padding: 4px 9px;
+}
+
+.rg-buckets tbody th {
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  background: none;
+  border-bottom-color: #e0dacf;
+  white-space: nowrap;
+}
+
+.rg-buckets td {
+  white-space: nowrap;
+}
+
+.rg-metric .rg-facts li {
+  padding: 0;
+  border: 0;
+}
+
+.rg-buckets-note {
+  margin: 0;
+  padding: 6px 9px;
+}
+
+.rg-bucket {
+  vertical-align: middle;
+}
+
+.rg-bucket-bar {
+  fill: #1f8a5f;
+}
+
+.rg-exemplar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
 
 .rg-wf-dur {

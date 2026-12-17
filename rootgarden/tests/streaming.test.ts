@@ -137,13 +137,11 @@ describe('A loose traces file (RG-002, RG-003, RG-ACC-007)', () => {
     expect(asked).toBe(3);
   });
 
-  it('is refused with the reason when it holds no spans: an answer, logs or metrics', async () => {
+  it('is refused with the reason when it holds nothing of OpenTelemetry', async () => {
     const session = new BundleSession();
     const open = (text: string) => session.openTraces('x.json', inPieces(textBytes(text), 50));
-    await expect(open('{"answer_version":"0.1"}')).rejects.toThrow(/no spans/);
-    await expect(open('{"resourceLogs":[]}')).rejects.toThrow(/logs/);
-    await expect(open('{"resourceMetrics":[]}')).rejects.toThrow(/metrics/);
-    await expect(open('')).rejects.toThrow(/no spans/);
+    await expect(open('{"answer_version":"0.1"}')).rejects.toThrow(/no spans, logs or metrics/);
+    await expect(open('')).rejects.toThrow(/no spans, logs or metrics/);
     await expect(open('{\n  "resourceSpans": []\n}')).rejects.toThrow(/one request per line/);
   });
 

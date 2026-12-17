@@ -35,7 +35,7 @@ Open `http://127.0.0.1:4421` in your browser. The server always uses port `4421`
 Included in `rootgarden/` today:
 
 - Bundle `.zip` verification against `manifest.json` under the browser archive limits (`RG-001`, `RG-ACC-003`), parsed off the main thread in a Web Worker (`RG-004`). The traces are read line by line and reach the page in batches, after every checksum has passed.
-- A loose OTLP/JSON Lines file of traces (`.json`, `.jsonl`), read as a stream and marked unsealed, with no answer key and no answer on offer (`RG-002`, `RG-003`, `RG-ACC-007`). It may be at most 256 MiB, counted while reading.
+- A loose OTLP/JSON Lines file of traces, logs or metrics, or of all three (`.json`, `.jsonl`), read as a stream and marked unsealed, with no answer key and no answer on offer (`RG-002`, `RG-003`, `RG-ACC-007`). It may be at most 256 MiB, counted while reading.
 - Overview of the files in the `.zip` with their roles, requirements, sizes, SHA-256 checks and schemas from `schema/bundle-format.md` (`RG-005`).
 - Virtual trace list of flows and shared-state runs, with span waterfalls, attributes, status, events and bidirectional span links (`RG-004`, `RG-010`, `RG-011`).
 - Answer key hidden on open (`RG-014`, `RG-ACC-001`): zero strings from `ground-truth.json` enter the DOM until toggled on, after which origin, the hops of the path, symptoms, decoys (`why_not_causal`) and affected traces are marked.
@@ -44,6 +44,7 @@ Included in `rootgarden/` today:
 
 - Folders (`RG-002`, `RG-016`, `RG-017`): bundles with the answers and scorecards to them in any order of sub-folders, or a blind folder of `rootlab prepare`. With a scorecard, its totals and a line for each case, with filters for what was found, missed or a false alarm; a line opens the bundle and the answer of that tool, and Previous and Next go on from there (`RG-ACC-010`, `RG-ACC-011`). A scorecard can also be opened by itself.
 - A held-out blind folder says so on every view and shows no key, no class of a suspect and no row of a scorecard; a `ground-truth.json` beside a case is never read (`RG-ACC-002`, `RG-ACC-016`).
+- Logs and metrics (`RG-013`, `RG-ACC-014`, `RG-ACC-015`), read in the worker after the traces have shown. A span shows its log records with their number, and a badge in the waterfall when one is an error or a warning. The Signals tab lists the records under no span and every metric, with its ranges, and the exemplars that lead to their spans.
 - Filters by text, by any attribute, by time and, with the key on, by the outcome (`RG-012`, `RG-ACC-012`, `RG-ACC-013`), answered in the worker by `src/core/trace-index.ts`. The page holds one summary row per trace; the spans of a trace leave the worker when it is opened.
 
 ### What a filter keeps
@@ -53,7 +54,7 @@ A trace stays when every filter in use keeps it.
 | Filter | A trace stays when |
 |---|---|
 | Flows, shared state | it is one |
-| Text | the text is in its id, or in the id, name, component or service of one of its spans, or in the key or value of one of their attributes; case does not count |
+| Text | (logs are not searched) the text is in its id, or in the id, name, component or service of one of its spans, or in the key or value of one of their attributes; case does not count |
 | Attribute *is* | one of its own spans has the attribute with that value; `3` and `3.0` are the same number |
 | Attribute *at least*, *at most* | one of its own spans has the attribute as a number on that side of the value, or equal to it |
 | From, to | its root span starts in that time after the first flow, both ends included: the clock of `start_ms` in [`tabular.md`](../schema/tabular.md) section 2 |
@@ -63,4 +64,4 @@ A trace stays when every filter in use keeps it.
 
 A file name can name the fault, `index.json` lists the faults, and the order of the names groups them. So the list of cases names a bundle by its id only, in the order of the ids, and each bundle opens with its key hidden. A scorecard is another matter: its rows say how the tool did on each case, and that is what it is opened for. To read a bundle with fresh eyes, open the folder without a scorecard. When the bundle of a row is missing, the page names the file, since there is nothing left to spoil.
 
-Planned for later releases: logs and metrics views, also of loose files, help popovers and schema field info icons.
+Planned for later releases: help popovers and schema field info icons.

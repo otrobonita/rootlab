@@ -77,6 +77,7 @@ interface BlindCase {
   bundleId: string;
   targetOutcome: string;
   traces: SetFile | null;
+  signals: SetFile[];
 }
 
 interface Card {
@@ -133,7 +134,8 @@ export class CaseSet {
       const cases = index.cases.flatMap((c): BlindCase[] => {
         if (!isRecord(c) || typeof c.bundle_id !== 'string' || !BUNDLE_ID.test(c.bundle_id)) return [];
         const traces = byPath.get(`${at}cases/${c.bundle_id}/traces.otlp.json`) ?? null;
-        return [{ bundleId: c.bundle_id, targetOutcome: String(c.target_outcome ?? ''), traces }];
+        const signals = ['logs', 'metrics'].flatMap((name) => byPath.get(`${at}cases/${c.bundle_id}/${name}.otlp.json`) ?? []);
+        return [{ bundleId: c.bundle_id, targetOutcome: String(c.target_outcome ?? ''), traces, signals }];
       });
       // anything but a plain false is taken for held-out: the mistake that shows too little is the better one
       blinds.push({ at, heldOut: index.held_out !== false, cases });
@@ -303,10 +305,10 @@ export class CaseSet {
   }
 
   /** The telemetry of a blind case. */
-  blindOf(at: number): { bundleId: string; targetOutcome: string; heldOut: boolean; traces: SetFile['file'] } {
+  blindOf(at: number): { bundleId: string; targetOutcome: string; heldOut: boolean; traces: SetFile['file']; signals: SetFile[] } {
     const { blind } = this.caseAt(at);
     if (!blind?.traces) throw new GardenError('missing_file', 'the case holds no traces.otlp.json: it was prepared as a table only');
-    return { bundleId: blind.bundleId, targetOutcome: blind.targetOutcome, heldOut: this.heldOut, traces: blind.traces.file };
+    return { bundleId: blind.bundleId, targetOutcome: blind.targetOutcome, heldOut: this.heldOut, traces: blind.traces.file, signals: blind.signals };
   }
 
   /** The answer of a tool to a case, or null when the folder has none. */
