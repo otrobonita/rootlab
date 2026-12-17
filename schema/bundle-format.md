@@ -12,7 +12,7 @@ A bundle is a ZIP archive with these files at its top level, and no folders.
 
 | File | Needed | What it is | Schema |
 | --- | --- | --- | --- |
-| `manifest.json` | yes | What the bundle holds, which program made it, and the checksum of every other file | section 3 |
+| `manifest.json` | yes | What the bundle holds, which program made it, and the checksum of every other file | `manifest.schema.json`, section 3 |
 | `traces.otlp.json` | yes | The traces, in the OpenTelemetry format | section 4 |
 | `ground-truth.json` | yes | The answer key | `ground-truth.schema.json` |
 | `scenario.yaml` | yes | The scenario the bundle was made from | `scenario.schema.json` |
@@ -39,7 +39,7 @@ It does not give the tool `ground-truth.json`, `scenario.yaml`, or the name of t
 
 ## 3. `manifest.json`
 
-One JSON object.
+One JSON object, described by `manifest.schema.json`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

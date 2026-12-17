@@ -21,6 +21,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
   and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new
   word. The comparisons in `results/` are made again. No scorecard and no score changes.
+- **Every field of a bundle is described in plain English**, in `schema/ground-truth.schema.json`, `schema/scenario.schema.json` and
+  the new `schema/manifest.schema.json`. Rootgarden shows these texts. The requirement numbers that stood in the descriptions
+  moved to `$comment`. No rule of a format changes: a file that was valid still is, and one that was not still is not.
 
 ### Tools
 

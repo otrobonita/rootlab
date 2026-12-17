@@ -17,7 +17,7 @@ const KNOWN_FILES: Record<string, FileDescriptor> = {
     order: 0,
     required: true,
     purpose: 'What the bundle holds, which program made it, and the checksum of every other file',
-    schema: 'bundle-format.md section 3',
+    schema: 'manifest.schema.json',
   },
   'traces.otlp.json': {
     order: 1,

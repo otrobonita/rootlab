@@ -15,12 +15,14 @@
     "schema_version": {
       "type": "string",
       "pattern": "^0\\.\\d+(\\.\\d+)?$|^1\\.\\d+\\.\\d+$",
-      "description": "Scenario schema version string (RP-SCN-032)."
+      "description": "The version of the layout of this file.",
+      "$comment": "RP-SCN-032"
     },
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
-      "description": "Filename-safe scenario slug used in rootplant-<name>-<seed>.zip (RP-OUT-001)."
+      "description": "The name of the scenario. It is a part of the file name of the bundle, and often names the fault.",
+      "$comment": "RP-OUT-001"
     },
     "template": {
       "type": "string",
@@ -31,7 +33,8 @@
         "energy",
         "public-sector"
       ],
-      "description": "Locked industry template ID (RP-SCN-001)."
+      "description": "The kind of business in the case, such as credit or healthcare. It decides which agents and tools there are.",
+      "$comment": "RP-SCN-001"
     },
     "risk_class": {
       "type": "string",
@@ -49,7 +52,8 @@
         "annex-iii-8-justice"
       ],
       "default": "annex-iii-5b-creditworthiness",
-      "description": "EU AI Act Annex III high-risk category or 'none' (RP-SCN-002)."
+      "description": "Where a system like this stands in the EU AI Act: the point of Annex III that lists it as high-risk, or none.",
+      "$comment": "RP-SCN-002"
     },
     "size": {
       "type": "object",
@@ -64,27 +68,31 @@
           "type": "integer",
           "minimum": 3,
           "maximum": 9,
-          "description": "Active agents in the template topology (RP-SCN-003)."
+          "description": "How many agents take part.",
+          "$comment": "RP-SCN-003"
         },
         "traces": {
           "type": "integer",
           "minimum": 1,
           "maximum": 5000,
           "default": 200,
-          "description": "Count of primary flow traces only (sync traces are exempt). UI enforces 10..5000; schema permits 1..5000 for small golden test fixtures (RP-SCN-004)."
+          "description": "How many flows there are, such as loan applications or medicine orders. Background jobs are not counted.",
+          "$comment": "RP-SCN-004"
         },
         "window": {
           "type": "string",
           "pattern": "^P(?:[1-7]D|T(?:[1-9]|[1-9]\\d|1[0-6]\\d)H(?:[0-5]?\\dM)?)$",
           "default": "PT6H",
-          "description": "ISO 8601 duration between PT1H and P7D (RP-SCN-005)."
+          "description": "How long a period the case covers. PT12H is 12 hours, and P1D is one day.",
+          "$comment": "RP-SCN-005"
         }
       },
       "default": {
         "agents": 8,
         "traces": 200,
         "window": "PT6H"
-      }
+      },
+      "description": "How big the case is."
     },
     "spans_per_trace": {
       "type": "object",
@@ -97,25 +105,30 @@
         "min": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 50
+          "maximum": 50,
+          "description": "The fewest steps in a flow."
         },
         "max": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 50
+          "maximum": 50,
+          "description": "The most steps in a flow."
         },
         "auto": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True when the template decides both numbers."
         }
       },
-      "description": "Span range for flow traces only; sync traces are exempt (RP-SCN-006, RP-SCN-041). The template span range is enforced by the validator, not the schema."
+      "description": "How many steps a flow has. Background jobs have fewer.",
+      "$comment": "RP-SCN-006, RP-SCN-041"
     },
     "max_depth": {
       "type": "integer",
       "minimum": 2,
       "maximum": 6,
       "default": 4,
-      "description": "Maximum span nesting depth per trace (RP-SCN-007)."
+      "description": "How many levels deep steps can lie inside each other: an agent that uses a tool is two levels.",
+      "$comment": "RP-SCN-007"
     },
     "fault": {
       "type": "object",
@@ -152,35 +165,41 @@
             "paired_trigger",
             "clipped_answer"
           ],
-          "description": "Planted root-cause archetype (RP-SCN-008)."
+          "description": "The kind of fault. For example, stale_cache means that old data was used because a refresh was skipped.",
+          "$comment": "RP-SCN-008"
         },
         "origin": {
           "type": "string",
           "pattern": "^(auto|(agent|tool):[a-z][a-z0-9_]{1,63})$",
           "default": "auto",
-          "description": "Template agent:<id>, tool:<id>, or 'auto' (RP-SCN-010, RP-SCN-039)."
+          "description": "Where to plant the fault: an agent, a tool, or auto to let the template decide. The answer key says where it really began.",
+          "$comment": "RP-SCN-010, RP-SCN-039"
         },
         "at": {
           "type": "string",
           "pattern": "^(auto|P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?)?)$",
           "default": "auto",
-          "description": "ISO 8601 offset from time_anchor within size.window, or 'auto' (RP-SCN-009, RP-SCN-037)."
+          "description": "When the fault starts, counted from the start of the period. PT5H20M is after 5 hours and 20 minutes.",
+          "$comment": "RP-SCN-009, RP-SCN-037"
         },
         "blast_radius": {
           "type": "number",
           "minimum": 0.01,
           "maximum": 1.0,
           "default": 0.2,
-          "description": "Share of flow traces after fault.at affected by the planted fault (RP-SCN-011)."
+          "description": "The share of later flows to harm. Only the older way of making a bundle uses it. Otherwise the harm is measured, and stands in the answer key.",
+          "$comment": "RP-SCN-011"
         }
-      }
+      },
+      "description": "The fault to plant: what kind, where and when."
     },
     "path_length": {
       "type": "integer",
       "minimum": 1,
       "maximum": 6,
       "default": 3,
-      "description": "Number of steps from root cause to symptom (RP-SCN-012, RP-SCN-031)."
+      "description": "How many steps the harm should take. Only the older way of making a bundle uses it. Otherwise the answer key says how many it took.",
+      "$comment": "RP-SCN-012, RP-SCN-031"
     },
     "propagation_delay": {
       "type": "object",
@@ -192,18 +211,21 @@
       "properties": {
         "min": {
           "type": "string",
-          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$"
+          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$",
+          "description": "The shortest time. PT1M is one minute."
         },
         "max": {
           "type": "string",
-          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$"
+          "pattern": "^PT(?=\\d)(\\d+H)?(\\d+M)?(\\d+(?:\\.\\d+)?S)?$",
+          "description": "The longest time. PT15M is 15 minutes."
         }
       },
       "default": {
         "min": "PT1M",
         "max": "PT10M"
       },
-      "description": "ISO 8601 delay bounds applied only to hops crossing from one trace into another (RP-SCN-013, RP-GEN-017)."
+      "description": "How long the harm takes to go from one trace to another.",
+      "$comment": "RP-SCN-013, RP-GEN-017"
     },
     "noise": {
       "type": "object",
@@ -218,14 +240,16 @@
           "minimum": 0.0,
           "maximum": 0.2,
           "default": 0.02,
-          "description": "Independent background error rate (RP-SCN-014)."
+          "description": "The share of steps with an error that does no harm. 0.03 is 3 steps out of 100.",
+          "$comment": "RP-SCN-014"
         },
         "decoys": {
           "type": "integer",
           "minimum": 0,
           "maximum": 5,
           "default": 2,
-          "description": "Number of correlated non-causal decoys from the template catalogue (RP-SCN-015, RP-SCN-040)."
+          "description": "How many false leads to plant: changes that look guilty, but do no harm.",
+          "$comment": "RP-SCN-015, RP-SCN-040"
         },
         "decoy_ids": {
           "type": "array",
@@ -234,13 +258,15 @@
             "pattern": "^[a-z][a-z0-9_]{1,63}$"
           },
           "uniqueItems": true,
-          "description": "Optional explicit decoy IDs from the template catalogue (RP-SCN-015, RP-SCN-040)."
+          "description": "Which false leads to plant, by name.",
+          "$comment": "RP-SCN-015, RP-SCN-040"
         }
       },
       "default": {
         "benign_errors": 0.02,
         "decoys": 2
-      }
+      },
+      "description": "Harmless trouble that makes the cause harder to find, as in a real system."
     },
     "models": {
       "type": "array",
@@ -255,16 +281,19 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-zA-Z0-9._:-]{1,64}$"
+            "pattern": "^[a-zA-Z0-9._:-]{1,64}$",
+            "description": "The name of the model."
           },
           "weight": {
             "type": "number",
             "exclusiveMinimum": 0.0,
-            "maximum": 1.0
+            "maximum": 1.0,
+            "description": "How large a share of the calls goes to this model. 0.7 is 7 out of 10."
           }
         }
       },
-      "description": "Fictional model IDs and selection weights summing to 1.0 (RP-SCN-016, RP-SCN-038)."
+      "description": "The AI models that the agents use. The names are made up.",
+      "$comment": "RP-SCN-016, RP-SCN-038"
     },
     "signals": {
       "type": "array",
@@ -285,7 +314,8 @@
         "traces",
         "logs"
       ],
-      "description": "Emitted OTLP signal files; 'traces' is mandatory (RP-SCN-017)."
+      "description": "Which telemetry to write: traces, and also logs and metrics if they are listed.",
+      "$comment": "RP-SCN-017"
     },
     "annotation_mode": {
       "type": "string",
@@ -294,19 +324,22 @@
         "annotated"
       ],
       "default": "blind",
-      "description": "Telemetry annotation mode (RP-SCN-018, RP-GEN-040..041)."
+      "description": "blind: nothing in the telemetry names the cause. annotated: the steps are marked with it, which is for teaching and not for testing a tool.",
+      "$comment": "RP-SCN-018, RP-GEN-040..041"
     },
     "time_anchor": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$",
       "default": "2026-01-01T00:00:00Z",
-      "description": "UTC ISO 8601 start timestamp for the scenario window (RP-SCN-019)."
+      "description": "When the period starts, in UTC.",
+      "$comment": "RP-SCN-019"
     },
     "seed": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991,
-      "description": "Unsigned integer 0..2^53-1 (Number.MAX_SAFE_INTEGER) so it survives JSON.parse without rounding (RP-SCN-020)."
+      "description": "The number that every random choice is made from. The same scenario and the same seed give the same case again.",
+      "$comment": "RP-SCN-020"
     },
     "semconv_version": {
       "type": "string",
@@ -315,7 +348,8 @@
         "1.40.0"
       ],
       "default": "1.37.0",
-      "description": "Pinned OpenTelemetry GenAI semantic conventions version (RP-SCN-021)."
+      "description": "The version of the OpenTelemetry naming rules for AI that the traces follow.",
+      "$comment": "RP-SCN-021"
     },
     "history": {
       "type": "array",
@@ -331,38 +365,47 @@
         "properties": {
           "timestamp": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$",
+            "description": "When the change was made, in UTC."
           },
           "origin": {
             "type": "string",
-            "description": "Who applied the patch. Rootplant writes only \"user\"; \"assistant\" appears only in files saved before the AI assistant was removed (2026-11-15).",
             "enum": [
               "user",
               "assistant"
-            ]
+            ],
+            "description": "Who made the change. It is user today. assistant stands only in older files, from before Rootplant's AI assistant was removed."
           },
           "patch": {
             "type": "array",
             "minItems": 1,
             "items": {
               "$ref": "#/$defs/JsonPatchOp"
-            }
+            },
+            "description": "What was changed, in the standard format JSON Patch."
           }
         }
       },
-      "description": "System-managed audit log of applied RFC 6902 JSON Patches (RP-SCN-023)."
+      "description": "The changes that were made to the scenario in Rootplant, in order.",
+      "$comment": "RP-SCN-023"
     },
     "generation": {
-      "enum": ["causal", "legacy"],
-      "description": "How the bundle is made. causal, the default, computes values from their causes in the template's world and derives the truth by replay; legacy draws the outcome first and lets the values follow it (RP-SCN-058)."
+      "enum": [
+        "causal",
+        "legacy"
+      ],
+      "description": "How the bundle is made. causal: each value is worked out from what causes it. legacy: the older way, where the outcome is drawn first.",
+      "$comment": "RP-SCN-058"
     },
     "causal_model": {
       "$ref": "#/$defs/CausalModel",
-      "description": "What causes what. When present, the generator computes values from causes and derives the truth by replay (RP-SCN-050..056)."
+      "description": "What affects what in this case: the rules that the values are worked out from.",
+      "$comment": "RP-SCN-050..056"
     },
     "realism": {
       "$ref": "#/$defs/Realism",
-      "description": "Real-world noise on the flow traces: links and attributes left out, retried tool calls, slow or cut-off model answers. None of it is a fault, and the answer key does not change (RP-SCN-060, RP-GEN-070..076)."
+      "description": "The small losses and delays of a real system, such as missing links or calls that are tried twice. None of it is the fault.",
+      "$comment": "RP-SCN-060, RP-GEN-070..076"
     }
   },
   "$defs": {
@@ -373,37 +416,38 @@
         "error_propagation": {
           "type": "number",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "description": "The share of failed calls that also give every step above them an error."
         },
         "dropped_links": {
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Share of span links to runs of shared state that are left out."
+          "description": "The share of links to background jobs that are missing."
         },
         "dropped_attributes": {
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Share of flow-span attributes that are left out; the outcome and the keys an SDK always sets are kept."
+          "description": "The share of written values that are missing. The outcome itself is always kept."
         },
         "retries": {
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Share of tool calls that time out once and are tried again."
+          "description": "The share of tool calls that time out once and are tried again."
         },
         "slow_first_token": {
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Share of model calls with a slow first token."
+          "description": "The share of calls to an AI model where the answer is slow to start."
         },
         "truncated_output": {
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Share of model answers cut off at the length limit."
+          "description": "The share of answers from an AI model that are cut off because they became too long."
         }
       }
     },
@@ -424,17 +468,22 @@
             "move",
             "copy",
             "test"
-          ]
+          ],
+          "description": "What was done: add, remove, replace, move, copy or test."
         },
         "path": {
           "type": "string",
-          "pattern": "^/.*"
+          "pattern": "^/.*",
+          "description": "Which field it was done to."
         },
         "from": {
           "type": "string",
-          "pattern": "^/.*"
+          "pattern": "^/.*",
+          "description": "The field that was moved or copied."
         },
-        "value": {}
+        "value": {
+          "description": "The new value."
+        }
       }
     },
     "CausalModel": {
@@ -448,7 +497,8 @@
       ],
       "properties": {
         "period_seconds": {
-          "const": 900
+          "const": 900,
+          "description": "The length of one time period, in seconds. 900 is 15 minutes."
         },
         "nodes": {
           "type": "array",
@@ -456,14 +506,16 @@
           "maxItems": 40,
           "items": {
             "$ref": "#/$defs/CausalNode"
-          }
+          },
+          "description": "The values in the case, such as an income or a score."
         },
         "edges": {
           "type": "array",
           "maxItems": 80,
           "items": {
             "$ref": "#/$defs/CausalEdge"
-          }
+          },
+          "description": "Which value affects which."
         },
         "fault": {
           "type": "object",
@@ -476,16 +528,19 @@
           ],
           "properties": {
             "node": {
-              "type": "string"
+              "type": "string",
+              "description": "The value that the fault changes."
             },
             "weight": {
-              "type": "number"
+              "type": "number",
+              "description": "How strongly the fault changes it."
             },
             "shape": {
               "enum": [
                 "step",
                 "intermittent"
-              ]
+              ],
+              "description": "step: the fault starts and stays. intermittent: it comes and goes."
             },
             "on_periods": {
               "type": "array",
@@ -493,7 +548,8 @@
                 "type": "number"
               },
               "minItems": 2,
-              "maxItems": 2
+              "maxItems": 2,
+              "description": "The shortest and the longest time that the fault is on, in time periods."
             },
             "off_periods": {
               "type": "array",
@@ -501,7 +557,8 @@
                 "type": "number"
               },
               "minItems": 2,
-              "maxItems": 2
+              "maxItems": 2,
+              "description": "The shortest and the longest time that the fault is off, in time periods."
             },
             "severity": {
               "type": "array",
@@ -509,52 +566,69 @@
                 "type": "number"
               },
               "minItems": 2,
-              "maxItems": 2
+              "maxItems": 2,
+              "description": "The weakest and the strongest the fault can be, where 1 is full strength."
             },
             "read_delay_periods": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 8
+              "maximum": 8,
+              "description": "How old the shared data is when a flow reads it, in time periods."
             },
             "kind": {
-              "enum": ["shift", "repeat", "rewire", "drop", "stale"],
-              "description": "What the intervention does: shift a node's value, repeat it, rewire an edge to another cause, drop the value an edge passes on, or read it stale. Without it, a shift (specs/causal-world-plan.md)."
+              "enum": [
+                "shift",
+                "repeat",
+                "rewire",
+                "drop",
+                "stale"
+              ],
+              "description": "What the fault does. shift: moves a value. repeat: does something twice. rewire: reads the wrong value. drop: loses a value on the way. stale: reads an old value. Without it, shift."
             },
             "edge": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["cause", "effect"],
+              "required": [
+                "cause",
+                "effect"
+              ],
               "properties": {
-                "cause": { "type": "string" },
-                "effect": { "type": "string" }
+                "cause": {
+                  "type": "string",
+                  "description": "The value that should have been read."
+                },
+                "effect": {
+                  "type": "string",
+                  "description": "The value that becomes wrong."
+                }
               },
-              "description": "The edge that a rewire, a drop or a stale read acts on; node is then its effect."
+              "description": "The link between two values that the fault breaks, when its kind is rewire, drop or stale."
             },
             "to": {
               "type": "string",
-              "description": "A rewire: the node the effect reads instead. Without it, the edge is cut."
+              "description": "For rewire: the value that is read instead. Without it, nothing is read."
             },
             "fallback": {
               "type": "number",
-              "description": "A drop: the value the effect gets instead, on the working scale of the cause."
+              "description": "For drop: the number that is filled in instead of the lost value, on the scale that the model calculates with."
             },
             "lag": {
               "type": "integer",
               "minimum": 1,
               "maximum": 50,
-              "description": "A stale read: how many traces, or sync runs, earlier the value is read."
+              "description": "For stale: how many flows, or runs of the background job, old the value is."
             },
             "factor": {
               "type": "number",
               "exclusiveMinimum": 0.0,
               "maximum": 10.0,
-              "description": "A repeat: the multiplier."
+              "description": "For repeat: what the value is multiplied by. 2 means that something was done twice."
             },
             "share": {
               "type": "number",
               "exclusiveMinimum": 0.0,
               "maximum": 1.0,
-              "description": "The share of the flows in a fault window that the intervention reaches."
+              "description": "The share of the flows that the fault reaches while it is on."
             },
             "when": {
               "type": "array",
@@ -562,17 +636,32 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["node"],
+                "required": [
+                  "node"
+                ],
                 "properties": {
-                  "node": { "type": "string" },
-                  "above": { "type": "number" },
-                  "below": { "type": "number" },
-                  "equals": { "type": "number" }
+                  "node": {
+                    "type": "string",
+                    "description": "The value that the condition looks at."
+                  },
+                  "above": {
+                    "type": "number",
+                    "description": "True when the value is above this number."
+                  },
+                  "below": {
+                    "type": "number",
+                    "description": "True when the value is below this number."
+                  },
+                  "equals": {
+                    "type": "number",
+                    "description": "True when the value is this number."
+                  }
                 }
               },
-              "description": "Conditions that must all hold for the intervention to act on a flow: an interaction fault."
+              "description": "Conditions for the fault. It only acts on a flow where all of them are true."
             }
-          }
+          },
+          "description": "What the fault does to the values."
         },
         "traffic": {
           "type": "object",
@@ -586,9 +675,11 @@
                 "flat",
                 "diurnal",
                 "bursty"
-              ]
+              ],
+              "description": "flat: the same all the time. diurnal: more in the day than at night. bursty: many at once, now and then."
             }
-          }
+          },
+          "description": "How the flows are spread over time."
         },
         "dropout": {
           "type": "object",
@@ -604,26 +695,33 @@
               "items": {
                 "type": "string"
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "The values that can go missing."
             },
             "base": {
               "type": "number",
               "minimum": 0,
-              "maximum": 0.45
+              "maximum": 0.45,
+              "description": "How often they go missing at normal load."
             },
             "load_slope": {
-              "type": "number"
+              "type": "number",
+              "description": "How much more often they go missing when the load rises."
             }
-          }
+          },
+          "description": "Values that go missing more often when the system is busy."
         },
         "shuffle": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True for a case with nothing to find: the values are mixed between the flows, so that none of them explains another."
         },
         "report_outcome": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True when the first step of a flow also writes down how the flow ended."
         },
         "absorbed_deviation": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True when a change of data format is planted that a later step repairs. It is a false lead."
         }
       }
     },
@@ -641,41 +739,50 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "The short name of the value in this model."
         },
         "component": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "The agent or the tool that writes the value down."
         },
         "attribute": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the value in the telemetry."
         },
         "scale": {
           "enum": [
             "linear",
             "log",
             "bernoulli"
-          ]
+          ],
+          "description": "What kind of number it is. linear: an ordinary number. log: a number that grows in proportion, such as an income. bernoulli: yes or no."
         },
         "base": {
-          "type": "number"
+          "type": "number",
+          "description": "The normal level of the value, before anything affects it."
         },
         "noise": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "description": "How much the value varies by chance."
         },
         "level": {
           "enum": [
             "trace",
             "sync",
             "period"
-          ]
+          ],
+          "description": "How often the value is set: for each flow (trace), for each run of a background job (sync), or for each time period (period)."
         },
         "logged": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "False when the value exists but is never written in the telemetry, so that no tool can see it."
         },
         "source": {
-          "const": "load"
+          "const": "load",
+          "description": "load: the value is how busy the system is."
         },
         "shock": {
           "type": "object",
@@ -686,24 +793,30 @@
           ],
           "properties": {
             "rho": {
-              "type": "number"
+              "type": "number",
+              "description": "How long a swing lasts. Near 1 it fades slowly, and near 0 it is soon over."
             },
             "sd": {
               "type": "number",
-              "minimum": 0
+              "minimum": 0,
+              "description": "How large the swings are."
             }
-          }
+          },
+          "description": "A swing that many flows share, such as a bad day on the market."
         },
         "min": {
-          "type": "number"
+          "type": "number",
+          "description": "The lowest the value can be."
         },
         "max": {
-          "type": "number"
+          "type": "number",
+          "description": "The highest the value can be."
         },
         "round": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 6
+          "maximum": 6,
+          "description": "How many decimals the value is written with."
         }
       }
     },
@@ -718,13 +831,16 @@
       ],
       "properties": {
         "cause": {
-          "type": "string"
+          "type": "string",
+          "description": "The value that affects the other."
         },
         "effect": {
-          "type": "string"
+          "type": "string",
+          "description": "The value that is affected."
         },
         "weight": {
-          "type": "number"
+          "type": "number",
+          "description": "How strong the effect is. A number below 0 means that it pulls the other way."
         },
         "kind": {
           "enum": [
@@ -732,20 +848,25 @@
             "threshold",
             "u_shape",
             "interaction"
-          ]
+          ],
+          "description": "The shape of the effect. linear: more gives more. threshold: nothing happens until a limit. u_shape: both too little and too much count. interaction: it also depends on a second value."
         },
         "with": {
-          "type": "string"
+          "type": "string",
+          "description": "For interaction: the second value."
         },
         "threshold": {
-          "type": "number"
+          "type": "number",
+          "description": "For threshold: the limit."
         },
         "sharpness": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "description": "For threshold: how sudden the change at the limit is. A smaller number is more sudden."
         },
         "center": {
-          "type": "number"
+          "type": "number",
+          "description": "For u_shape: the value in the middle, where the effect is smallest."
         }
       }
     }
