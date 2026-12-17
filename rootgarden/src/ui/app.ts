@@ -2,13 +2,18 @@
  * Rootgarden v0.1 Main UI (RG-001, RG-004, RG-005, RG-010, RG-011, RG-014, RG-015, RG-018..021).
  */
 
-import { formatClock, parseClock } from '../core/clock.ts';
+import { tellsTheAnswer } from '../core/key-files.ts';
+import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import type { AnswerReading, CaseRow, OpenedHead, SetFile, SetView, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import { openAbout } from './about.ts';
 import { caseName, createCasesView } from './cases.ts';
 import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
-import { buildKeyIndex, type KeyIndex, type SpanKeyAnnotations } from './key-index.ts';
+import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
+import { renderFile } from './files.ts';
+import { createInfoIcons, openHelp } from './help.ts';
+import { renderLogs, renderSignals } from './signals.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
 const ROW_HEIGHT = 54;
@@ -17,8 +22,8 @@ const OVERSCAN = 8;
 
 type TraceFilterKind = TraceQuery['kind'];
 
-/** The tabs of the inspector: the selected span, the answer key, the tool's answer, the files of the bundle. */
-type InspectorTab = 'span' | 'key' | 'answer' | 'files';
+/** The tabs of the inspector: the selected span, the answer key, the tool's answer, logs and metrics, the files of the bundle. */
+type InspectorTab = 'span' | 'key' | 'answer' | 'signals' | 'files';
 
 /** The pane a narrow screen shows; a wide screen shows all three side by side. */
 type WorkspaceView = 'traces' | 'waterfall' | 'inspect';
@@ -85,6 +90,8 @@ export interface RootgardenController {
   /** Adds a scorecard to the open folder, or opens it by itself. */
   loadScorecard(fileName: string, file: Uint8Array | Blob): Promise<void>;
   setKeyVisible(visible: boolean): Promise<void>;
+  /** Opens the window that says what Rootgarden is for. */
+  showAbout(): void;
   dispose(): void;
 }
 
@@ -101,6 +108,8 @@ export function mountRootgarden(
   let openCase: number | null = null;
   /** Traces are still coming in. */
   let loading = false;
+  /** What the logs and metrics of the open file hold; null while they are read, or when it has none. */
+  let signals: SignalsSummary | null = null;
   /** Counts the files opened, so that parts of an older one are dropped. */
   let openCount = 0;
   let traceById = new Map<string, TraceSummary>();
@@ -109,7 +118,10 @@ export function mountRootgarden(
   /** Counts the traces asked for, so that an answer to an older one is dropped. */
   let traceCount = 0;
   let keyVisible = false;
-  let keyIndex: KeyIndex | null = null;
+  /** The answer key while it shows, with the traces that it names. */
+  let key: (KeyView & { affected: ReadonlySet<string>; withDecoy: ReadonlySet<string> }) | null = null;
+  /** What the key says of the spans of the open trace. */
+  let marks: ReadonlyMap<string, SpanMarks> | null = null;
   let answer: ToolAnswer | null = null;
   let answerFileName = '';
   let answerReading: AnswerReading | null = null;
@@ -117,6 +129,14 @@ export function mountRootgarden(
   let answerOfCase = false;
 
   let inspectorTab: InspectorTab = 'span';
+  /** The span panel has to be drawn again when its tab is opened: nobody sees it before that. */
+  let spanPanelDue = false;
+  /**
+   * The height of the list and how far it is scrolled, kept from when they changed: to ask for them while drawing makes the
+   * browser lay out the page in between.
+   */
+  let listHeight = 0;
+  let listTop = 0;
   /** What the list is filtered on. */
   let query: TraceQuery = { ...ANY_TRACE };
   /** Counts the queries asked, so that an answer to an older one is dropped. */
@@ -126,6 +146,8 @@ export function mountRootgarden(
   let selectedTraceId: string | null = null;
   let selectedSpanId: string | null = null;
   let navHistory: NavTarget[] = [];
+  /** The file of the bundle that the Files tab shows, or none for the list of them. */
+  let fileShown: string | null = null;
 
   container.replaceChildren();
 
@@ -180,7 +202,7 @@ export function mountRootgarden(
   tracesInput.tabIndex = -1;
   tracesInput.setAttribute('aria-hidden', 'true');
 
-  const openTracesBtn = el('button', 'rp-btn', 'Open traces (.json)');
+  const openTracesBtn = el('button', 'rp-btn', 'Open OTLP file (.json)');
   openTracesBtn.type = 'button';
   openTracesBtn.addEventListener('click', () => tracesInput.click());
 
@@ -211,10 +233,22 @@ export function mountRootgarden(
 
   // the inputs that came later stand last, so that the place of the others stays
   toolbar.append(bundleInput, openBundleBtn, openFolderBtn, tracesInput, openTracesBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
+
+  const info = createInfoIcons();
+  const aboutBtn = el('button', 'rp-btn', 'About');
+  aboutBtn.type = 'button';
+  const helpBtn = el('button', 'rp-btn', 'Help');
+  helpBtn.type = 'button';
+  const showHelp = (at: string | null = null): void => openHelp(main, helpBtn, () => void openExample(), at);
+  const showAbout = (): void => openAbout(main, aboutBtn, () => void openExample());
+  aboutBtn.addEventListener('click', showAbout);
+  helpBtn.addEventListener('click', () => showHelp());
+  const tour = createTour({ show: (step) => void showExampleStep(step), finish: () => showHelp('quick_test') });
+  toolbar.append(aboutBtn, helpBtn);
   topbar.append(brand, toolbar);
 
   // Status / error banner
-  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip), a folder of bundles with answers and scorecards, or a loose OTLP/JSON file of traces.');
+  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip), a folder of bundles with answers and scorecards, or a loose OTLP/JSON file of traces, logs or metrics.');
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
 
@@ -234,16 +268,20 @@ export function mountRootgarden(
   // Empty state drop area
   const emptyDrop = el('section', 'rg-empty-drop');
   emptyDrop.setAttribute('aria-label', 'Open bundle');
-  const emptyTitle = el('h2', 'rg-empty-title', 'No bundle open');
+  const emptyHead = el('div', 'rg-empty-head');
+  emptyHead.append(el('h2', 'rg-empty-title', 'No bundle open'), info.section('open'));
   const emptyNote = el(
     'p',
     'rg-empty-note',
-    'Open a bundle .zip made by Rootplant. Every entry is checked against manifest.json in a Web Worker before any trace is shown, and the answer key stays hidden until you turn it on.',
+    'New here? Open the example, and find your first root cause in five minutes. Or open a bundle that you made with Rootplant. Its answer key stays hidden until you ask for it.',
   );
-  const emptyOpenBtn = el('button', 'rp-btn-primary', 'Choose bundle (.zip)');
+  const exampleBtn = el('button', 'rp-btn-primary', 'Open the example');
+  exampleBtn.type = 'button';
+  exampleBtn.addEventListener('click', () => void openExample());
+  const emptyOpenBtn = el('button', 'rp-btn', 'Choose bundle (.zip)');
   emptyOpenBtn.type = 'button';
   emptyOpenBtn.addEventListener('click', () => bundleInput.click());
-  const emptyTracesBtn = el('button', 'rp-btn', 'Choose traces (.json)');
+  const emptyTracesBtn = el('button', 'rp-btn', 'Choose OTLP file (.json)');
   emptyTracesBtn.type = 'button';
   emptyTracesBtn.addEventListener('click', () => tracesInput.click());
   const emptyFolderBtn = el('button', 'rp-btn', 'Choose folder');
@@ -252,10 +290,11 @@ export function mountRootgarden(
   const emptyCardBtn = el('button', 'rp-btn', 'Choose scorecard (.json)');
   emptyCardBtn.type = 'button';
   emptyCardBtn.addEventListener('click', () => cardInput.click());
-  emptyDrop.append(emptyTitle, emptyNote, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, emptyTracesBtn);
+  emptyDrop.append(emptyHead, emptyNote, exampleBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, emptyTracesBtn);
 
   // The cases of a folder, and the way back to them from one that is open
   const cases = createCasesView({
+    icon: (section) => info.section(section),
     open: (at) => void openCaseAt(at),
     card: (card) => void showFolder(() => backend.viewSet(card)),
     addCard: () => cardInput.click(),
@@ -323,14 +362,17 @@ export function mountRootgarden(
   keySection.dataset.section = 'answer-key';
   const answerSection = el('div', 'rg-tabpanel');
   answerSection.dataset.section = 'tool-answer';
+  const signalsSection = el('div', 'rg-tabpanel');
+  signalsSection.dataset.section = 'signals';
   const overviewSection = el('div', 'rg-tabpanel');
   overviewSection.dataset.section = 'overview';
 
-  const tabOrder: InspectorTab[] = ['span', 'key', 'answer', 'files'];
+  const tabOrder: InspectorTab[] = ['span', 'key', 'answer', 'signals', 'files'];
   const tabPanels: Record<InspectorTab, HTMLElement> = {
     span: spanSection,
     key: keySection,
     answer: answerSection,
+    signals: signalsSection,
     files: overviewSection,
   };
   const tabButtons = new Map<InspectorTab, HTMLButtonElement>();
@@ -338,6 +380,7 @@ export function mountRootgarden(
     ['span', 'Span'],
     ['key', 'Key'],
     ['answer', 'Answer'],
+    ['signals', 'Signals'],
     ['files', 'Files'],
   ] as Array<[InspectorTab, string]>) {
     const btn = el('button', 'rg-tab', label);
@@ -367,11 +410,15 @@ export function mountRootgarden(
     setInspectorTab(offered[next]!);
     tabButtons.get(offered[next]!)?.focus();
   });
-  inspector.append(tabList, spanSection, keySection, answerSection, overviewSection);
+  // one icon, of the tab that is open
+  const tabIcons = new Map(tabOrder.map((tab) => [tab, info.section(tab)]));
+  const tabRow = el('div', 'rg-tab-row');
+  tabRow.append(tabList, ...tabIcons.values());
+  inspector.append(tabRow, spanSection, keySection, answerSection, signalsSection, overviewSection);
 
   workspace.append(traceListSection, waterfallSection, inspector);
   contentArea.append(viewNav, workspace);
-  chassis.append(topbar, banner, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea);
+  chassis.append(topbar, banner, tour.section, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea);
 
   function setInspectorTab(tab: InspectorTab): void {
     inspectorTab = tab;
@@ -381,7 +428,9 @@ export function mountRootgarden(
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
       btn.tabIndex = on ? 0 : -1;
       tabPanels[t].hidden = !on;
+      tabIcons.get(t)!.hidden = !on;
     }
+    if (tab === 'span' && spanPanelDue) renderSpanPanel();
   }
 
   function setView(view: WorkspaceView): void {
@@ -393,7 +442,7 @@ export function mountRootgarden(
   // Virtual trace list persistent elements so scrolling is fast without rebuilding the whole left module
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
-  traceHeader.append(traceTitle);
+  traceHeader.append(traceTitle, info.section('traces'));
 
   const filterBar = el('div', 'rg-filter-bar');
   const searchInput = el('input', 'rg-search-input');
@@ -583,12 +632,13 @@ export function mountRootgarden(
     unsealedNote.hidden = bundle === null || bundle.sealed || contentArea.hidden || folder?.heldOut === true;
     unsealedText.data = blind
       ? ' A blind case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
-      : ' A loose file of traces: no manifest to check it against, no answer key and nothing to score.';
+      : ' A loose file: no manifest to check it against, no answer key and nothing to score.';
     keySwitch.hidden = noKey;
     openAnswerBtn.hidden = loose;
     openAnswerBtn.disabled = bundle === null || loose || contentArea.hidden;
     tabButtons.get('key')!.hidden = noKey;
     tabButtons.get('answer')!.hidden = loose;
+    tabButtons.get('signals')!.hidden = !bundle?.signals;
   }
 
   function updateKeySwitchUi(): void {
@@ -632,7 +682,7 @@ export function mountRootgarden(
   function showFiltered(traces: TraceSummary[], keepScroll: boolean): void {
     filteredTraces = traces;
     traceViewport.setAttribute('aria-busy', 'false');
-    if (!keepScroll) traceViewport.scrollTop = 0;
+    if (!keepScroll) scrollListTo(0);
     renderTraceCount();
     renderVirtualTraceRows();
   }
@@ -671,8 +721,8 @@ export function mountRootgarden(
       { kind: 'flow', label: `Flows (${bundle.meta.flowCount})` },
       { kind: 'shared', label: `Shared state (${bundle.meta.sharedRunCount})` },
     ];
-    if (keyVisible && keyIndex) {
-      optionsList.push({ kind: 'affected', label: `Affected (${keyIndex.affectedTraceSet.size})` });
+    if (keyVisible && key) {
+      optionsList.push({ kind: 'affected', label: `Affected (${key.affected.size})` });
     }
     for (const opt of optionsList) {
       const btn = el('button', 'rp-btn', opt.label);
@@ -685,6 +735,13 @@ export function mountRootgarden(
     }
   }
 
+  const heightOfList = (): number => listHeight || traceViewport.clientHeight || DEFAULT_VIEWPORT_HEIGHT;
+  function scrollListTo(top: number): void {
+    if (top === listTop) return;
+    listTop = top;
+    traceViewport.scrollTop = top;
+  }
+
   /** The end of the rows that are drawn, as a place in the filtered list. */
   let drawnEnd = 0;
 
@@ -695,13 +752,13 @@ export function mountRootgarden(
     if (total === 0) {
       topSpacer.setAttribute('height', '0');
       bottomSpacer.setAttribute('height', '0');
-      const emptyMsg = el('p', 'rg-muted', loading ? 'No traces yet.' : 'No traces match the current filter.');
+      const emptyMsg = el('p', 'rg-muted', loading ? 'No traces yet.' : bundle?.traces.length === 0 ? 'This file holds no traces.' : 'No traces match the current filter.');
       rowsHost.append(emptyMsg);
       return;
     }
 
-    const viewH = traceViewport.clientHeight > 0 ? traceViewport.clientHeight : DEFAULT_VIEWPORT_HEIGHT;
-    const scrollTop = traceViewport.scrollTop;
+    const viewH = heightOfList();
+    const scrollTop = listTop;
     const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
     const end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + OVERSCAN);
     drawnEnd = end;
@@ -731,14 +788,14 @@ export function mountRootgarden(
         badges.append(el('span', 'rg-badge rg-badge-error', `err ${t.errorCount}`));
       }
 
-      if (keyVisible && keyIndex) {
-        if (keyIndex.causeTraceId === t.traceId) {
+      if (keyVisible && key) {
+        if (key.root_cause?.traceId === t.traceId) {
           badges.append(el('span', 'rg-badge rg-badge-cause', 'cause'));
         }
-        if (keyIndex.affectedTraceSet.has(t.traceId)) {
+        if (key.affected.has(t.traceId)) {
           badges.append(el('span', 'rg-badge rg-badge-hop', 'affected'));
         }
-        if (keyIndex.decoyTraceSet.has(t.traceId)) {
+        if (key.withDecoy.has(t.traceId)) {
           badges.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
         }
       }
@@ -746,13 +803,12 @@ export function mountRootgarden(
       topLine.append(title, badges);
 
       const subLine = el('div', 'rg-trace-row-sub');
-      // the time is what the filter takes, so it is never cut; to the second is enough to find a place
-      const coarse = Math.abs(t.startMs) < 1000 ? t.startMs : Math.trunc(t.startMs / 1000) * 1000;
-      const leftMeta = el('span', 'rg-trace-row-time', formatClock(coarse));
+      // the time is what the filter takes, so it is never cut
+      const leftMeta = el('span', 'rg-trace-row-time', formatCoarse(t.startMs));
       leftMeta.title = `Trace ${t.traceId}`;
       const linkSummary =
         t.outgoingLinkCount > 0 || t.incomingLinkCount > 0
-          ? ` · links ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
+          ? ` · ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
           : '';
       const rightMeta = el('span', '', `${t.spanCount} spans · ${formatMs(t.durationMs)}${linkSummary}`);
       subLine.append(leftMeta, rightMeta);
@@ -766,17 +822,24 @@ export function mountRootgarden(
     }
   }
 
+  /** Shows which row is chosen. The rows stay as they are when it is one of them, and keep the focus. */
+  function markSelectedRow(): void {
+    const rows = [...rowsHost.querySelectorAll<HTMLButtonElement>('.rg-trace-row')];
+    if (!rows.some((row) => row.dataset.traceId === selectedTraceId)) {
+      renderVirtualTraceRows();
+      return;
+    }
+    for (const row of rows) row.setAttribute('aria-pressed', String(row.dataset.traceId === selectedTraceId));
+  }
+
   function scrollTraceIntoView(traceId: string): void {
     const idx = filteredTraces.findIndex((t) => t.traceId === traceId);
     if (idx < 0) return;
-    const viewH = traceViewport.clientHeight > 0 ? traceViewport.clientHeight : DEFAULT_VIEWPORT_HEIGHT;
+    const viewH = heightOfList();
     const rowTop = idx * ROW_HEIGHT;
     const rowBottom = rowTop + ROW_HEIGHT;
-    if (rowTop < traceViewport.scrollTop) {
-      traceViewport.scrollTop = rowTop;
-    } else if (rowBottom > traceViewport.scrollTop + viewH) {
-      traceViewport.scrollTop = rowBottom - viewH;
-    }
+    if (rowTop < listTop) scrollListTo(rowTop);
+    else if (rowBottom > listTop + viewH) scrollListTo(rowBottom - viewH);
   }
 
   /**
@@ -790,19 +853,23 @@ export function mountRootgarden(
       if (navHistory.length > 30) navHistory.shift();
     }
     selectedTraceId = traceId;
+    // the worker is asked before the list is drawn, so that the two go on side by side
+    const asked = openTrace?.traceId === traceId ? null : backend.trace(traceId);
+    asked?.catch(() => {});
 
     // If a filter hides the target trace, every filter is cleared so that the jump always shows the target span.
     if (!filteredTraces.some((t) => t.traceId === traceId)) clearFilters();
     scrollTraceIntoView(traceId);
-    renderVirtualTraceRows();
+    markSelectedRow();
 
     const mine = ++traceCount;
-    if (openTrace?.traceId !== traceId) {
+    if (asked) {
       waterfallSection.setAttribute('aria-busy', 'true');
       try {
-        const trace = await backend.trace(traceId);
+        const reply = await asked;
         if (mine !== traceCount) return false;
-        openTrace = trace;
+        openTrace = reply.trace;
+        marks = reply.marks;
       } catch (err) {
         if (mine === traceCount) setStatus(`Trace not shown: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
         return false;
@@ -889,6 +956,20 @@ export function mountRootgarden(
       return;
     }
 
+    const shown = bundle.overview.find((row) => row.name === fileShown);
+    if (shown) {
+      const covered = shown.name === 'manifest.json' && !keyVisible;
+      overviewSection.append(
+        renderFile(shown.name, shown.purpose, covered ? 'Two names in it can tell the fault, so they are hidden until you show the answer key.' : null, {
+          fields: (name, path, from) => backend.fileFields(name, path, from),
+          raw: (name, from) => backend.fileRaw(name, from),
+          icon: (name, text, row) => info.field(name, text, row),
+          back: () => showFile(null),
+        }),
+      );
+      return;
+    }
+
     overviewSection.append(el('h3', 'rg-panel-title', `Bundle ${bundle.meta.bundleId}`));
 
     const facts = el('ul', 'rg-facts');
@@ -923,9 +1004,29 @@ export function mountRootgarden(
         el('p', '', row.purpose),
         el('p', 'rg-mono rg-muted', `${formatBytes(row.bytes)} · ${check} · schema: ${row.schema}`),
       );
+      if (tellsTheAnswer(row.name) && !keyVisible) {
+        li.append(el('p', 'rg-muted', 'It tells the answer. Press Show answer key to read it.'));
+      } else if (/\.(json|ya?ml)$/.test(row.name)) {
+        const read = el('button', 'rp-btn', 'Read');
+        read.type = 'button';
+        read.setAttribute('aria-label', `Read ${row.name}`);
+        read.dataset.file = row.name;
+        read.addEventListener('click', () => showFile(row.name));
+        li.append(read);
+      }
       list.append(li);
     }
     overviewSection.append(list);
+  }
+
+  /** Goes to a file of the bundle, or back to the list with the focus on the file that was read. */
+  function showFile(name: string | null): void {
+    const before = fileShown;
+    fileShown = name;
+    renderOverview();
+    overviewSection.scrollTop = 0;
+    const target = name === null ? [...overviewSection.querySelectorAll<HTMLButtonElement>('[data-file]')].find((b) => b.dataset.file === before) : overviewSection.querySelector('button');
+    target?.focus();
   }
 
   function makeSpanJumpButton(label: string, traceId: string, spanId: string): HTMLButtonElement {
@@ -947,7 +1048,7 @@ export function mountRootgarden(
     keySection.replaceChildren();
     keySection.append(el('h3', 'rg-panel-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)'));
 
-    if (!keyVisible || !keyIndex) {
+    if (!keyVisible || !key) {
       const note = el(
         'p',
         'rg-muted',
@@ -957,7 +1058,7 @@ export function mountRootgarden(
       return;
     }
 
-    const gt = keyIndex.groundTruth;
+    const gt = key;
     const isNegative = gt.root_cause === null || gt.inert === true;
 
     const facts = el('ul', 'rg-facts');
@@ -971,7 +1072,7 @@ export function mountRootgarden(
     addFact('Kind', isNegative ? (gt.inert ? 'Negative control (inert)' : 'Negative control') : 'Planted cause');
     if (gt.fault_type) addFact('Fault type', gt.fault_type);
     if (gt.path_length !== undefined) addFact('Path length', String(gt.path_length));
-    addFact('Affected flow traces', String(gt.affected_trace_ids.length));
+    addFact('Affected flow traces', String(gt.affected.size));
     keySection.append(facts);
 
     const grid = el('div', 'rg-key-stack');
@@ -1028,22 +1129,14 @@ export function mountRootgarden(
 
     // Decoys card
     const decoyCard = el('div', 'rg-card');
-    // the key lists a decoy once per span that shows it: one entry per decoy and service, with how many spans
-    const decoyGroups = new Map<string, { decoy: (typeof gt.decoys)[number]; spans: number }>();
-    for (const decoy of gt.decoys) {
-      const groupKey = JSON.stringify([decoy.decoy_id, decoy.service ?? null]);
-      const group = decoyGroups.get(groupKey);
-      if (group) group.spans += 1;
-      else decoyGroups.set(groupKey, { decoy, spans: 1 });
-    }
     decoyCard.append(
-      el('h4', '', decoyGroups.size === gt.decoys.length ? `Decoys (${gt.decoys.length})` : `Decoys (${decoyGroups.size}, in ${gt.decoys.length} spans)`),
+      el('h4', '', gt.decoys.length === gt.decoySpans ? `Decoys (${gt.decoySpans})` : `Decoys (${gt.decoys.length}, in ${gt.decoySpans} spans)`),
     );
     if (gt.decoys.length === 0) {
       decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
     } else {
       const list = el('ul', 'rg-list-plain');
-      for (const { decoy, spans } of decoyGroups.values()) {
+      for (const { decoy, spans } of gt.decoys) {
         const li = el('li');
         const head = el('p', 'rg-mono');
         head.append(
@@ -1067,20 +1160,20 @@ export function mountRootgarden(
 
     // Symptoms card
     const symptomCard = el('div', 'rg-card');
-    symptomCard.append(el('h4', '', `Symptom spans (${gt.symptoms.length})`));
+    symptomCard.append(el('h4', '', `Symptom spans (${gt.symptomCount})`));
     if (gt.symptoms.length === 0) {
       symptomCard.append(el('p', 'rg-muted', 'No symptom spans recorded.'));
     } else {
       const list = el('ul', 'rg-list-plain');
-      for (const sym of gt.symptoms.slice(0, 8)) {
+      for (const sym of gt.symptoms) {
         const li = el('li');
         const obs = el('p');
         obs.append(renderSafeText(sym.observable));
         li.append(obs, makeSpanJumpButton(`Symptom (${shortId(sym.traceId, 8)})`, sym.traceId, sym.spanId));
         list.append(li);
       }
-      if (gt.symptoms.length > 8) {
-        const more = el('li', 'rg-muted', `…and ${gt.symptoms.length - 8} more symptom spans marked in the trace list.`);
+      if (gt.symptomCount > gt.symptoms.length) {
+        const more = el('li', 'rg-muted', `…and ${gt.symptomCount - gt.symptoms.length} more symptom spans marked in the trace list.`);
         list.append(more);
       }
       symptomCard.append(list);
@@ -1129,7 +1222,7 @@ export function mountRootgarden(
       if (reading.other_outcome) {
         line('Counted as an error', 'the answer is about another outcome than this bundle asks for, so what it names is not scored');
         line('Outcome of the answer', shortText(answer.target_outcome));
-        line('Outcome of the bundle', shortText(keyIndex!.groundTruth.target_outcome));
+        line('Outcome of the bundle', shortText(key!.target_outcome));
       } else if (reading.false_alarm !== null) {
         line(
           'Negative control',
@@ -1212,9 +1305,8 @@ export function mountRootgarden(
     }
   }
 
-  function spanAnnotations(traceId: string, spanId: string): SpanKeyAnnotations | null {
-    if (!keyVisible || !keyIndex) return null;
-    return keyIndex.marksOf(traceId).get(spanId) ?? null;
+  function spanAnnotations(spanId: string): SpanMarks | null {
+    return (keyVisible && marks?.get(spanId)) || null;
   }
 
   function renderWaterfall(): void {
@@ -1239,10 +1331,11 @@ export function mountRootgarden(
       });
       header.append(backBtn);
     }
+    header.append(info.section('waterfall'));
     waterfallSection.append(header);
 
     if (!trace) {
-      waterfallSection.append(el('p', 'rg-muted', 'Select a trace to inspect its span waterfall.'));
+      waterfallSection.append(el('p', 'rg-muted', bundle?.traces.length === 0 && !loading ? 'There is no trace to show.' : 'Select a trace to inspect its span waterfall.'));
       return;
     }
 
@@ -1261,7 +1354,7 @@ export function mountRootgarden(
     }
     waterfallSection.append(facts);
 
-    const bay = el('div', 'rg-waterfall-bay');
+    const bay = el('div', trace.spans.some((sp) => sp.logs?.length) ? 'rg-waterfall-bay has-logs' : 'rg-waterfall-bay');
     bay.setAttribute('role', 'region');
     bay.setAttribute('aria-label', 'Span waterfall');
 
@@ -1281,14 +1374,17 @@ export function mountRootgarden(
       if (sp.statusCode === 2) {
         label.append(el('span', 'rg-badge rg-badge-error', 'error'));
       }
+      const worst = (sp.logs ?? []).reduce((top, log) => Math.max(top, log.severity), 0);
+      if (worst >= 17) label.append(el('span', 'rg-badge rg-badge-error', 'log error'));
+      else if (worst >= 13) label.append(el('span', 'rg-badge rg-badge-decoy', 'log warning'));
       if (sp.links.length > 0) {
         label.append(el('span', 'rg-badge', `${sp.links.length}↗`));
       }
-      if (sp.backLinks.length > 0) {
-        label.append(el('span', 'rg-badge', `${sp.backLinks.length}↙`));
+      if (sp.backLinkCount > 0) {
+        label.append(el('span', 'rg-badge', `${sp.backLinkCount}↙`));
       }
 
-      const ann = spanAnnotations(sp.traceId, sp.spanId);
+      const ann = spanAnnotations(sp.spanId);
       if (ann) {
         if (ann.rootCause) label.append(el('span', 'rg-badge rg-badge-cause', 'cause origin'));
         else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-cause', 'fault entry'));
@@ -1331,6 +1427,7 @@ export function mountRootgarden(
       }
 
       const dur = el('span', 'rg-wf-dur', formatMs(sp.durationMs));
+      if (sp.logs && sp.logs.length > 0) dur.append(el('span', 'rg-wf-logs', ` · ${sp.logs.length} ${sp.logs.length === 1 ? 'log' : 'logs'}`));
       row.append(label, svg, dur);
       row.addEventListener('click', () => selectSpan(sp.spanId));
       bay.append(row);
@@ -1341,6 +1438,8 @@ export function mountRootgarden(
 
   function renderSpanPanel(): void {
     spanSection.replaceChildren();
+    spanPanelDue = spanSection.hidden;
+    if (spanPanelDue) return;
     const trace = openTrace;
     const activeSpan = trace ? (trace.spans.find((sp) => sp.spanId === selectedSpanId) ?? trace.spans[0]) : undefined;
     if (!activeSpan) {
@@ -1379,7 +1478,7 @@ export function mountRootgarden(
     }
 
     // Answer key callout on this span when keyVisible is true (RG-014)
-    const ann = spanAnnotations(sp.traceId, sp.spanId);
+    const ann = spanAnnotations(sp.spanId);
     if (ann) {
       const hasNotes =
         ann.rootCause ||
@@ -1452,10 +1551,10 @@ export function mountRootgarden(
     }
 
     // Incoming back-links (RG-011: shared-state run -> flows that read it)
-    if (sp.backLinks.length > 0) {
-      detail.append(el('h4', '', `Read by (${sp.backLinks.length} linked spans)`));
+    if (sp.backLinkCount > 0) {
+      detail.append(el('h4', '', `Read by (${sp.backLinkCount} linked spans)`));
       const list = el('ul', 'rg-list-plain');
-      for (const back of sp.backLinks.slice(0, 25)) {
+      for (const back of sp.backLinks) {
         const li = el('li');
         const desc = el('p', 'rg-mono');
         desc.append(
@@ -1466,8 +1565,8 @@ export function mountRootgarden(
         li.append(desc, makeSpanJumpButton('← Follow back to reader', back.fromTraceId, back.fromSpanId));
         list.append(li);
       }
-      if (sp.backLinks.length > 25) {
-        list.append(el('li', 'rg-muted', `…and ${sp.backLinks.length - 25} more reader spans.`));
+      if (sp.backLinkCount > sp.backLinks.length) {
+        list.append(el('li', 'rg-muted', `…and ${sp.backLinkCount - sp.backLinks.length} more reader spans.`));
       }
       detail.append(list);
     }
@@ -1503,6 +1602,14 @@ export function mountRootgarden(
       detail.append(wrap);
     }
 
+    // Logs (RG-013): the number of them stands there also when it is 0, once they have been read
+    if (sp.logs) {
+      detail.append(el('h4', '', `Logs (${sp.logs.length})`));
+      if (sp.logs.length > 0) detail.append(renderLogs(sp.logs));
+    } else if (bundle?.signals && !signals) {
+      detail.append(el('h4', '', 'Logs'), el('p', 'rg-muted', 'The logs are being read.'));
+    }
+
     // Events
     if (sp.events.length > 0) {
       detail.append(el('h4', '', `Events (${sp.events.length})`));
@@ -1527,6 +1634,8 @@ export function mountRootgarden(
 
   /** Takes the page over to a file that has passed its checks: nothing of the one before it stays. */
   function showOpened(head: OpenedHead, first: TraceRecord | null, at: number | null): void {
+    tour.stop();
+    fileShown = null;
     bundle = { ...head, traces: [] };
     openCase = at;
     if (at === null) folder = null;
@@ -1535,13 +1644,16 @@ export function mountRootgarden(
     traceById = new Map();
     filteredTraces = [];
     keyVisible = false;
-    keyIndex = null;
+    key = null;
+    marks = null;
     answer = null;
     answerFileName = '';
     answerReading = null;
     resetFilters();
     facets = [];
     renderFacets();
+    signals = null;
+    renderSignalsSection();
     traceCount++;
     openTrace = first;
     selectedTraceId = first?.traceId ?? null;
@@ -1561,19 +1673,60 @@ export function mountRootgarden(
     recomputeFilteredTraces(false);
     renderWaterfall();
     renderSpanPanel();
-    setInspectorTab('span');
-    setView('waterfall');
+    // a file without traces is opened for what else it holds
+    setInspectorTab(first ? 'span' : 'signals');
+    setView(first ? 'waterfall' : 'inspect');
   }
 
   /** Opens a bundle or a loose file. A file opened later takes its place. */
-  async function openInto(kind: 'bundle' | 'traces', fileName: string, input: Uint8Array | Blob): Promise<void> {
+  async function openInto(kind: 'bundle' | 'traces', fileName: string, input: Uint8Array | Blob): Promise<boolean> {
     const done = await receive({
       reading: kind === 'bundle' ? `Reading and verifying ${fileName} against manifest.json in Web Worker…` : `Reading ${fileName} in Web Worker…`,
-      refused: kind === 'bundle' ? 'Bundle' : 'Traces',
+      refused: kind === 'bundle' ? 'Bundle' : 'File',
       at: null,
       open: (sink) => backend.open(kind, fileName, input, sink),
     });
     if (done) setStatus(openedText(fileName));
+    return done;
+  }
+
+  /** Opens the bundle that comes with Rootgarden, as any other bundle, and starts the guide through it. */
+  async function openExample(): Promise<void> {
+    setStatus('Opening the example…');
+    try {
+      if ((await openInto('bundle', 'the example', await readExample())) && traceById.has(EXAMPLE_TRACE)) tour.start();
+    } catch (err) {
+      setStatus(`The example did not open: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
+    }
+  }
+
+  /** Shows on the screen what a step of the guide is about. The key is left to the reader. */
+  async function showExampleStep(step: ExampleStep): Promise<void> {
+    if (step.filter) {
+      resetFilters();
+      setQuery({ attributes: [step.filter] });
+    } else if (!isAnyTrace(query)) {
+      clearFilters();
+    }
+    if (step.component) {
+      if (openTrace?.traceId !== EXAMPLE_TRACE && !(await selectTraceAndSpan(EXAMPLE_TRACE, null, false))) return;
+      const span = openTrace?.spans.find((s) => s.component === step.component);
+      if (span) selectSpan(span.spanId);
+      showSelectedSpanRow();
+      // the order of the guide stands near the top of the list, with the one before it
+      const place = filteredTraces.findIndex((t) => t.traceId === EXAMPLE_TRACE);
+      scrollListTo(Math.max(0, place - 1) * ROW_HEIGHT);
+      renderVirtualTraceRows();
+      // a narrow screen shows one pane: the list for a filter, and otherwise what the step wrote down
+      if (step.filter) setView('traces');
+    }
+    if (step.answer) {
+      try {
+        await loadAnswerBytes('simple-tool.answer.json', await readExampleAnswer());
+      } catch (err) {
+        setStatus(`The answer did not open: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
+      }
+    }
   }
 
   function openedText(name: string): string {
@@ -1606,11 +1759,54 @@ export function mountRootgarden(
       facets = attributes;
       renderFacets();
       renderTraceCount();
-      if (filteredTraces.length === 0) renderVirtualTraceRows();
+      if (filteredTraces.length === 0) {
+        renderVirtualTraceRows();
+        renderWaterfall();
+      }
+      if (bundle.signals) void loadSignals(current);
       return true;
     } catch (err) {
       if (current()) setStatus(`${what.refused} refused: ${err instanceof Error ? err.message : 'could not open the file'}`, true);
       return false;
+    }
+  }
+
+  function renderSignalsSection(): void {
+    renderSignals(signalsSection, signals, {
+      goTo: (traceId, spanId) => void jumpToSpan(traceId, spanId, true),
+      logsApart: (from, count) => backend.logsApart(from, count),
+    });
+  }
+
+  /** Reads the logs and metrics, when the traces are there to be used. The open trace is drawn again with its logs. */
+  async function loadSignals(current: () => boolean): Promise<void> {
+    try {
+      const read = await backend.readSignals();
+      if (!current() || !bundle) return;
+      signals = read;
+      renderSignalsSection();
+      if (bundle.traces.length === 0 && read.logs) setStatus(`${banner.textContent} It holds ${read.logs.records} log records and no traces.`);
+      const traceId = openTrace?.traceId;
+      if (!traceId || !read.logs) {
+        renderSpanPanel();
+        return;
+      }
+      const reply = await backend.trace(traceId);
+      if (!current() || openTrace?.traceId !== traceId) return;
+      openTrace = reply.trace;
+      marks = keyVisible ? reply.marks : null;
+      const bay = () => waterfallSection.querySelector('.rg-waterfall-bay');
+      const top = bay()?.scrollTop ?? 0;
+      const focusInside = waterfallSection.contains(document.activeElement);
+      renderWaterfall();
+      renderSpanPanel();
+      const drawn = bay();
+      if (drawn) drawn.scrollTop = top;
+      if (focusInside) selectedSpanRow()?.focus({ preventScroll: true });
+    } catch (err) {
+      if (!current()) return;
+      signals = { logs: null, metrics: null, problems: [err instanceof Error ? err.message : 'unexpected error'] };
+      renderSignalsSection();
     }
   }
 
@@ -1623,6 +1819,7 @@ export function mountRootgarden(
     try {
       const view = await ask();
       if (mine !== openCount) return;
+      tour.stop();
       folder = view;
       // nothing of the file before it stays: the list can be of a held-out folder
       bundle = null;
@@ -1630,11 +1827,13 @@ export function mountRootgarden(
       traceById = new Map();
       filteredTraces = [];
       keyVisible = false;
-      keyIndex = null;
+      key = null;
+      marks = null;
       answer = null;
       answerReading = null;
       openCase = null;
-      for (const part of [keySection, answerSection, spanSection, overviewSection, waterfallSection, rowsHost]) part.replaceChildren();
+      signals = null;
+      for (const part of [signalsSection, keySection, answerSection, spanSection, overviewSection, waterfallSection, rowsHost]) part.replaceChildren();
       cases.show(view);
       showCases(false);
       const card = view.card === null ? null : view.cards[view.card]!;
@@ -1725,11 +1924,15 @@ export function mountRootgarden(
     if (!bundle?.sealed || contentArea.hidden) return;
     const { bundleId } = bundle.meta;
     try {
-      const res = await backend.setKeyVisible(visible);
+      const res = await backend.setKeyVisible(visible, selectedTraceId);
       keyVisible = res.visible;
-      keyIndex = res.visible && res.groundTruth ? buildKeyIndex(res.groundTruth) : null;
+      key = res.visible && res.key ? { ...res.key, affected: new Set(res.key.affectedTraceIds), withDecoy: new Set(res.key.decoyTraceIds) } : null;
+      marks = res.marks;
       answerReading = res.visible && answer ? await backend.readAnswer() : null;
       updateKeySwitchUi();
+      // a file that tells the answer closes with the key, and the others of the list open with it
+      fileShown = null;
+      renderOverview();
       renderAnswerKeySection();
       renderToolAnswerSection();
       // a filter that says something of the key goes with it, and so does the list it made (RG-014)
@@ -1812,11 +2015,17 @@ export function mountRootgarden(
   });
 
   traceViewport.addEventListener('scroll', () => {
+    listTop = traceViewport.scrollTop;
     renderVirtualTraceRows();
   });
 
   // the list draws only the rows that show, so a pane that changes height needs its rows drawn again
-  const resizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => renderVirtualTraceRows()) : null;
+  const resizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((seen) => {
+    listHeight = seen[0]?.contentRect.height ?? 0;
+    // a pane that was hidden comes back at its top: the list goes on from where it was
+    if (listHeight > 0 && traceViewport.scrollTop !== listTop) traceViewport.scrollTop = listTop;
+    renderVirtualTraceRows();
+  }) : null;
   resizeWatch?.observe(traceViewport);
 
   traceViewport.addEventListener('keydown', (e) => {
@@ -1871,13 +2080,15 @@ export function mountRootgarden(
   });
 
   return {
-    loadBundleBytes: (fileName, bytes) => openInto('bundle', fileName, bytes),
-    loadTracesBytes: (fileName, bytes) => openInto('traces', fileName, bytes),
+    loadBundleBytes: async (fileName, bytes) => void (await openInto('bundle', fileName, bytes)),
+    loadTracesBytes: async (fileName, bytes) => void (await openInto('traces', fileName, bytes)),
     loadAnswerBytes,
     loadFolder,
     loadScorecard,
     setKeyVisible: setKeyVisibleState,
+    showAbout,
     dispose: () => {
+      info.dispose();
       resizeWatch?.disconnect();
       backend.dispose();
     },

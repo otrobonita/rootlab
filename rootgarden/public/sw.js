@@ -3,7 +3,7 @@
  * Caches the app's own files so the viewer works offline after the first load.
  */
 const CACHE_NAME = 'rootgarden-shell-__ROOTGARDEN_VERSION__';
-const SHELL = ['./', './index.html', './favicon.svg', './powder.svg'];
+const SHELL = ['./', './index.html', './favicon.svg', './powder.svg', './example/medicine-orders.zip', './example/simple-tool.answer.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)));

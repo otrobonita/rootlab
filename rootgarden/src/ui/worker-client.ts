@@ -7,11 +7,23 @@ import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/arch
 import { BundleSession } from '../core/bundle-session.ts';
 import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, type OpenKind, type OpenParts } from '../core/open-file.ts';
 import type { AttributeFacet, TraceQuery } from '../core/query.ts';
-import type { AnswerReading, GroundTruth, Scope, SetFile, SetView, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import type { AnswerReading, FieldPart, KeyView, LogRecord, RawPart, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
 /** Where the parts of an opened file go, in order: its head, then its traces in batches. */
 export type OpenSink = OpenParts;
+
+/** A trace, and what the key says of its spans while it shows. */
+export interface TraceReply {
+  trace: TraceRecord;
+  marks: Map<string, SpanMarks> | null;
+}
+
+export interface KeyReply {
+  visible: boolean;
+  key: KeyView | null;
+  marks: Map<string, SpanMarks> | null;
+}
 
 export interface GardenBackend {
   /**
@@ -25,6 +37,10 @@ export interface GardenBackend {
   addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView>;
   /** The list for one scorecard of the open folder, or for the folder itself. */
   viewSet(card: number | null): Promise<SetView>;
+  /** The fields of a file of the open bundle under a path, from a place on (RG-006). */
+  fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart>;
+  /** The text of a file of the open bundle, from a byte on. */
+  fileRaw(name: string, from: number): Promise<RawPart>;
   /** Opens a case of the list, as `open` opens a file. */
   openCase(at: number, sink: OpenSink): Promise<AttributeFacet[]>;
   /** Opens the answer of a tool to the open case; null when the folder has none. */
@@ -32,8 +48,13 @@ export interface GardenBackend {
   /** The places in the list of the traces that a query keeps, in order (RG-012). */
   query(query: TraceQuery): Promise<Uint32Array>;
   /** One trace with its spans, which the rows of the list leave out. */
-  trace(traceId: string): Promise<TraceRecord>;
-  setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }>;
+  trace(traceId: string): Promise<TraceReply>;
+  /** Reads the logs and metrics of the open file. From then on a trace has the log records of its spans (RG-013). */
+  readSignals(): Promise<SignalsSummary>;
+  /** A part of the log records that are under no span. */
+  logsApart(from: number, count: number): Promise<{ total: number; records: LogRecord[] }>;
+  /** Turns the key on or off; `traceId` is the trace whose marks come with it. */
+  setKeyVisible(visible: boolean, traceId: string | null): Promise<KeyReply>;
   openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer>;
   /** The open answer read against the key; null while the key is hidden or no answer is open. */
   readAnswer(): Promise<AnswerReading | null>;
@@ -136,16 +157,40 @@ export class WebWorkerBackend implements GardenBackend {
     return res.places;
   }
 
-  async trace(traceId: string): Promise<TraceRecord> {
-    const res = await this.request({ id: this.nextId++, type: 'get_trace', traceId });
-    if (res.type !== 'trace') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
-    return res.trace;
+  async readSignals(): Promise<SignalsSummary> {
+    const res = await this.request({ id: this.nextId++, type: 'read_signals' });
+    if (res.type !== 'signals') throw new BackendError('signals', 'unexpected', 'unexpected worker reply');
+    return res.signals;
   }
 
-  async setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {
-    const res = await this.request({ id: this.nextId++, type: 'set_key_visible', visible });
+  async fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
+    const res = await this.request({ id: this.nextId++, type: 'file_fields', name, path, from });
+    if (res.type !== 'file_fields') throw new BackendError('file', 'unexpected', 'unexpected worker reply');
+    return res.part;
+  }
+
+  async fileRaw(name: string, from: number): Promise<RawPart> {
+    const res = await this.request({ id: this.nextId++, type: 'file_raw', name, from });
+    if (res.type !== 'file_raw') throw new BackendError('file', 'unexpected', 'unexpected worker reply');
+    return res.part;
+  }
+
+  async logsApart(from: number, count: number): Promise<{ total: number; records: LogRecord[] }> {
+    const res = await this.request({ id: this.nextId++, type: 'logs_apart', from, count });
+    if (res.type !== 'logs_apart') throw new BackendError('signals', 'unexpected', 'unexpected worker reply');
+    return { total: res.total, records: res.records };
+  }
+
+  async trace(traceId: string): Promise<TraceReply> {
+    const res = await this.request({ id: this.nextId++, type: 'get_trace', traceId });
+    if (res.type !== 'trace') throw new BackendError('query', 'unexpected', 'unexpected worker reply');
+    return { trace: res.trace, marks: res.marks };
+  }
+
+  async setKeyVisible(visible: boolean, traceId: string | null): Promise<KeyReply> {
+    const res = await this.request({ id: this.nextId++, type: 'set_key_visible', visible, traceId });
     if (res.type !== 'key_visibility') throw new BackendError('key', 'unexpected', 'unexpected worker reply');
-    return { visible: res.visible, groundTruth: res.groundTruth };
+    return { visible: res.visible, key: res.key, marks: res.marks };
   }
 
   async openAnswer(fileName: string, bytes: Uint8Array): Promise<ToolAnswer> {
@@ -251,12 +296,28 @@ export class SessionBackend implements GardenBackend {
     return this.wrap('query', () => this.session.query(query));
   }
 
-  trace(traceId: string): Promise<TraceRecord> {
-    return this.wrap('query', () => this.session.trace(traceId));
+  readSignals(): Promise<SignalsSummary> {
+    return this.wrap('signals', () => this.session.readSignals());
   }
 
-  setKeyVisible(visible: boolean): Promise<{ visible: boolean; groundTruth: GroundTruth | null }> {
-    return this.wrap('key', () => this.session.setKeyVisible(visible));
+  fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
+    return this.wrap('file', () => this.session.fileFields(name, path, from));
+  }
+
+  fileRaw(name: string, from: number): Promise<RawPart> {
+    return this.wrap('file', () => this.session.fileRaw(name, from));
+  }
+
+  logsApart(from: number, count: number): Promise<{ total: number; records: LogRecord[] }> {
+    return this.wrap('signals', () => this.session.logsApart(from, count));
+  }
+
+  trace(traceId: string): Promise<TraceReply> {
+    return this.wrap('query', () => ({ trace: this.session.trace(traceId), marks: this.session.marks(traceId) }));
+  }
+
+  setKeyVisible(visible: boolean, traceId: string | null): Promise<KeyReply> {
+    return this.wrap('key', () => this.session.setKeyVisible(visible, traceId));
   }
 
   openAnswer(_fileName: string, bytes: Uint8Array): Promise<ToolAnswer> {

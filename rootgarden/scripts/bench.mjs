@@ -122,6 +122,17 @@ async function measure() {
   }
   key.click();
   while (key.getAttribute('aria-checked') !== 'true') await turn();
+  // the files of the bundle, with the key shown so that all of them can be read
+  const drawn = (what) => () => $(`[data-section="overview"] ${what}`) !== null;
+  [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent === 'Files').click();
+  for (const name of ['manifest.json', 'ground-truth.json', 'scenario.yaml', 'traces.otlp.json', 'ground-truth.json', 'logs.otlp.json'].flatMap((n) => [n, n, n])) {
+    const read = $(`[data-file="${name}"]`);
+    if (!read) continue;
+    await time(/otlp/.test(name) ? 'read a file of telemetry' : 'read a file of the bundle', () => read.click(), drawn('.rg-fields li'));
+    await time('raw text of a file', () => button(/^Raw text$/).click(), () => $('.rg-raw')?.textContent.length > 0);
+    button(/^← All files$/).click();
+    await painted();
+  }
   for (let i = 0; i < 30; i++) await time('filter by the outcome', () => field('Only flows with the target outcome').click());
   return out;
 }
@@ -174,6 +185,7 @@ const browser = await launch();
 try {
   for (const file of zips()) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => localStorage.setItem('rootgarden.about.hidden', 'true'));
     await page.goto(`http://127.0.0.1:${PORT}`);
     const start = performance.now();
     await page.locator('input[type="file"]').nth(0).setInputFiles(path.join(folder, file));
@@ -185,6 +197,7 @@ try {
     await page.close();
   }
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => localStorage.setItem('rootgarden.about.hidden', 'true'));
   await page.goto(`http://127.0.0.1:${PORT}`);
   await page.locator('input[type="file"]').last().setInputFiles({ name: 'scorecard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(longScorecard(432))) });
   await page.getByRole('status').filter({ hasText: '432 cases' }).waitFor({ timeout: 20_000 });

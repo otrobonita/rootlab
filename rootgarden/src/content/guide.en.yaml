@@ -1,0 +1,248 @@
+# The guide in the Help window (RG-007, RG-008, RG-009). Plain English, at most 60 words in a section.
+#
+# The first part is also the guide through the example (src/ui/example.ts), one section a step. Every figure in it is true of
+# public/example/medicine-orders.zip, and tests/help.test.ts checks them against that file.
+parts:
+  - title: Find your first root cause
+    sections:
+      - id: all_green
+        title: Every step says OK, and the answer is wrong
+        paragraphs:
+          - >
+            A doctor orders a medicine for a patient. Seven AI agents check the order, one after another. Every step
+            reports OK. But the order is stopped, and the patient has to wait.
+          - >
+            The same thing happens to 48 more patients. Nothing crashed, so no alarm went off. Where do you start to look?
+
+      - id: follow_one
+        title: Follow one order, step by step
+        paragraphs:
+          - >
+            Pick an order in the list, and the waterfall graph shows everything that happened to it. This is called a
+            trace, and every AI agent leaves its steps in it.
+          - >
+            Each row is one step, called a span: many steps, one after the other. Click a step to see its values. Start at
+            the end, at "deny", and work backwards.
+
+      - id: not_to_blame
+        title: The agent that stopped the order is not to blame
+        paragraphs:
+          - >
+            It did the right thing with the wrong number. The patient had been given 651 mg, and the limit was said to be
+            181 mg.
+          - >
+            The step formulary_fetch had read 2,574 mg in the hospital's list. That number never reached the agent that
+            checks the dose. It filled in a default value, and carried on. That is the root cause.
+
+      - id: how_many
+        title: Find out how many it hit
+        paragraphs:
+          - >
+            One strange order can be bad luck. So we filter the list on clinical.verified_daily_limit_mg, at most 500.
+            That gives 65 orders, all of them stopped. For 49 of them, that was wrong.
+          - >
+            The first came after 5 hours and 13 minutes. Now you know what broke, when it started, and who to call.
+
+      - id: were_you_right
+        title: Check if you were right
+        paragraphs:
+          - >
+            We broke this system on purpose, so the true cause is known. Press Show answer key, and compare it with yours.
+          - >
+            The key also shows the false leads: changes that happened at the same time, but did no harm. They are there
+            because real systems have them too.
+
+      - id: simple_tool
+        title: You found it. Would your tools?
+        paragraphs:
+          - >
+            A simple program got the same case. See its answer under Answer: it blames the agent that only calculated with
+            the wrong number. The real cause is third on its list.
+          - >
+            So how would your monitoring tool do? Or your AI assistant? You can test them on cases like this one, where the
+            answer is known.
+
+  - title: Test the tools you already use
+    sections:
+      - id: quick_test
+        title: "The quick test: one case, nothing to install"
+        paragraphs:
+          - >
+            Make a case at rootplant.vercel.app: pick a scenario, press Generate dataset, then Download dataset. Unzip it.
+          - >
+            Give your tool only the file traces.otlp.json. The files ground-truth.json and scenario.yaml tell the answer.
+            Ask the question below. Then open the ZIP here, press Show answer key, and compare.
+        commands:
+          - Some cases in these traces end with the wrong decision.
+          - Which agent or tool is the root cause, and which step shows it?
+          - Name your suspects, the most likely first.
+
+      - id: monitoring_tool
+        title: In the monitoring tool you use
+        paragraphs:
+          - >
+            Most monitoring tools take in OpenTelemetry, often through a program called a Collector, which can read the
+            file. Use a test environment, so that nobody is called in at night.
+          - >
+            Many tools throw away old data. The command below makes a case that ends now. It needs Node.js 22.12 or later.
+        commands:
+          - npx rootlab generate --template healthcare --fault tool_timeout --time-anchor now --unpack --out mycase
+
+      - id: ai_assistant
+        title: With an AI assistant such as Claude Code
+        paragraphs:
+          - >
+            The command below gives the assistant Rootlab's tools, but only those that cannot show it the answer.
+          - >
+            Then make a blind folder, as in the next section, and start the assistant in a folder with nothing else in it.
+            Ask it to find the root cause of each case and to write its answers as files.
+        commands:
+          - claude mcp add rootlab -- npx -y rootlab mcp --tools prepare,validate,schema,list
+
+      - id: many_cases
+        title: Many cases, and a score
+        paragraphs:
+          - >
+            One case can be luck. These commands make eight cases, two of them with nothing to find, and then a blind
+            folder without the answers. Give your tool the blind folder only.
+        commands:
+          - npx rootlab suite --templates healthcare --faults tool_timeout,stale_cache,poisoned_data --seeds 1,2 --sizes 200 --negatives inert --names opaque --out test/bundles
+          - npx rootlab prepare --bundles test/bundles --out blind
+
+      - id: write_answers
+        title: How a tool writes its answer
+        paragraphs:
+          - >
+            The tool writes one small file for each case, and you put them in test/answers. The id and the outcome stand in
+            the file query.json of the case. If it found nothing, the status is "nothing_found", and the list of suspects is
+            empty.
+        commands:
+          - "{"
+          - '  "answer_version": "0.1",'
+          - '  "bundle_id": "7b4625ef592e",'
+          - '  "target_outcome": "dispensing_policy_agent.clinical.decision=deny",'
+          - '  "tool": { "name": "my-tool", "version": "1.0" },'
+          - '  "status": "found",'
+          - '  "suspects": ['
+          - '    { "component": "agent:dose_verification_agent", "reason": "The limit fell to 181 mg." }'
+          - "  ]"
+          - "}"
+
+      - id: see_the_score
+        title: See how it did
+        paragraphs:
+          - >
+            Score the answers with the command below. Then press Open folder here, and choose the folder test.
+          - >
+            You see what the tool found, what it missed, and when it blamed somebody for nothing. Click a case to see why.
+            That is the list to take to the people who make the tool.
+        commands:
+          - npx rootlab score --bundles test/bundles --answers test/answers --out test/card
+
+  - title: Words and ideas
+    sections:
+      - id: trace_span_link
+        title: Trace, span and span link
+        paragraphs:
+          - >
+            A trace is one case from start to finish, such as one order. A span is one step in it.
+          - >
+            Some steps read what many cases share, such as a list of medicines. A background job updates that list. A span
+            link leads from the step to the job. Follow it when the wrong value came from outside the case.
+
+      - id: bundle
+        title: What a bundle is, and why it is a ZIP file
+        paragraphs:
+          - >
+            A bundle is one test case in one file. It holds what a system of AI agents wrote down while it worked, and the
+            answer: what was broken on purpose.
+          - >
+            As a ZIP file, everything stays together and can be checked. If a single character has been changed, Rootgarden
+            refuses to open it.
+
+      - id: files_always
+        title: The four files in every bundle
+        paragraphs:
+          - >
+            manifest.json is the list of contents, with a fingerprint of each file.
+          - >
+            traces.otlp.json holds the traces, in the OpenTelemetry format that most monitoring tools read.
+          - >
+            ground-truth.json is the answer key.
+          - >
+            scenario.yaml is the recipe that the case was made from. It tells the answer too.
+
+      - id: files_sometimes
+        title: Files that some bundles have
+        paragraphs:
+          - >
+            logs.otlp.json holds messages that the steps wrote. metrics.otlp.json holds measurements, such as how long the
+            answers of an AI model took.
+          - >
+            actions.yaml lists the tools of the system. edge.yaml lists the values that may pass a gateway: a filter
+            between a system and its monitoring.
+
+      - id: answer_key
+        title: The answer key, and why it starts hidden
+        paragraphs:
+          - >
+            The key names the step that was broken, the way the harm took, and the false leads.
+          - >
+            It is hidden because you cannot forget an answer that you have seen. Look for the cause yourself first. Then
+            you learn how such faults look, and you know how hard the case was when you judge a tool.
+
+      - id: tool_answer
+        title: How a tool's answer is marked
+        paragraphs:
+          - >
+            A tool names its suspects, the most likely first. With the key shown, each gets a mark. The cause is right.
+            The cause's service is close: the right place, but not the exact part.
+          - >
+            On the path was harmed, but did not start it. A decoy is a false lead. Other has nothing to do with it.
+
+      - id: nothing_to_find
+        title: Cases with nothing to find
+        paragraphs:
+          - >
+            In some cases nothing harmful was planted. They are called negative controls. The right answer is that there is
+            nothing to find.
+          - >
+            They matter because a tool that always blames somebody looks clever, until you use it on a normal day. Naming
+            a cause here is a false alarm.
+
+      - id: blind
+        title: Three things called blind or hidden
+        paragraphs:
+          - >
+            Blind bundle: nothing in the telemetry names the cause. The answer key is still in the ZIP.
+          - >
+            Blind folder: the cases without their answer keys. This is what you give to a tool.
+          - >
+            Key hidden: the answer key is in the bundle that you have opened, but you have not looked yet.
+
+      - id: held_out
+        title: Held-out cases are a secret exam
+        paragraphs:
+          - >
+            If a tool has seen the questions before, a good result means nothing. So some sets are never published. They
+            are called held-out.
+          - >
+            Rootgarden says so on every view of such a folder, and never reads an answer key in it. Do not publish what you
+            see there.
+
+      - id: scorecard
+        title: How far to trust a score
+        paragraphs:
+          - >
+            After each share come two more figures: the lowest and the highest that it could really be. With few cases they
+            are far apart.
+          - >
+            For example, 3 right out of 6 can mean a tool that is right one time in five, or four times in five. Test more
+            cases before you choose between two tools.
+
+      - id: privacy
+        title: Your files stay with you
+        paragraphs:
+          - >
+            Everything happens in your browser. Rootgarden has no accounts, sends nothing, and keeps no copy of what you
+            open. It also works without a network once you have opened it.

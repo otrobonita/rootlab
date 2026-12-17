@@ -16,6 +16,11 @@ export function parseClock(text: string): number | null {
   return m[1] && total !== 0 ? -total : total;
 }
 
+/** A time to find a place by: to the second from a second on, and to the millisecond below that. */
+export function formatCoarse(ms: number): string {
+  return formatClock(Math.abs(ms) < 1000 ? Math.round(ms) : Math.trunc(ms / 1000) * 1000);
+}
+
 /** A time in whole milliseconds as `parseClock` reads it back. */
 export function formatClock(ms: number): string {
   const whole = Math.abs(ms);

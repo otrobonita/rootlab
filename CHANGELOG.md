@@ -21,12 +21,24 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
   and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new
   word. The comparisons in `results/` are made again. No scorecard and no score changes.
+- **Every field of a bundle is described in plain English**, in `schema/ground-truth.schema.json`, `schema/scenario.schema.json` and
+  the new `schema/manifest.schema.json`. Rootgarden shows these texts. The requirement numbers that stood in the descriptions
+  moved to `$comment`. No rule of a format changes: a file that was valid still is, and one that was not still is not.
 
 ### Tools
 
 - **Fixed: `--time-anchor now` ends the window now** (`rootplant/specs/cli-spec.md`, RP-CLI-016). It used to start the window now,
   so almost all of a bundle had times up to 12 hours in the future, which a tool for traces may drop or hide. A bundle made
   from a scenario file, or with a time given, keeps its bytes.
+- **New: Rootgarden has help** (RG-006 to RG-009), made for people who have never read a trace. An example opens with one click and
+  leads through a real case in six steps. A guide says how to test the tools you already use, and explains every word. Each part
+  of the screen has an info icon, and so has every field of `manifest.json`, `ground-truth.json` and `scenario.yaml`. Each JSON
+  and YAML file of a bundle can be read in the page, as fields or as text.
+- **Fixed: the list of traces in Rootgarden stays where it is** after a jump to a trace far down, and when its pane comes back on
+  a small screen. It could run to its end, or turn up empty.
+- **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand
+  with the span, those under no span in a list of their own, and an exemplar of a metric leads to its span.
+- `npm run oracle` also compares the logs of every span, the exemplars, and the golden cases G1 to G5 of Rootproof (RG-ACC-005).
 - **New: Rootgarden opens folders and scorecards** (RG-002, RG-016, RG-017): bundles with their answers and scorecards, or a blind
   folder. With a scorecard it shows the totals and a line for each case, and a line opens the bundle with the answer that was
   scored. A held-out folder says so on every view, and nothing of an answer key in it is read.

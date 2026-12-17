@@ -7,6 +7,7 @@ export interface ReferenceTrace {
 }
 export function referenceTraces(jsonLines: string): ReferenceTrace[];
 export function referenceAttributes(traces: ReferenceTrace[]): Array<[key: string, values: string[]]>;
+export function referenceSignals(logLines: string | undefined, metricLines: string | undefined): { logs: Array<{ span: string | null; body: string }>; exemplars: Array<string | null> };
 export function referenceOutcome(traces: ReferenceTrace[], target: string): Set<string>;
 export function referenceQuery(
   traces: ReferenceTrace[],

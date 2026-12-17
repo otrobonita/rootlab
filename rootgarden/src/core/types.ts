@@ -61,6 +61,31 @@ export interface FileOverviewRow {
   check: 'manifest' | 'verified';
 }
 
+/** A field of a file, or an item of a list in it, as a person reads it (RG-006). */
+export interface FieldEntry {
+  key: string | number;
+  label: string;
+  kind: 'value' | 'object' | 'list';
+  /** The value, when it is a single one. */
+  text: string | null;
+  /** How many fields or items are in it; null when it has to be opened to know. */
+  size: number | null;
+  /** What the schema says the field is. */
+  help: string | null;
+}
+
+export interface FieldPart {
+  total: number;
+  entries: FieldEntry[];
+}
+
+/** A part of the text of a file; `next` is where the next one starts. */
+export interface RawPart {
+  text: string;
+  next: number | null;
+  size: number;
+}
+
 export interface SpanAttribute {
   key: string;
   value: string;
@@ -110,7 +135,72 @@ export interface TraceSpan {
   attributes: SpanAttribute[];
   events: SpanEvent[];
   links: SpanLink[];
+  /** The spans that link to this one: the first of them, and how many there are. */
   backLinks: SpanBackLink[];
+  backLinkCount: number;
+  /** The log records of the span by time, once the logs of the file have been read; absent when it has none or before that. */
+  logs?: LogRecord[];
+}
+
+/** A log record as the page shows it (RG-013). */
+export interface LogRecord {
+  /** Milliseconds after the first flow, or after the first record of a file without traces; null when it has no time. */
+  ms: number | null;
+  /** Milliseconds after the start of its span. */
+  offsetMs: number | null;
+  /** The severity number of OpenTelemetry: 17 and above is an error, 13 to 16 a warning; 0 when it has none. */
+  severity: number;
+  severityText: string;
+  event: string | null;
+  body: string;
+  attributes: SpanAttribute[];
+  service: string;
+  traceId: string | null;
+  spanId: string | null;
+  /** Why it is under no span, when it is under none. */
+  apart?: 'no span' | 'span not there';
+}
+
+export interface Exemplar {
+  value: string;
+  ms: number | null;
+  traceId: string | null;
+  spanId: string | null;
+  /** Its span is in the open traces. */
+  found: boolean;
+}
+
+/** One data point of a metric. What a kind of metric does not have is null or empty. */
+export interface MetricPoint {
+  attributes: SpanAttribute[];
+  startMs: number | null;
+  endMs: number | null;
+  value: string | null;
+  count: string | null;
+  sum: number | null;
+  min: number | null;
+  max: number | null;
+  /** `from` is left out of a bucket and `to` is in it; null is no bound. */
+  buckets: Array<{ from: number | null; to: number | null; count: number }>;
+  quantiles: Array<{ quantile: number; value: number }>;
+  exemplars: Exemplar[];
+}
+
+export interface MetricView {
+  name: string;
+  service: string;
+  unit: string;
+  description: string;
+  kind: 'gauge' | 'sum' | 'histogram' | 'exponential histogram' | 'summary';
+  points: MetricPoint[];
+}
+
+/** What the logs and metrics of the open file hold. */
+export interface SignalsSummary {
+  logs: { records: number; underSpans: number; withoutSpan: number; lost: number; errors: number } | null;
+  metrics: MetricView[] | null;
+  /** Why a file of them could not be read. */
+  problems: string[];
 }
 
 /** One row of the trace list: what the page holds of every trace. The spans stay in the worker until a trace is opened. */
@@ -209,6 +299,29 @@ export interface GroundTruth {
   inert?: boolean;
 }
 
+/** What the answer key says of one span. */
+export interface SpanMarks {
+  rootCause: GroundTruthRootCause | null;
+  hops: GroundTruthHop[];
+  symptoms: GroundTruthSymptom[];
+  decoys: GroundTruthDecoy[];
+  affectedOrigin: boolean;
+  affectedHopIndex: number | null;
+  affectedSymptom: boolean;
+}
+
+/** The answer key as the page shows it: it goes over each time the key is turned on, so lists that can be long are cut. */
+export interface KeyView
+  extends Pick<GroundTruth, 'scenario_name' | 'target_outcome' | 'fault_type' | 'path_length' | 'root_cause' | 'chain' | 'inert'> {
+  /** One for each decoy and service, with the first span that shows it and how many do. */
+  decoys: Array<{ decoy: GroundTruthDecoy; spans: number }>;
+  decoySpans: number;
+  symptoms: GroundTruthSymptom[];
+  symptomCount: number;
+  affectedTraceIds: string[];
+  decoyTraceIds: string[];
+}
+
 export interface AnswerSuspectSpan {
   traceId: string;
   spanId: string;
@@ -246,6 +359,8 @@ export interface ToolAnswer {
 /** A bundle that passed its checks, before its traces. */
 export interface BundleHead {
   sealed: true;
+  /** It has logs or metrics, which are read after the traces have shown. */
+  signals: boolean;
   meta: PublicBundleMeta;
   overview: FileOverviewRow[];
 }
@@ -253,6 +368,7 @@ export interface BundleHead {
 /** A loose file of traces: no manifest to check it against, no answer key and nothing to score (RG-003). */
 export interface LooseHead {
   sealed: false;
+  signals: boolean;
   blind?: undefined;
   meta: {
     fileName: string;
@@ -266,6 +382,7 @@ export interface LooseHead {
 /** A case of a blind folder: the telemetry a tool was given, and no answer key (RG-017). */
 export interface BlindHead {
   sealed: false;
+  signals: boolean;
   blind: { bundleId: string; targetOutcome: string; heldOut: boolean };
   meta: LooseHead['meta'];
 }
@@ -339,6 +456,10 @@ export interface SetView {
 }
 
 export type WorkerRequest =
+  | { id: number; type: 'read_signals' }
+  | { id: number; type: 'file_fields'; name: string; path: Array<string | number>; from: number }
+  | { id: number; type: 'file_raw'; name: string; from: number }
+  | { id: number; type: 'logs_apart'; from: number; count: number }
   | { id: number; type: 'open_case'; at: number }
   | { id: number; type: 'open_set'; name: string; files: SetFile[] }
   | { id: number; type: 'add_card'; fileName: string; file: Uint8Array | Blob }
@@ -347,13 +468,13 @@ export type WorkerRequest =
   | { id: number; type: 'open'; kind: 'bundle' | 'traces'; fileName: string; input: Uint8Array | Blob }
   | { id: number; type: 'query'; query: TraceQuery }
   | { id: number; type: 'get_trace'; traceId: string }
-  | { id: number; type: 'set_key_visible'; visible: boolean }
+  | { id: number; type: 'set_key_visible'; visible: boolean; traceId: string | null }
   | { id: number; type: 'open_answer'; fileName: string; bytes: Uint8Array }
   | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
 /** What a failed request was about. */
-export type Scope = 'bundle' | 'answer' | 'key' | 'query' | 'set';
+export type Scope = 'file' | 'bundle' | 'answer' | 'key' | 'query' | 'set' | 'signals';
 
 export type WorkerResponse =
   | { id: number; type: 'progress'; bytesRead: number }
@@ -361,10 +482,14 @@ export type WorkerResponse =
   | { id: number; type: 'rows'; rows: TraceSummary[] }
   | { id: number; type: 'open_done'; attributes: AttributeFacet[] }
   | { id: number; type: 'matches'; places: Uint32Array }
+  | { id: number; type: 'file_fields'; part: FieldPart }
+  | { id: number; type: 'file_raw'; part: RawPart }
+  | { id: number; type: 'signals'; signals: SignalsSummary }
+  | { id: number; type: 'logs_apart'; total: number; records: LogRecord[] }
   | { id: number; type: 'set'; view: SetView }
   | { id: number; type: 'case_answer'; found: { fileName: string; answer: ToolAnswer } | null }
-  | { id: number; type: 'trace'; trace: TraceRecord }
-  | { id: number; type: 'key_visibility'; visible: boolean; groundTruth: GroundTruth | null }
+  | { id: number; type: 'trace'; trace: TraceRecord; marks: Map<string, SpanMarks> | null }
+  | { id: number; type: 'key_visibility'; visible: boolean; key: KeyView | null; marks: Map<string, SpanMarks> | null }
   | { id: number; type: 'answer_loaded'; fileName: string; answer: ToolAnswer }
   | { id: number; type: 'answer_reading'; reading: AnswerReading | null }
   | { id: number; type: 'answer_cleared' }

@@ -7,6 +7,8 @@ import type { CardView, CaseRow, SetView } from '../core/types.ts';
 import { el } from './dom.ts';
 
 export interface CasesHooks {
+  /** The info icon of a section. */
+  icon(section: 'cases' | 'scorecard'): HTMLElement;
   /** A line was chosen. */
   open(at: number): void;
   /** Another scorecard was chosen, or none. */
@@ -104,7 +106,11 @@ export function createCasesView(hooks: CasesHooks): CasesView {
   scroller.tabIndex = 0;
   scroller.setAttribute('role', 'region');
   scroller.setAttribute('aria-label', 'Cases');
-  section.append(title, about, notes, controls, totals, filterBar, scroller);
+  const header = el('div', 'rp-section-header');
+  header.append(title, hooks.icon('cases'));
+  const cardHead = el('div', 'rg-card-head');
+  cardHead.append(el('h3', 'rg-panel-sub', 'Scorecard'), hooks.icon('scorecard'));
+  section.append(header, about, notes, controls, cardHead, totals, filterBar, scroller);
 
   let view: SetView | null = null;
   let filter = 'all';
@@ -128,6 +134,7 @@ export function createCasesView(hooks: CasesHooks): CasesView {
 
   function renderTotals(card: CardView | null): void {
     totals.hidden = card === null;
+    cardHead.hidden = card === null;
     if (!card) return;
     const { with_cause: w, negative_controls: n } = card.totals;
     const pc = (x: number) => `${(x * 100).toFixed(1)} %`;

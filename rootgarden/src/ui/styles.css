@@ -46,6 +46,9 @@
   --rp-bevel-engraved: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.6);
   --rp-text-silkscreen: 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.55);
   --rp-text-engraved: 0 1px 0 rgba(255, 255, 255, 0.85);
+  --rp-orange-glow: #ff6a38;
+  --rp-elev-popover: 0 10px 24px rgba(0, 0, 0, 0.42);
+  --rp-elev-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
   --rp-key-low:
     inset 0 1px 0 rgb(var(--rp-highlight-rgb) / 0.7),
     inset 0 -1px 0 rgb(var(--rp-shadow-rgb) / 0.16),
@@ -879,6 +882,8 @@ select.rg-field:first-child {
 }
 
 .rg-trace-viewport {
+  /* the list draws its own rows around the place it is scrolled to: the browser must not move that place as they change */
+  overflow-anchor: none;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -992,7 +997,8 @@ select.rg-field:first-child {
 
 .rg-wf-row {
   display: grid;
-  grid-template-columns: minmax(190px, 44%) minmax(120px, 1fr) auto;
+  /* the last column is as wide in every row, so that the bars of all rows share one time scale */
+  grid-template-columns: minmax(190px, 42%) minmax(100px, 1fr) 4.6rem;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -1008,6 +1014,10 @@ select.rg-field:first-child {
   font-size: 0.75rem;
 }
 
+.has-logs .rg-wf-row {
+  grid-template-columns: minmax(180px, 40%) minmax(100px, 1fr) 8rem;
+}
+
 .rg-wf-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
@@ -1018,7 +1028,8 @@ select.rg-field:first-child {
 }
 
 @media (max-width: 640px) {
-  .rg-wf-row {
+  .rg-wf-row,
+  .has-logs .rg-wf-row {
     grid-template-columns: 1fr auto;
   }
   .rg-bar-svg {
@@ -1084,6 +1095,78 @@ select.rg-field:first-child {
   fill: #ffffff;
 }
 
+.rg-wf-logs {
+  opacity: 0.8;
+}
+
+.rg-disclosure-btn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rg-disclosure-btn::before {
+  content: '▸';
+}
+
+.rg-disclosure-btn[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.rg-disclosure > :last-child:not(:first-child) {
+  padding: 8px 2px 4px;
+}
+
+.rg-buckets caption {
+  text-align: left;
+  font-size: 0.78rem;
+  padding: 4px 9px;
+}
+
+.rg-buckets tbody th {
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  background: none;
+  border-bottom-color: #e0dacf;
+  white-space: nowrap;
+}
+
+.rg-buckets td {
+  white-space: nowrap;
+}
+
+.rg-metric .rg-facts li {
+  padding: 0;
+  border: 0;
+}
+
+.rg-buckets-note {
+  margin: 0;
+  padding: 6px 9px;
+}
+
+.rg-bucket {
+  vertical-align: middle;
+}
+
+.rg-bucket-bar {
+  fill: #1f8a5f;
+}
+
+.rg-exemplar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
 .rg-wf-dur {
   white-space: nowrap;
   color: #c9d4ce;
@@ -1123,4 +1206,476 @@ select.rg-field:first-child {
 
 .rg-muted {
   color: var(--rp-ink-muted);
+}
+
+/* Help and About, as in Rootplant (RG-007) */
+
+.rg-info {
+  position: relative;
+  margin-left: auto;
+}
+
+.rp-info-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--rp-ink);
+  background: var(--rp-plate-hi);
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.rp-info-btn:hover,
+.rp-info-btn[aria-expanded='true'] {
+  background: var(--rp-ink);
+  color: var(--rp-plate-hi);
+}
+
+.rp-help-popover {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  width: 288px;
+  z-index: 60;
+  background: #1b201e;
+  color: #f4f1ea;
+  border: 1px solid var(--rp-orange-glow);
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: var(--rp-elev-popover);
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.rp-help-popover-title {
+  font-family: var(--rp-font-label);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.rp-help-popover-body {
+  margin: 0 0 8px;
+  color: #e6e2d8;
+}
+
+.rp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(16, 19, 18, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rp-about-modal {
+  max-width: 520px;
+  width: 100%;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-about-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-about-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-about-serial {
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rp-about-subtitle {
+  margin: 12px 0 6px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-about-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.rp-about-note {
+  background: var(--rp-plate);
+  border-left: 3px solid var(--rp-orange);
+  padding: 8px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+}
+
+.rp-about-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-about-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.rp-help-modal {
+  max-width: 680px;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--rp-tex-powder), var(--rp-chassis);
+  color: var(--rp-ink);
+  border: 2px solid var(--rp-knob);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: var(--rp-elev-modal);
+  font-family: var(--rp-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rp-help-header {
+  border-bottom: 2px solid var(--rp-border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rp-help-title {
+  margin: 0;
+  font-family: var(--rp-font-label);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
+}
+
+.rp-help-toc {
+  background: var(--rp-plate);
+  border-radius: 3px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.rp-help-toc-group {
+  margin: 8px 0 2px;
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rp-help-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.rp-help-heading {
+  margin: 18px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.2rem;
+  letter-spacing: 0.05em;
+  border-top: 2px solid var(--rp-border);
+  padding-top: 12px;
+}
+
+.rp-help-subtitle {
+  margin: 14px 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.rp-help-text {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+
+.rp-help-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rp-about-note a {
+  color: inherit;
+}
+
+.rp-about-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.rp-help-popover.is-inline {
+  position: static;
+  width: auto;
+  max-width: 460px;
+  margin: 4px 0 8px;
+}
+
+.rg-help-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rg-help-commands {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--rp-crt-bg);
+  color: #e6e2d8;
+  font-family: var(--rp-font-mono);
+  font-size: 0.76rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rg-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.rg-tab-row .rg-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.rg-info[hidden] {
+  display: none;
+}
+
+.rg-empty-head,
+.rg-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rg-empty-head {
+  justify-content: center;
+}
+
+.rg-empty-head .rg-info,
+.rg-card-head .rg-info {
+  margin-left: 0;
+}
+
+.rg-empty-head .rp-help-popover,
+.rg-card-head .rp-help-popover {
+  text-align: left;
+}
+
+.rg-card-head .rp-help-popover {
+  right: auto;
+  left: 0;
+}
+
+.rg-card-head[hidden] {
+  display: none;
+}
+
+/* The guide through the example: a strip over the case, so that both are seen at once */
+.rg-tour {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex: none;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border-dark);
+  border-left: 4px solid var(--rp-orange);
+  border-radius: 5px;
+}
+
+.rg-tour[hidden] {
+  display: none;
+}
+
+.rg-tour-text {
+  flex: 1;
+  min-width: 0;
+  max-width: 920px;
+}
+
+.rg-tour-text p {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.rg-tour-text .rg-tour-place {
+  font-family: var(--rp-font-mono);
+  font-size: 0.72rem;
+  color: var(--rp-ink-muted);
+}
+
+.rg-tour-title {
+  margin: 0 0 4px;
+  font-family: var(--rp-font-label);
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+}
+
+.rg-tour-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 1000px) {
+  .rg-tour {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  /* on a small screen the page scrolls, so that the case under the guide keeps its room */
+  .rp-shell:has(.rg-tour:not([hidden])),
+  .rp-shell:has(.rg-tour:not([hidden])) .rp-chassis {
+    height: auto;
+  }
+
+  .rg-tour:not([hidden]) ~ .rg-content {
+    flex: none;
+    height: 75vh;
+  }
+}
+
+/* A file of the bundle, field by field (RG-006) */
+.rg-file-title {
+  margin-top: 10px;
+  text-transform: none;
+}
+
+.rg-fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rg-fields .rg-fields {
+  padding-left: 14px;
+  border-left: 2px solid var(--rp-border);
+  margin-left: 5px;
+}
+
+.rg-fields > li {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 4px 0;
+}
+
+.rg-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.rg-field-row .rp-info-btn {
+  flex: none;
+}
+
+.rg-field-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rg-field-value {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rg-field-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  color: var(--rp-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rg-field-toggle::before {
+  content: '';
+  flex: none;
+  border: 5px solid transparent;
+  border-left: 7px solid currentColor;
+  border-right-width: 0;
+}
+
+.rg-field-toggle[aria-expanded='true']::before {
+  border: 5px solid transparent;
+  border-top: 7px solid currentColor;
+  border-bottom-width: 0;
+}
+
+.rg-raw {
+  margin: 0 0 8px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border);
+  border-radius: 4px;
+  font-family: var(--rp-font-mono);
+  font-size: 0.74rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

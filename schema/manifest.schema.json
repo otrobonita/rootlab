@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rootplant.vercel.app/schemas/rootplant/v1/manifest.schema.json",
+  "title": "Rootplant Bundle Manifest",
+  "description": "manifest.json of a bundle: what the bundle holds, which program made it, and the checksum of every other file (bundle-format.md section 3).",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "bundle_id",
+    "files"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string",
+      "description": "The version of the layout of this file."
+    },
+    "rootplant_version": {
+      "type": "string",
+      "description": "The version of Rootplant that made the bundle. It is a release, or the short id of a commit, with -dirty at the end when the program had been changed since then."
+    },
+    "generator_version": {
+      "type": "string",
+      "description": "The same version again, under the name that every program that makes bundles uses."
+    },
+    "bundle_name": {
+      "type": "string",
+      "description": "The file name that the bundle was made with. It often names the fault, so do not give it to a tool that you test."
+    },
+    "bundle_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$",
+      "description": "The number plate of the bundle. The telemetry and every answer to the case carry it, so that they can be told from other cases."
+    },
+    "scenario_name": {
+      "type": "string",
+      "description": "The name of the scenario that the case was made from. It often names the fault."
+    },
+    "template": {
+      "type": "string",
+      "description": "The kind of business in the case, such as credit or healthcare."
+    },
+    "organization": {
+      "type": "string",
+      "description": "The organisation in the case. It is made up."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The number that every random choice was made from. The same scenario and the same seed give the same case again."
+    },
+    "semconv_version": {
+      "type": "string",
+      "description": "The version of the OpenTelemetry naming rules for AI that the traces follow."
+    },
+    "annotation_mode": {
+      "type": "string",
+      "enum": [
+        "blind",
+        "annotated"
+      ],
+      "description": "blind: nothing in the telemetry names the cause. annotated: the steps are marked with it, which is for teaching and not for testing a tool."
+    },
+    "generated_at": {
+      "type": "string",
+      "description": "When the period of the case ends, in UTC. It is not the time when the file was made: the same scenario always gives exactly the same file."
+    },
+    "schema_versions": {
+      "type": "object",
+      "description": "The versions of the layouts that the other files follow.",
+      "properties": {
+        "scenario": {
+          "type": "string",
+          "description": "The version of the layout of scenario.yaml."
+        },
+        "ground_truth": {
+          "type": "string",
+          "description": "The version of the layout of ground-truth.json, the answer key."
+        },
+        "template": {
+          "type": "string",
+          "description": "The version of the layout of Rootplant's template."
+        },
+        "level_2_profile": {
+          "type": "string",
+          "description": "The version of the extra rules that Rootplant checks the telemetry against."
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "description": "How much telemetry there is.",
+      "properties": {
+        "flow_traces": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many flows there are: cases that run from start to finish, such as medicine orders."
+        },
+        "sync_traces": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many runs of background jobs there are. Rootgarden calls them shared state."
+        },
+        "total_traces": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Flows and background jobs together."
+        },
+        "flow_spans": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many steps the flows have together."
+        },
+        "sync_spans": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many steps the background jobs have together."
+        },
+        "total_spans": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "All steps together."
+        },
+        "traces_id": {
+          "type": "string",
+          "description": "A short fingerprint of the traces. Two bundles with the same one have exactly the same traces."
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "description": "Every other file in the bundle, with what is needed to check that nobody has changed it.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "One file in the bundle.",
+        "required": [
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The fingerprint of the file. If one character in the file is changed, it no longer matches, and Rootgarden refuses the bundle."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The size of the file in bytes."
+          },
+          "format": {
+            "type": "string",
+            "description": "The format of the file, and its version."
+          }
+        }
+      }
+    }
+  }
+}

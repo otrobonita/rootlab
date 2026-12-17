@@ -262,6 +262,53 @@ try {
     fail('the page was served without a Content-Security-Policy');
   }
 
+  // RG-007: About at the start, and not again in the session. Then the example, through its guide to the help.
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  if ((await dialog.count()) !== 0) fail('About shows again in the same session');
+  await page.getByRole('button', { name: 'Open the example' }).click();
+  const guide = page.getByRole('region', { name: 'The example, step by step' });
+  for (let at = 1; at <= 6; at++) {
+    await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
+    const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');
+    await chosen.waitFor({ timeout: 5000 });
+    // The virtual list draws its rows again after a step, and a row has no box while it does, so ask again until it settles.
+    let shown = false;
+    for (const until = Date.now() + 5000; !shown && Date.now() < until; ) {
+      const [row, list] = [await chosen.boundingBox(), await page.locator('.rg-trace-viewport').boundingBox()];
+      shown = !!row && !!list && row.y >= list.y && row.y + row.height <= list.y + list.height;
+      if (!shown) await page.waitForTimeout(100);
+    }
+    if (!shown) fail(`step ${at} of the example: the order it is about does not show in the list`);
+    if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
+    if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
+  }
+  await page.getByText('rootproof-baseline-rank-corr').first().waitFor({ timeout: 5000 });
+  if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
+  await guide.getByRole('button', { name: 'Test your own tools' }).click();
+  const heading = dialog.getByRole('heading', { name: 'The quick test' });
+  const [box, windowBox] = [await heading.boundingBox(), await dialog.boundingBox()];
+  if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the end of the example does not lead to its place in Help');
+  await page.keyboard.press('Escape');
+
+  // a narrow screen shows one pane at a time, and the list stands where it was when it comes back
+  const wide = page.viewportSize();
+  const chosenRow = page.locator('.rg-trace-row[aria-pressed="true"]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const pane of ['Waterfall', 'Traces']) await page.getByRole('button', { name: pane, exact: true }).click();
+  await chosenRow.waitFor({ timeout: 5000 });
+  await page.setViewportSize(wide);
+  await chosenRow.waitFor({ timeout: 5000 });
+
+  // RG-006: a file of the bundle, with the text of its schema
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.getByRole('button', { name: 'Read manifest.json' }).click();
+  await page.getByRole('button', { name: 'Help: bundle_id' }).click();
+  if (!(await page.getByText('The number plate of the bundle').isVisible())) fail('RG-006: a field has no text of its schema');
+  await page.getByRole('button', { name: 'Raw text' }).click();
+  await page.getByText('"manifest_version": "0.3"').waitFor({ timeout: 5000 });
+
   // Load bundle through the real Web Worker
   const fileInputs = page.locator('input[type="file"]');
   await fileInputs.nth(0).setInputFiles({
@@ -344,6 +391,18 @@ try {
   if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');
   if ((await page.content()).includes('BROWSER_CANARY')) fail('RG-014: the key of the bundle before stays in the page');
 
+  // RG-013: a loose file of logs, read by the worker after it has opened, with a hostile line that stays text
+  const hostileLog = '<script>window.__xss=1</script> [x](https://evil.example)';
+  const logs = JSON.stringify({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ timeUnixNano: '1700000000000000000', severityNumber: 17, body: { stringValue: hostileLog } }] }] }] });
+  await fileInputs.nth(1).setInputFiles({ name: 'logs.otlp.json', mimeType: 'application/json', buffer: Buffer.from(`${logs}\n${fixture.tracesBytes}`) });
+  await page.getByRole('tab', { name: 'Signals' }).click();
+  await page.getByRole('button', { name: '1 record under no span' }).waitFor({ timeout: 5000 });
+  if (!(await page.locator('[data-section="signals"]').innerText()).includes('<script>')) {
+    await page.getByRole('button', { name: '1 record under no span' }).click();
+    await page.locator('[data-section="signals"]').filter({ hasText: hostileLog }).waitFor({ timeout: 5000 });
+  }
+  if (await page.evaluate(() => Boolean(window.__xss) || document.querySelectorAll('[data-section="signals"] a').length > 0)) fail('RG-ACC-015: the text of a log became more than text');
+
   // RG-ACC-003: the archive of G7 is refused with the reason, and the page answers while the worker inflates it
   await page.evaluate(() => {
     window.__gap = 0;
@@ -391,7 +450,7 @@ try {
 
   for (const v of await page.evaluate(() => window.__csp)) fail(`Content-Security-Policy violation: ${v}`);
 } catch (err) {
-  fail(`a step failed: ${err.message.split('\n')[0]}`);
+  fail(`a step failed: ${err.message.split('\n').slice(0, 4).join(' | ')} ${(err.stack ?? '').split('\n').filter((l) => l.includes('browser-tests')).join(' ')}`);
 } finally {
   await browser.close();
   preview.kill();

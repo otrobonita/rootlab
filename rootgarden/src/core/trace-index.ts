@@ -33,6 +33,10 @@ export class TraceIndex {
   private readonly shared: boolean[] = [];
   /** Each text in lower case, with the traces that hold it, in order. */
   private readonly texts = new Map<string, number[]>();
+  /** All those texts as one, a line each, with where each starts: one search through it beats a hundred thousand small ones. */
+  private allText = '';
+  private textStarts = new Uint32Array(0);
+  private textPlaces: number[][] = [];
   private readonly columns = new Map<string, Column>();
   /** The flows with one outcome: the file does not change, so they are worked out once. */
   private readonly outcomes = new Map<string, Uint8Array>();
@@ -55,6 +59,15 @@ export class TraceIndex {
   trace(traceId: string): TraceRecord | null {
     const at = this.traces.placeOf(traceId);
     return at === undefined ? null : this.traces.record(at);
+  }
+
+  hasSpan(traceId: string, spanId: string): boolean {
+    return this.traces.hasSpan(traceId, spanId);
+  }
+
+  /** Where the clock of the page is 0, in nanoseconds; null when the file holds no trace. */
+  get zero(): bigint | null {
+    return this.traces.zero;
   }
 
   /** Takes every trace into the index, so that it can be filtered. */
@@ -82,6 +95,12 @@ export class TraceIndex {
         }
       }
     }
+    const texts = [...this.texts.keys()];
+    this.allText = texts.join('\n');
+    this.textPlaces = [...this.texts.values()];
+    this.textStarts = new Uint32Array(texts.length);
+    for (let i = 1; i < texts.length; i++) this.textStarts[i] = this.textStarts[i - 1]! + texts[i - 1]!.length + 1;
+    this.texts.clear();
     return this;
   }
 
@@ -124,10 +143,7 @@ export class TraceIndex {
     }
     for (const clause of query.attributes) and(this.withAttribute(clause));
     if (query.outcome) {
-      const target = key.targetOutcome ?? '';
-      let flows = this.outcomes.get(target);
-      if (!flows) this.outcomes.set(target, (flows = this.withOutcome(target)));
-      and(flows);
+      and(this.outcome(key.targetOutcome ?? ''));
     }
     const needle = query.text.trim().toLowerCase();
     if (needle !== '') and(this.withText(needle));
@@ -136,6 +152,13 @@ export class TraceIndex {
     let next = 0;
     for (let i = 0; i < n; i++) if (keep[i]) out[next++] = i;
     return out;
+  }
+
+  /** The flows with an outcome, worked out the first time. It can be asked for ahead of the filter. */
+  outcome(target: string): Uint8Array {
+    let flows = this.outcomes.get(target);
+    if (!flows) this.outcomes.set(target, (flows = this.withOutcome(target)));
+    return flows;
   }
 
   private mask(places: Iterable<number | undefined>): Uint8Array {
@@ -147,15 +170,27 @@ export class TraceIndex {
   private withText(needle: string): Uint8Array {
     const out = new Uint8Array(this.starts.length);
     let left = out.length;
-    for (const [text, places] of this.texts) {
-      if (!text.includes(needle)) continue;
-      for (const at of places) {
-        if (out[at] === 0) {
-          out[at] = 1;
-          left -= 1;
-        }
+    const { allText, textStarts, textPlaces } = this;
+    let text = 0;
+    for (let found = allText.indexOf(needle); found >= 0 && left > 0; ) {
+      // the text that the place is in: the last one that starts at or before it
+      let above = textStarts.length;
+      while (above - text > 1) {
+        const middle = (text + above) >> 1;
+        if (textStarts[middle]! <= found) text = middle;
+        else above = middle;
       }
-      if (left === 0) break;
+      const end = above < textStarts.length ? textStarts[above]! - 1 : allText.length;
+      // a needle with a line feed could run from one text into the next
+      if (found + needle.length <= end) {
+        for (const at of textPlaces[text]!) {
+          if (out[at] === 0) {
+            out[at] = 1;
+            left -= 1;
+          }
+        }
+        found = above < textStarts.length ? allText.indexOf(needle, end + 1) : -1;
+      } else found = allText.indexOf(needle, found + 1);
     }
     return out;
   }
@@ -180,16 +215,23 @@ export class TraceIndex {
     const left = target.slice(0, split);
     const wanted = target.slice(split + 1);
 
-    const readers = new Map<number, number[]>();
-    for (let flow = 0; flow < this.length; flow++) {
-      if (this.shared[flow]) continue;
-      for (const run of this.traces.reads(flow)) {
-        const held = readers.get(run);
-        if (held) held.push(flow);
-        else readers.set(run, [flow]);
+    // which flows read a run matters only when a component that matches has run in one
+    let readers: Map<number, number[]> | null = null;
+    const readersOf = (run: number): readonly number[] => {
+      if (!readers) {
+        readers = new Map();
+        for (let flow = 0; flow < this.length; flow++) {
+          if (this.shared[flow]) continue;
+          for (const read of this.traces.reads(flow)) {
+            const held = readers.get(read);
+            if (held) held.push(flow);
+            else readers.set(read, [flow]);
+          }
+        }
       }
-    }
-    const rowsOf = (at: number): readonly number[] => (this.shared[at] ? (readers.get(at) ?? []) : [at]);
+      return readers.get(run) ?? [];
+    };
+    const rowsOf = (at: number): readonly number[] => (this.shared[at] ? readersOf(at) : [at]);
 
     // of the components that match, the one named, then the one in most rows, then the first by name
     interface Row { text: boolean; hit: boolean; sum: number }

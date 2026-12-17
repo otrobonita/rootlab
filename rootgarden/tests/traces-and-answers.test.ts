@@ -60,11 +60,12 @@ describe('OTLP trace parsing, bidirectional span links & performance (RG-004, RG
 
     const revealed = session.setKeyVisible(true);
     expect(revealed.visible).toBe(true);
-    expect(revealed.groundTruth?.root_cause?.origin).toBe('tool:bureau_feed_sync');
+    expect(revealed.key?.root_cause?.origin).toBe('tool:bureau_feed_sync');
 
     const hiddenAgain = session.setKeyVisible(false);
     expect(hiddenAgain.visible).toBe(false);
-    expect(hiddenAgain.groundTruth).toBeNull();
+    expect(hiddenAgain.key).toBeNull();
+    expect(session.marks(SHARED_TRACE_ID)).toBeNull();
   });
 
   it('RG-015: reads each suspect against the key with Rootproof\'s scoring code, and only while the key shows', () => {

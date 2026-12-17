@@ -16,6 +16,7 @@ one of them into `dist/licenses/<package>/`, and lists them with their versions 
 | `json-schema-traverse` | 1.0.0 | MIT | 2017 Evgeny Poberezkin | Used by `ajv` |
 | `require-from-string` | 2.0.2 | MIT | Vsevolod Strukchinsky | Used by `ajv` |
 | `fflate` | 0.8.3 | MIT | 2026 Arjun Barrett | Zip archives |
+| `yaml` | 2.9.1 | ISC | Eemeli Aro | Content files |
 
 The two typefaces are licensed under the SIL Open Font License 1.1, which requires that its text travels with the
 fonts. It does: `dist/licenses/@fontsource/barlow-condensed/LICENSE` and `dist/licenses/@fontsource/ibm-plex-mono/LICENSE`.

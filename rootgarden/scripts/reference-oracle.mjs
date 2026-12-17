@@ -120,6 +120,19 @@ export function referenceOutcome(traces, target) {
   return new Set(rows.filter(hit).map((r) => r.id));
 }
 
+/** Every log record of logs.otlp.json, with the span it names or null, and every exemplar of metrics.otlp.json (RG-ACC-014, RG-ACC-015). */
+export function referenceSignals(logLines, metricLines) {
+  const requests = (text) => (text ?? '').split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line));
+  const named = (x) => (x.traceId && x.spanId ? `${x.traceId}:${x.spanId}` : null);
+  const logs = requests(logLines).flatMap((r) => r.resourceLogs ?? []).flatMap((r) => r.scopeLogs ?? []).flatMap((s) => s.logRecords ?? []);
+  const metrics = requests(metricLines).flatMap((r) => r.resourceMetrics ?? []).flatMap((r) => r.scopeMetrics ?? []).flatMap((s) => s.metrics ?? []);
+  const points = metrics.flatMap((m) => ['gauge', 'sum', 'histogram', 'exponentialHistogram', 'summary'].flatMap((kind) => m[kind]?.dataPoints ?? []));
+  return {
+    logs: logs.map((log) => ({ span: named(log), body: shown(log.body) ?? '' })),
+    exemplars: points.flatMap((p) => p.exemplars ?? []).map(named),
+  };
+}
+
 /** Every attribute in the file with its different values as the page shows them: numbers by size, the rest by text. */
 export function referenceAttributes(traces) {
   const all = new Map();
