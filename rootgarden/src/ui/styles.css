@@ -92,16 +92,16 @@ body,
  * The size of text follows what it is for, and everything that holds text is measured in rem:
  *   --rg-text     what is read as sentences: help, explanations, reasons, messages
  *   --rg-control  buttons, fields and tabs
- *   --rg-dense    values in tables, lists, the waterfall and code, where many lines have to show at once
- *   --rg-small    badges and the second line of a row: a few words, never a sentence. Nothing is smaller.
+ *   --rg-dense    values in tables and lists of facts, code, and badges: a few words or a number, never a sentence
+ *   --rg-compact  the list of traces and the waterfall, where the overview is worth more than each line. Nothing is smaller.
  * 1rem is the size the reader has chosen in the browser, and it grows on a screen with very much room.
  */
 html {
   font-size: 100%;
   --rg-text: 1rem;
   --rg-control: 0.9375rem;
-  --rg-dense: 0.875rem;
-  --rg-small: 0.8125rem;
+  --rg-dense: 0.8125rem;
+  --rg-compact: 0.75rem;
 }
 
 @media (min-width: 2200px) {
@@ -210,7 +210,7 @@ input:focus-visible,
 
 .rg-subtitle {
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-small);
+  font-size: var(--rg-dense);
   font-weight: 600;
   color: var(--rp-ink-muted);
   text-transform: uppercase;
@@ -478,7 +478,7 @@ input:focus-visible,
   box-shadow: inset 0 2px 0 var(--rp-border-dark), inset 0 -2px 0 var(--rp-border-dark);
 }
 
-@media (max-width: 70rem) {
+@media (max-width: 76rem) {
   .rg-cases {
     overflow-y: auto;
   }
@@ -595,7 +595,7 @@ input:focus-visible,
 .rg-badge {
   display: inline-block;
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-small);
+  font-size: var(--rg-dense);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -701,7 +701,9 @@ input:focus-visible,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(21rem, 26fr) minmax(0, 43fr) minmax(22rem, 31fr);
+  --rg-left: minmax(21rem, 26fr);
+  --rg-right: minmax(22rem, 31fr);
+  grid-template-columns: var(--rg-left) minmax(0, 43fr) var(--rg-right);
   gap: 10px;
 }
 
@@ -724,7 +726,7 @@ input:focus-visible,
 }
 
 /* A narrow screen shows one pane at a time */
-@media (max-width: 70rem) {
+@media (max-width: 76rem) {
   .rg-view-nav {
     display: flex;
   }
@@ -934,7 +936,7 @@ select.rg-field:first-child {
   gap: 3px;
   width: 100%;
   /* ROW_REM in app.ts */
-  height: 3.625rem;
+  height: 3.25rem;
   padding: 5px 9px;
   text-align: left;
   background: var(--rp-paper);
@@ -965,7 +967,7 @@ select.rg-field:first-child {
 
 .rg-trace-row-title {
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-dense);
+  font-size: var(--rg-compact);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -974,7 +976,7 @@ select.rg-field:first-child {
 
 .rg-trace-row-sub {
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-small);
+  font-size: var(--rg-compact);
   color: var(--rp-ink-muted);
 }
 
@@ -1042,7 +1044,7 @@ select.rg-field:first-child {
   text-align: left;
   cursor: pointer;
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-dense);
+  font-size: var(--rg-compact);
 }
 
 .has-logs .rg-wf-row {
@@ -1201,7 +1203,7 @@ select.rg-field:first-child {
 .rg-wf-dur {
   white-space: nowrap;
   color: #c9d4ce;
-  font-size: var(--rg-small);
+  font-size: var(--rg-compact);
 }
 
 .rg-span-detail {
@@ -1261,7 +1263,7 @@ select.rg-field:first-child {
   background: var(--rp-plate-hi);
   color: var(--rp-ink);
   font-family: var(--rp-font-mono);
-  font-size: var(--rg-small);
+  font-size: var(--rg-dense);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -1353,7 +1355,7 @@ select.rg-field:first-child {
 }
 
 .rp-about-serial {
-  font-size: var(--rg-small);
+  font-size: var(--rg-dense);
   color: var(--rp-ink-muted);
 }
 
@@ -1615,7 +1617,7 @@ select.rg-field:first-child {
   margin-left: auto;
 }
 
-@media (max-width: 70rem) {
+@media (max-width: 76rem) {
   .rg-tour {
     flex-direction: column;
     align-items: stretch;
@@ -1738,13 +1740,93 @@ select.rg-field:first-child {
   transform: translateX(-50%);
 }
 
-/* a narrow part of the screen: the tabs take a second line before one of them is cut */
-@media (max-width: 40rem) {
+/* the tabs take a second line before one of them is covered */
+.rg-tab-row {
+  align-items: flex-start;
+}
+
+.rg-tab-row .rg-tabs {
+  flex-wrap: wrap;
+}
+
+.rg-trace-row .rg-badge,
+.rg-wf-row .rg-badge {
+  font-size: var(--rg-compact);
+  padding-block: 0;
+}
+
+/* A side pane that is put away leaves a strip, and the waterfall takes the room */
+.rg-side-strip {
+  display: none;
+}
+
+.rg-side-hide {
+  display: inline-flex;
+  flex: none;
+  padding: 5px 7px;
+}
+
+.rg-side-icon {
+  display: block;
+  width: 1.125rem;
+  height: 0.875rem;
+}
+
+@media (min-width: 76.01rem) {
+  .rg-workspace.no-traces {
+    --rg-left: 2.9rem;
+  }
+
+  .rg-workspace.no-details {
+    --rg-right: 2.9rem;
+  }
+
+  .rg-pane.is-away {
+    padding: 6px;
+  }
+
+  .rg-pane.is-away > :not(.rg-side-strip) {
+    display: none;
+  }
+
+  .rg-pane.is-away > .rg-side-strip {
+    display: flex;
+    flex: 1;
+  }
+}
+
+/* the whole strip can be pressed */
+.rg-side-show {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.rg-side-show span {
+  writing-mode: vertical-rl;
+  text-transform: capitalize;
+}
+
+@media (max-width: 76rem) {
+  .rg-side-hide {
+    display: none;
+  }
+}
+
+@media (max-width: 100rem) {
   .rg-tab-row {
-    align-items: flex-start;
+    gap: 5px;
   }
 
   .rg-tab-row .rg-tabs {
-    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .rg-tab {
+    padding-inline: 5px;
+    letter-spacing: 0.03em;
   }
 }

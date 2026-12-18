@@ -293,6 +293,21 @@ try {
   if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the end of the example does not lead to its place in Help');
   await page.keyboard.press('Escape');
 
+  // every tab can be pressed also where three panes only just fit
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1230, height: 800 });
+  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  await page.setViewportSize(size);
+
+  // the waterfall takes the room of the panes that are put away, and gives it back
+  const waterfall = page.locator('[data-pane="waterfall"]');
+  const before = (await waterfall.boundingBox()).width;
+  for (const pane of ['traces', 'details']) await page.getByRole('button', { name: `Hide ${pane}` }).click();
+  const alone = (await waterfall.boundingBox()).width;
+  if (alone < before * 1.8) fail(`the waterfall is ${alone} wide without the side panes, and ${before} with them`);
+  for (const pane of ['details', 'traces']) await page.getByRole('button', { name: `Show ${pane}` }).click();
+  if (Math.abs((await waterfall.boundingBox()).width - before) > 1) fail('the side panes do not come back as they were');
+
   // a narrow screen shows one pane at a time, and the list stands where it was when it comes back
   const wide = page.viewportSize();
   const chosenRow = page.locator('.rg-trace-row[aria-pressed="true"]');

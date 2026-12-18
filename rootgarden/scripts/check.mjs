@@ -116,7 +116,7 @@ const RULES = {
         hits(f, /(?:^|[\s;{])font(?:-size)?:/, (line) => {
           if (/font:\s*inherit;/.test(line)) return true;
           const size = /font-size:\s*([^;]+);/.exec(line)?.[1].trim();
-          return size !== undefined && (/^var\(--rg-(?:text|control|dense|small)\)$/.test(size) || (/^[\d.]+rem$/.test(size) && Number.parseFloat(size) >= 1) || (/^[\d.]+%$/.test(size) && Number.parseFloat(size) >= 100));
+          return size !== undefined && (/^var\(--rg-(?:text|control|dense|compact)\)$/.test(size) || (/^[\d.]+rem$/.test(size) && Number.parseFloat(size) >= 1) || (/^[\d.]+%$/.test(size) && Number.parseFloat(size) >= 100));
         }),
       ),
   },

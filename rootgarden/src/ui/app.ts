@@ -13,11 +13,12 @@ import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
+import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
 /** The height of a row of the list in rem, as `.rg-trace-row` has it: it follows the size of text the reader has chosen. */
-const ROW_REM = 3.625;
+const ROW_REM = 3.25;
 const rowHeightNow = (): number => ROW_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 const DEFAULT_VIEWPORT_HEIGHT = 540;
 const OVERSCAN = 8;
@@ -417,7 +418,8 @@ export function mountRootgarden(
   const tabIcons = new Map(tabOrder.map((tab) => [tab, info.section(tab)]));
   const tabRow = el('div', 'rg-tab-row');
   tabRow.append(tabList, ...tabIcons.values());
-  inspector.append(tabRow, spanSection, keySection, answerSection, signalsSection, overviewSection);
+  const sideDetails = createSidePane(inspector, tabRow, 'details', 'right', (open) => workspace.classList.toggle('no-details', !open));
+  inspector.append(sideDetails.strip, tabRow, spanSection, keySection, answerSection, signalsSection, overviewSection);
 
   workspace.append(traceListSection, waterfallSection, inspector);
   contentArea.append(viewNav, workspace);
@@ -436,7 +438,9 @@ export function mountRootgarden(
     if (tab === 'span' && spanPanelDue) renderSpanPanel();
   }
 
+  /** Shows a pane: the one of a narrow screen, and beside the others on a wide one also when it was hidden. */
   function setView(view: WorkspaceView): void {
+    if (view === 'inspect') sideDetails.open();
     workspace.dataset.view = view;
     for (const [v, btn] of viewButtons) btn.setAttribute('aria-pressed', v === view ? 'true' : 'false');
     if (view === 'traces') renderVirtualTraceRows();
@@ -446,6 +450,7 @@ export function mountRootgarden(
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
   traceHeader.append(traceTitle, info.section('traces'));
+  const sideTraces = createSidePane(traceListSection, traceHeader, 'traces', 'left', (open) => workspace.classList.toggle('no-traces', !open));
 
   const filterBar = el('div', 'rg-filter-bar');
   const searchInput = el('input', 'rg-search-input');
@@ -615,7 +620,7 @@ export function mountRootgarden(
   const rowsHost = el('div', 'rg-trace-rows');
   const bottomSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
   traceViewport.append(topSpacer, rowsHost, bottomSpacer);
-  traceListSection.append(traceHeader, filterBar, searchInput, more, clauseList, clearFiltersBtn, traceCountLine, traceViewport);
+  traceListSection.append(sideTraces.strip, traceHeader, filterBar, searchInput, more, clauseList, clearFiltersBtn, traceCountLine, traceViewport);
   renderFacets();
   setInspectorTab('span');
   setView('waterfall');
@@ -1728,6 +1733,7 @@ export function mountRootgarden(
       renderVirtualTraceRows();
       // a narrow screen shows one pane: the list for a filter, and otherwise what the step wrote down
       if (step.filter) setView('traces');
+      sideTraces.open();
     }
     if (step.answer) {
       try {

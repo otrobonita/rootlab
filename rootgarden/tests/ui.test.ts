@@ -265,6 +265,33 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(host.querySelector('[role="status"]')?.textContent).toContain(`Verified bundle ${valid.bundleId}`);
   });
 
+  it('puts a side pane away and brings it back, also when something is asked for that shows in it', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    const button = (label: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+    const away = () => [...host.querySelectorAll('.is-away')].map((p) => (p as HTMLElement).dataset.pane);
+    button('Hide details').click();
+    button('Hide traces').click();
+    expect(away()).toEqual(['traces', 'inspect']);
+    expect(document.activeElement).toBe(button('Show traces'));
+    button('Show traces').click();
+    expect(away()).toEqual(['inspect']);
+    expect(document.activeElement).toBe(button('Hide traces'));
+
+    // a trace does not need the details, a span does
+    host.querySelector<HTMLButtonElement>('.rg-trace-row')!.click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(away()).toEqual(['inspect']);
+    host.querySelector<HTMLButtonElement>('button[data-span-id]')!.click();
+    expect(away()).toEqual([]);
+    button('Hide details').click();
+    await app.setKeyVisible(true);
+    expect(away()).toEqual([]);
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    app.dispose();
+  });
+
   it('RG-004 & RG-021: virtualizes large trace lists, supports keyboard navigation, and passes axe-core WCAG 2.1 checks', async () => {
     const host = freshHost();
     const app = mountRootgarden(host, { backend: new SessionBackend() });

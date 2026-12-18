@@ -62,7 +62,7 @@ A trace stays when every filter in use keeps it.
 
 ### The size of text
 
-Text follows what it is for, by four sizes at the top of `src/ui/styles.css`: sentences at `1rem`, buttons and fields a little smaller, values in tables and lists at `0.875rem`, and badges at `0.8125rem`. Nothing is smaller, and `npm run check` (rule `readable-text`) refuses it. `1rem` is what the reader has chosen in the browser, and it grows on a window of 2,200 pixels and more.
+Text follows what it is for, by four sizes at the top of `src/ui/styles.css`: sentences at `1rem`, buttons and fields a little smaller, values in tables and badges at `0.8125rem`, and the list of traces and the waterfall at `0.75rem`, because the overview is worth more there than each line. Nothing is smaller, and `npm run check` (rule `readable-text`) refuses it. `1rem` is what the reader has chosen in the browser, and it grows on a window of 2,200 pixels and more.
 
 ### What a folder gives away
 
