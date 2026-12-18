@@ -33,7 +33,7 @@
         "energy",
         "public-sector"
       ],
-      "description": "The kind of business in the case, such as credit or healthcare. It decides which agents and tools there are.",
+      "description": "The kind of business in the test case, such as credit or healthcare. It decides which agents and tools there are.",
       "$comment": "RP-SCN-001"
     },
     "risk_class": {
@@ -83,7 +83,7 @@
           "type": "string",
           "pattern": "^P(?:[1-7]D|T(?:[1-9]|[1-9]\\d|1[0-6]\\d)H(?:[0-5]?\\dM)?)$",
           "default": "PT6H",
-          "description": "How long a period the case covers. PT12H is 12 hours, and P1D is one day.",
+          "description": "How long a period the test case covers. PT12H is 12 hours, and P1D is one day.",
           "$comment": "RP-SCN-005"
         }
       },
@@ -92,7 +92,7 @@
         "traces": 200,
         "window": "PT6H"
       },
-      "description": "How big the case is."
+      "description": "How big the test case is."
     },
     "spans_per_trace": {
       "type": "object",
@@ -338,7 +338,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991,
-      "description": "The number that every random choice is made from. The same scenario and the same seed give the same case again.",
+      "description": "The number that every random choice is made from. The same scenario and the same seed give the same test case again.",
       "$comment": "RP-SCN-020"
     },
     "semconv_version": {
@@ -399,7 +399,7 @@
     },
     "causal_model": {
       "$ref": "#/$defs/CausalModel",
-      "description": "What affects what in this case: the rules that the values are worked out from.",
+      "description": "What affects what in this test case: the rules that the values are worked out from.",
       "$comment": "RP-SCN-050..056"
     },
     "realism": {
@@ -507,7 +507,7 @@
           "items": {
             "$ref": "#/$defs/CausalNode"
           },
-          "description": "The values in the case, such as an income or a score."
+          "description": "The values in the test case, such as an income or a score."
         },
         "edges": {
           "type": "array",
@@ -713,7 +713,7 @@
         },
         "shuffle": {
           "type": "boolean",
-          "description": "True for a case with nothing to find: the values are mixed between the flows, so that none of them explains another."
+          "description": "True for a test case with nothing to find: the values are mixed between the flows, so that none of them explains another."
         },
         "report_outcome": {
           "type": "boolean",

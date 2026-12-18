@@ -4,19 +4,25 @@
 
 import { tellsTheAnswer } from '../core/key-files.ts';
 import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
+import { LOOK_AT, whatIsIt, type FileGuess } from '../core/what-is-it.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
-import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import type { AnswerReading, CaseRow, GuessReply, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { openAbout } from './about.ts';
+import { renderAnswer, renderNoAnswer } from './answer-panel.ts';
 import { caseName, createCasesView } from './cases.ts';
-import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
+import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } from './dom.ts';
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
+import { guessCard, renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
+import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
+import { createSplitButton } from './split-button.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
-const ROW_HEIGHT = 54;
+/** The height of a row of the list in rem, as `.rg-trace-row` has it: it follows the size of text the reader has chosen. */
+const ROW_REM = 3.25;
+const rowHeightNow = (): number => ROW_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 const DEFAULT_VIEWPORT_HEIGHT = 540;
 const OVERSCAN = 8;
 
@@ -27,33 +33,6 @@ type InspectorTab = 'span' | 'key' | 'answer' | 'signals' | 'files';
 
 /** The pane a narrow screen shows; a wide screen shows all three side by side. */
 type WorkspaceView = 'traces' | 'waterfall' | 'inspect';
-
-/** The words of `rootlab inspect` for the class of a suspect, so that the two read alike. */
-const CLASS_LABEL: Record<SuspectClass, string> = {
-  cause: 'the cause',
-  cause_service: "the cause's service",
-  path: 'on the path',
-  decoy: 'a decoy',
-  other: 'other',
-  false_alarm: 'false alarm',
-};
-const CLASS_BADGE: Record<SuspectClass, string> = {
-  cause: 'rg-badge rg-badge-cause',
-  cause_service: 'rg-badge rg-badge-cause',
-  path: 'rg-badge rg-badge-hop',
-  decoy: 'rg-badge rg-badge-decoy',
-  other: 'rg-badge',
-  false_alarm: 'rg-badge rg-badge-error',
-};
-const FIRST_LABEL: Record<AnswerReading['first_suspect'], string> = {
-  cause: 'the cause',
-  cause_service: "the cause's service",
-  path: 'on the path of harm',
-  decoy: 'a decoy: misled',
-  other: 'none of the key',
-  nothing_found: 'nothing: the tool found nothing',
-  error: 'nothing: the answer is an error',
-};
 
 /** A text from a file that has to fit on a line. */
 const shortText = (text: string): string => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
@@ -82,7 +61,7 @@ interface NavTarget {
 
 export interface RootgardenController {
   loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void>;
-  /** Opens a loose OTLP/JSON Lines file of traces, unsealed (RG-003). */
+  /** Opens a loose OTLP/JSON file of traces, logs or metrics, unsealed (RG-003). */
   loadTracesBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   /** Opens a folder: bundles with their answers and scorecards, or a blind folder (RG-002, RG-016, RG-017). */
@@ -136,6 +115,7 @@ export function mountRootgarden(
    * browser lay out the page in between.
    */
   let listHeight = 0;
+  let rowHeight = rowHeightNow();
   let listTop = 0;
   /** What the list is filtered on. */
   let query: TraceQuery = { ...ANY_TRACE };
@@ -146,6 +126,10 @@ export function mountRootgarden(
   let selectedTraceId: string | null = null;
   let selectedSpanId: string | null = null;
   let navHistory: NavTarget[] = [];
+  /** What the reader took for the root cause in the open test case, in order; a span is null for "nothing to find". */
+  let guesses: Array<{ spanId: string | null; traceId: string | null; reply: GuessReply }> = [];
+  /** The list of test cases showed, and no single one, when the reader went to the start page. */
+  let fromCases = false;
   /** The file of the bundle that the Files tab shows, or none for the list of them. */
   let fileShown: string | null = null;
 
@@ -159,13 +143,15 @@ export function mountRootgarden(
   // Top hardware bar
   const topbar = el('header', 'rp-topbar');
   const brand = el('div', 'rg-brand');
-  const h1 = el('h1', 'rp-wordmark', 'Rootgarden');
-  // The version shows only when the build has one: a page with no version from Git says nothing, not "dev".
-  const subtitle = el(
-    'span',
-    'rg-subtitle',
-    ROOTGARDEN_VERSION === 'dev' ? 'Bundle & trace viewer' : `Bundle & trace viewer · ${ROOTGARDEN_VERSION}`,
-  );
+  const h1 = el('h1', 'rp-wordmark');
+  // the name leads to the start, as on most pages
+  const homeBtn = el('button', 'rg-home', 'Rootgarden');
+  homeBtn.type = 'button';
+  homeBtn.title = 'To the start page';
+  homeBtn.addEventListener('click', () => showStart());
+  h1.append(homeBtn);
+  // the version stands in About: here it would be one more thing to wonder about
+  const subtitle = el('span', 'rg-subtitle', 'Trace & Bundle Viewer');
   brand.append(h1, subtitle);
 
   const toolbar = el('div', 'rg-toolbar');
@@ -176,20 +162,12 @@ export function mountRootgarden(
   bundleInput.tabIndex = -1;
   bundleInput.setAttribute('aria-hidden', 'true');
 
-  const openBundleBtn = el('button', 'rp-btn-primary', 'Open bundle (.zip)');
-  openBundleBtn.type = 'button';
-  openBundleBtn.addEventListener('click', () => bundleInput.click());
-
   const folderInput = el('input', 'rg-visually-hidden');
   folderInput.type = 'file';
   folderInput.multiple = true;
   folderInput.setAttribute('webkitdirectory', '');
   folderInput.tabIndex = -1;
   folderInput.setAttribute('aria-hidden', 'true');
-  const openFolderBtn = el('button', 'rp-btn', 'Open folder');
-  openFolderBtn.type = 'button';
-  openFolderBtn.addEventListener('click', () => folderInput.click());
-
   const cardInput = el('input', 'rg-visually-hidden');
   cardInput.type = 'file';
   cardInput.accept = '.json,application/json';
@@ -202,20 +180,19 @@ export function mountRootgarden(
   tracesInput.tabIndex = -1;
   tracesInput.setAttribute('aria-hidden', 'true');
 
-  const openTracesBtn = el('button', 'rp-btn', 'Open OTLP file (.json)');
-  openTracesBtn.type = 'button';
-  openTracesBtn.addEventListener('click', () => tracesInput.click());
-
   const answerInput = el('input', 'rg-visually-hidden');
   answerInput.type = 'file';
   answerInput.accept = '.json,application/json';
   answerInput.tabIndex = -1;
   answerInput.setAttribute('aria-hidden', 'true');
 
-  const openAnswerBtn = el('button', 'rp-btn', 'Open answer (.json)');
-  openAnswerBtn.type = 'button';
-  openAnswerBtn.disabled = true;
-  openAnswerBtn.addEventListener('click', () => answerInput.click());
+  // any file at all: what it is, the file says itself
+  const anyInput = el('input', 'rg-visually-hidden');
+  anyInput.type = 'file';
+  anyInput.multiple = true;
+  anyInput.accept = '.zip,.json,.jsonl,application/zip,application/json';
+  anyInput.tabIndex = -1;
+  anyInput.setAttribute('aria-hidden', 'true');
 
   const clearAnswerBtn = el('button', 'rp-btn', 'Clear answer');
   clearAnswerBtn.type = 'button';
@@ -231,8 +208,20 @@ export function mountRootgarden(
   const keyLabel = el('span', '', 'Show answer key');
   keySwitch.append(keyLed, keyLabel);
 
+  // everything that can be opened, behind one button
+  const opener = createSplitButton('Open ZIP', () => bundleInput.click(), 'Open something else', [
+    { label: 'OTel file (.json)', about: 'Your own traces, logs or metrics', run: () => tracesInput.click() },
+    { label: 'Folder', about: "Many test cases, with a tool's answers", run: () => folderInput.click() },
+    { label: 'Scorecard (.json)', about: 'How a tool did on many test cases', run: () => cardInput.click() },
+    { label: 'Answer (.json)', about: 'What a tool says about the open test case', run: () => answerInput.click() },
+    { label: 'The example', about: 'Find a root cause, step by step', run: () => void openExample() },
+    { label: 'Start page', about: 'Drop any file there, or choose one', run: () => showStart() },
+  ]);
+  const openAnswerItem = opener.items[3]!;
+  openAnswerItem.disabled = true;
+
   // the inputs that came later stand last, so that the place of the others stays
-  toolbar.append(bundleInput, openBundleBtn, openFolderBtn, tracesInput, openTracesBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
+  toolbar.append(opener.root, bundleInput, tracesInput, answerInput, clearAnswerBtn, keySwitch, anyInput, folderInput, cardInput);
 
   const info = createInfoIcons();
   const aboutBtn = el('button', 'rp-btn', 'About');
@@ -243,12 +232,14 @@ export function mountRootgarden(
   const showAbout = (): void => openAbout(main, aboutBtn, () => void openExample());
   aboutBtn.addEventListener('click', showAbout);
   helpBtn.addEventListener('click', () => showHelp());
-  const tour = createTour({ show: (step) => void showExampleStep(step), finish: () => showHelp('quick_test') });
+  const tour = createTour({ show: (step) => void showExampleStep(step), finish: () => showHelp('quick_test'), ended: () => setStatus('You have left the example. It is still open, so you can look around in it.') });
   toolbar.append(aboutBtn, helpBtn);
   topbar.append(brand, toolbar);
 
   // Status / error banner
-  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip), a folder of bundles with answers and scorecards, or a loose OTLP/JSON file of traces, logs or metrics.');
+  // it says nothing until something happens: the start page speaks for itself
+  const banner = el('div', 'rg-banner');
+  banner.hidden = true;
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
 
@@ -256,7 +247,7 @@ export function mountRootgarden(
   const heldOutNote = el('p', 'rg-unsealed rg-held-out');
   heldOutNote.dataset.heldOut = 'true';
   heldOutNote.hidden = true;
-  heldOutNote.append(el('strong', '', 'Held-out'), document.createTextNode(' No answer key, no class of a suspect and no result of a case is shown. Do not publish what you see here.'));
+  heldOutNote.append(el('strong', '', 'Held-out'), document.createTextNode(' No answer key, no class of a suspect and no result of a test case is shown. Do not publish what you see here.'));
 
   // A loose file says so for as long as it is open, whatever the status line says (RG-003)
   const unsealedNote = el('p', 'rg-unsealed');
@@ -267,30 +258,42 @@ export function mountRootgarden(
 
   // Empty state drop area
   const emptyDrop = el('section', 'rg-empty-drop');
-  emptyDrop.setAttribute('aria-label', 'Open bundle');
+  emptyDrop.setAttribute('aria-label', 'Open a file');
   const emptyHead = el('div', 'rg-empty-head');
-  emptyHead.append(el('h2', 'rg-empty-title', 'No bundle open'), info.section('open'));
-  const emptyNote = el(
-    'p',
-    'rg-empty-note',
-    'New here? Open the example, and find your first root cause in five minutes. Or open a bundle that you made with Rootplant. Its answer key stays hidden until you ask for it.',
-  );
+  emptyHead.append(el('h2', 'rg-empty-title', 'Drop a file or a folder here'), info.section('open'));
+  const choose = (label: string, input: HTMLInputElement): HTMLButtonElement => {
+    const btn = el('button', 'rp-btn', label);
+    btn.type = 'button';
+    btn.addEventListener('click', () => input.click());
+    return btn;
+  };
+  const chooseRow = el('div', 'rg-choose');
+  chooseRow.append(choose('Choose a file', anyInput), choose('Choose a folder', folderInput));
+  // the open standard first: a reader may come with a file of their own
+  const kinds = el('dl', 'rg-kinds');
+  for (const [name, what] of [
+    ['OpenTelemetry file (OTel, .json)', 'Your own traces, logs or metrics.'],
+    ['Bundle (.zip)', 'A test case from Rootplant, with a known answer.'],
+    ['Folder', "Many test cases, with a tool's answers and its scorecard."],
+    ["Scorecard or answer (.json)", 'What a tool said, and how it did.'],
+  ] as const) {
+    const about = el('dd');
+    about.append(...ownText(what));
+    kinds.append(el('dt', '', name), about);
+  }
+  const zone = el('div', 'rg-drop-zone');
+  zone.append(emptyHead, el('p', 'rg-empty-note', 'Rootgarden sees what it is. Nothing leaves your computer.'), chooseRow, kinds);
   const exampleBtn = el('button', 'rp-btn-primary', 'Open the example');
   exampleBtn.type = 'button';
   exampleBtn.addEventListener('click', () => void openExample());
-  const emptyOpenBtn = el('button', 'rp-btn', 'Choose bundle (.zip)');
-  emptyOpenBtn.type = 'button';
-  emptyOpenBtn.addEventListener('click', () => bundleInput.click());
-  const emptyTracesBtn = el('button', 'rp-btn', 'Choose OTLP file (.json)');
-  emptyTracesBtn.type = 'button';
-  emptyTracesBtn.addEventListener('click', () => tracesInput.click());
-  const emptyFolderBtn = el('button', 'rp-btn', 'Choose folder');
-  emptyFolderBtn.type = 'button';
-  emptyFolderBtn.addEventListener('click', () => folderInput.click());
-  const emptyCardBtn = el('button', 'rp-btn', 'Choose scorecard (.json)');
-  emptyCardBtn.type = 'button';
-  emptyCardBtn.addEventListener('click', () => cardInput.click());
-  emptyDrop.append(emptyHead, emptyNote, exampleBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, emptyTracesBtn);
+  const newHere = el('div', 'rg-new-here');
+  newHere.append(el('h2', 'rg-empty-title', 'New here?'), el('p', 'rg-empty-note', 'Find your first root cause in five minutes.'), exampleBtn);
+  // what was open waits while the reader is at the start
+  const returnBtn = el('button', 'rp-btn rg-return', '← Back to what you had open');
+  returnBtn.type = 'button';
+  returnBtn.hidden = true;
+  returnBtn.addEventListener('click', () => leaveStart());
+  emptyDrop.append(returnBtn, zone, newHere);
 
   // The cases of a folder, and the way back to them from one that is open
   const cases = createCasesView({
@@ -300,7 +303,7 @@ export function mountRootgarden(
     addCard: () => cardInput.click(),
   });
   const caseNav = el('nav', 'rg-case-nav');
-  caseNav.setAttribute('aria-label', 'Cases');
+  caseNav.setAttribute('aria-label', 'Test cases');
   caseNav.hidden = true;
   const navButton = (label: string, act: () => void): HTMLButtonElement => {
     const btn = el('button', 'rp-btn', label);
@@ -312,7 +315,7 @@ export function mountRootgarden(
     const next = openCase === null ? null : cases.beside(openCase, by);
     if (next !== null) void openCaseAt(next);
   };
-  const allCasesBtn = navButton('← All cases', () => showCases(true));
+  const allCasesBtn = navButton('← All test cases', () => showCases(true));
   const prevCaseBtn = navButton('Previous', () => step(-1));
   const nextCaseBtn = navButton('Next', () => step(1));
   const casePlace = el('span', 'rg-mono');
@@ -414,11 +417,12 @@ export function mountRootgarden(
   const tabIcons = new Map(tabOrder.map((tab) => [tab, info.section(tab)]));
   const tabRow = el('div', 'rg-tab-row');
   tabRow.append(tabList, ...tabIcons.values());
-  inspector.append(tabRow, spanSection, keySection, answerSection, signalsSection, overviewSection);
+  const sideDetails = createSidePane(inspector, tabRow, 'details', 'right', (open) => workspace.classList.toggle('no-details', !open));
+  inspector.append(sideDetails.strip, tabRow, spanSection, keySection, answerSection, signalsSection, overviewSection);
 
   workspace.append(traceListSection, waterfallSection, inspector);
   contentArea.append(viewNav, workspace);
-  chassis.append(topbar, banner, tour.section, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea);
+  chassis.append(topbar, banner, tour.section, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea, el('p', 'rg-drop-here', 'Drop it here: an OTel file, a ZIP, a folder, a scorecard or an answer'));
 
   function setInspectorTab(tab: InspectorTab): void {
     inspectorTab = tab;
@@ -433,7 +437,9 @@ export function mountRootgarden(
     if (tab === 'span' && spanPanelDue) renderSpanPanel();
   }
 
+  /** Shows a pane: the one of a narrow screen, and beside the others on a wide one also when it was hidden. */
   function setView(view: WorkspaceView): void {
+    if (view === 'inspect') sideDetails.open();
     workspace.dataset.view = view;
     for (const [v, btn] of viewButtons) btn.setAttribute('aria-pressed', v === view ? 'true' : 'false');
     if (view === 'traces') renderVirtualTraceRows();
@@ -443,6 +449,7 @@ export function mountRootgarden(
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
   traceHeader.append(traceTitle, info.section('traces'));
+  const sideTraces = createSidePane(traceListSection, traceHeader, 'traces', 'left', (open) => workspace.classList.toggle('no-traces', !open));
 
   const filterBar = el('div', 'rg-filter-bar');
   const searchInput = el('input', 'rg-search-input');
@@ -612,7 +619,7 @@ export function mountRootgarden(
   const rowsHost = el('div', 'rg-trace-rows');
   const bottomSpacer = svgEl('svg', { class: 'rg-vspace', width: 1, height: 0, 'aria-hidden': 'true' });
   traceViewport.append(topSpacer, rowsHost, bottomSpacer);
-  traceListSection.append(traceHeader, filterBar, searchInput, more, clauseList, clearFiltersBtn, traceCountLine, traceViewport);
+  traceListSection.append(sideTraces.strip, traceHeader, filterBar, searchInput, more, clauseList, clearFiltersBtn, traceCountLine, traceViewport);
   renderFacets();
   setInspectorTab('span');
   setView('waterfall');
@@ -621,6 +628,8 @@ export function mountRootgarden(
     banner.textContent = text;
     banner.classList.toggle('is-error', isError);
     banner.setAttribute('role', isError ? 'alert' : 'status');
+    // a reader of the example asked for it to be simple: its own words stand there, and of the rest only what went wrong
+    banner.hidden = text === '' || (tour.running() && !isError);
   }
 
   /** What a loose file does not have is not on offer: the key, an answer, and their tabs (RG-003). */
@@ -631,11 +640,11 @@ export function mountRootgarden(
     heldOutNote.hidden = !folder?.heldOut;
     unsealedNote.hidden = bundle === null || bundle.sealed || contentArea.hidden || folder?.heldOut === true;
     unsealedText.data = blind
-      ? ' A blind case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
-      : ' A loose file: no manifest to check it against, no answer key and nothing to score.';
+      ? ' A blind test case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
+      : ' A file on its own: there is no answer key to it, and nothing that tells whether it has been changed.';
     keySwitch.hidden = noKey;
-    openAnswerBtn.hidden = loose;
-    openAnswerBtn.disabled = bundle === null || loose || contentArea.hidden;
+    openAnswerItem.hidden = loose;
+    openAnswerItem.disabled = bundle === null || loose || contentArea.hidden;
     tabButtons.get('key')!.hidden = noKey;
     tabButtons.get('answer')!.hidden = loose;
     tabButtons.get('signals')!.hidden = !bundle?.signals;
@@ -710,7 +719,7 @@ export function mountRootgarden(
     if (isAnyTrace(query)) for (const t of batch) filteredTraces.push(t);
     renderTraceCount();
     if (drawnEnd >= shownBefore) renderVirtualTraceRows();
-    else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * ROW_HEIGHT));
+    else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * rowHeight));
   }
 
   function renderFilterButtons(): void {
@@ -722,7 +731,7 @@ export function mountRootgarden(
       { kind: 'shared', label: `Shared state (${bundle.meta.sharedRunCount})` },
     ];
     if (keyVisible && key) {
-      optionsList.push({ kind: 'affected', label: `Affected (${key.affected.size})` });
+      optionsList.push({ kind: 'affected', label: `Harmed (${key.affected.size})` });
     }
     for (const opt of optionsList) {
       const btn = el('button', 'rp-btn', opt.label);
@@ -759,12 +768,12 @@ export function mountRootgarden(
 
     const viewH = heightOfList();
     const scrollTop = listTop;
-    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-    const end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + OVERSCAN);
+    const start = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
+    const end = Math.min(total, Math.ceil((scrollTop + viewH) / rowHeight) + OVERSCAN);
     drawnEnd = end;
 
-    topSpacer.setAttribute('height', String(start * ROW_HEIGHT));
-    bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * ROW_HEIGHT)));
+    topSpacer.setAttribute('height', String(start * rowHeight));
+    bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * rowHeight)));
 
     for (let i = start; i < end; i++) {
       const t = filteredTraces[i]!;
@@ -782,23 +791,23 @@ export function mountRootgarden(
         t.kind === 'shared' ? 'rg-badge rg-badge-shared' : 'rg-badge rg-badge-flow',
         t.kind === 'shared' ? 'shared state' : 'flow',
       );
-      badges.append(kindBadge);
-
       if (t.errorCount > 0) {
         badges.append(el('span', 'rg-badge rg-badge-error', `err ${t.errorCount}`));
       }
 
       if (keyVisible && key) {
         if (key.root_cause?.traceId === t.traceId) {
-          badges.append(el('span', 'rg-badge rg-badge-cause', 'cause'));
+          badges.append(el('span', 'rg-badge rg-badge-cause', 'root cause'));
         }
         if (key.affected.has(t.traceId)) {
-          badges.append(el('span', 'rg-badge rg-badge-hop', 'affected'));
+          badges.append(el('span', 'rg-badge rg-badge-hop', 'harmed'));
         }
         if (key.withDecoy.has(t.traceId)) {
-          badges.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+          badges.append(el('span', 'rg-badge rg-badge-decoy', 'false lead'));
         }
       }
+      // what is marked by two things is a flow, and the room goes to its name
+      if (badges.childElementCount < 2) badges.prepend(kindBadge);
 
       topLine.append(title, badges);
 
@@ -810,7 +819,8 @@ export function mountRootgarden(
         t.outgoingLinkCount > 0 || t.incomingLinkCount > 0
           ? ` · ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
           : '';
-      const rightMeta = el('span', '', `${t.spanCount} spans · ${formatMs(t.durationMs)}${linkSummary}`);
+      const rightMeta = el('span', '', `${t.spanCount} ${t.spanCount === 1 ? 'span' : 'spans'} · ${formatMs(t.durationMs)}${linkSummary}`);
+      if (linkSummary) rightMeta.title = `${t.outgoingLinkCount} links to other traces, ${t.incomingLinkCount} from them`;
       subLine.append(leftMeta, rightMeta);
 
       row.append(topLine, subLine);
@@ -836,8 +846,8 @@ export function mountRootgarden(
     const idx = filteredTraces.findIndex((t) => t.traceId === traceId);
     if (idx < 0) return;
     const viewH = heightOfList();
-    const rowTop = idx * ROW_HEIGHT;
-    const rowBottom = rowTop + ROW_HEIGHT;
+    const rowTop = idx * rowHeight;
+    const rowBottom = rowTop + rowHeight;
     if (rowTop < listTop) scrollListTo(rowTop);
     else if (rowBottom > listTop + viewH) scrollListTo(rowBottom - viewH);
   }
@@ -1007,9 +1017,9 @@ export function mountRootgarden(
       if (tellsTheAnswer(row.name) && !keyVisible) {
         li.append(el('p', 'rg-muted', 'It tells the answer. Press Show answer key to read it.'));
       } else if (/\.(json|ya?ml)$/.test(row.name)) {
-        const read = el('button', 'rp-btn', 'Read');
+        const read = el('button', 'rp-btn', 'More…');
         read.type = 'button';
-        read.setAttribute('aria-label', `Read ${row.name}`);
+        read.setAttribute('aria-label', `More… ${row.name}`);
         read.dataset.file = row.name;
         read.addEventListener('click', () => showFile(row.name));
         li.append(read);
@@ -1045,268 +1055,77 @@ export function mountRootgarden(
   }
 
   function renderAnswerKeySection(): void {
-    keySection.replaceChildren();
-    keySection.append(el('h3', 'rg-panel-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)'));
-
     if (!keyVisible || !key) {
-      const note = el(
-        'p',
-        'rg-muted',
-        'Key hidden: nothing from ground-truth.json is loaded into the page until you turn on Show answer key.',
-      );
-      keySection.append(note);
+      const canGuess = bundle?.sealed === true && !guesses.some(({ reply }) => reply.kind === 'cause' || reply.kind === 'nothing_right');
+      renderHiddenKey(keySection, guesses.map(({ reply }) => reply), canGuess ? () => void guess(null, null) : null);
       return;
     }
+    renderKey(keySection, key, bundle?.meta.flowCount ?? 0, guesses.map(({ reply }) => reply), {
+      jump: makeSpanJumpButton,
+      showHarmed: () => {
+        resetFilters();
+        setQuery({ kind: 'affected' });
+        sideTraces.open();
+        setView('traces');
+      },
+    });
+  }
 
-    const gt = key;
-    const isNegative = gt.root_cause === null || gt.inert === true;
-
-    const facts = el('ul', 'rg-facts');
-    const addFact = (label: string, value: string) => {
-      const li = el('li');
-      li.append(el('strong', '', `${label}: `), renderSafeText(value));
-      facts.append(li);
-    };
-    addFact('Scenario', gt.scenario_name);
-    addFact('Target outcome', gt.target_outcome);
-    addFact('Kind', isNegative ? (gt.inert ? 'Negative control (inert)' : 'Negative control') : 'Planted cause');
-    if (gt.fault_type) addFact('Fault type', gt.fault_type);
-    if (gt.path_length !== undefined) addFact('Path length', String(gt.path_length));
-    addFact('Affected flow traces', String(gt.affected.size));
-    keySection.append(facts);
-
-    const grid = el('div', 'rg-key-stack');
-
-    // Origin card
-    const originCard = el('div', 'rg-card');
-    originCard.append(el('h4', '', 'Planted cause origin'));
-    if (!gt.root_cause) {
-      originCard.append(el('p', '', 'No cause was planted in this negative control.'));
-    } else {
-      if (gt.inert) {
-        originCard.append(el('p', 'rg-muted', 'Inert negative control: the planted change had its causal effect cut.'));
+  /** Asks how a guess reads against the key, which stays hidden (RG-022). */
+  async function guess(traceId: string | null, spanId: string | null): Promise<void> {
+    const mine = openCount;
+    try {
+      const reply = await backend.guess(traceId, spanId);
+      if (mine !== openCount || keyVisible) return;
+      guesses.push({ traceId, spanId, reply });
+      renderAnswerKeySection();
+      renderWaterfall();
+      renderSpanPanel();
+      showSelectedSpanRow();
+      // what was pressed is gone: the reader hears what it came to, and goes on from there
+      const card = (traceId === null ? keySection : spanSection).querySelector<HTMLElement>('[data-guess]');
+      if (card) {
+        card.tabIndex = -1;
+        card.focus({ preventScroll: true });
       }
-      const who = el('p', 'rg-mono');
-      who.append(renderSafeText(gt.root_cause.origin ?? gt.root_cause.service ?? gt.root_cause.spanId));
-      if (gt.root_cause.service && gt.root_cause.origin) {
-        who.append(document.createTextNode(' · service '), renderSafeText(gt.root_cause.service));
-      }
-      const desc = el('p');
-      desc.append(renderSafeText(gt.root_cause.description));
-      originCard.append(
-        who,
-        desc,
-        makeSpanJumpButton(
-          `Go to origin span (${shortId(gt.root_cause.spanId, 16)})`,
-          gt.root_cause.traceId,
-          gt.root_cause.spanId,
-        ),
-      );
+    } catch (err) {
+      if (mine === openCount) setStatus(`The guess was not read: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
     }
-    grid.append(originCard);
-
-    // The path: the hops from the origin to the symptom
-    const chainCard = el('div', 'rg-card');
-    chainCard.append(el('h4', '', `Path (${gt.chain.length} ${gt.chain.length === 1 ? 'hop' : 'hops'})`));
-    if (gt.chain.length === 0) {
-      chainCard.append(el('p', 'rg-muted', 'No hops: the key gives no path.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const hop of gt.chain) {
-        const li = el('li');
-        const labelParts = [`Hop ${hop.hop}`, hop.step ?? hop.agent ?? hop.service ?? hop.spanId, `(${hop.mechanism})`];
-        if (hop.cross_trace) labelParts.push('[cross-trace]');
-        const head = el('p', 'rg-mono');
-        head.append(renderSafeText(labelParts.join(' · ')));
-        const exp = el('p');
-        exp.append(renderSafeText(hop.explanation));
-        li.append(head, exp, makeSpanJumpButton(`Hop ${hop.hop} span`, hop.traceId, hop.spanId));
-        list.append(li);
-      }
-      chainCard.append(list);
-    }
-    grid.append(chainCard);
-
-    // Decoys card
-    const decoyCard = el('div', 'rg-card');
-    decoyCard.append(
-      el('h4', '', gt.decoys.length === gt.decoySpans ? `Decoys (${gt.decoySpans})` : `Decoys (${gt.decoys.length}, in ${gt.decoySpans} spans)`),
-    );
-    if (gt.decoys.length === 0) {
-      decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const { decoy, spans } of gt.decoys) {
-        const li = el('li');
-        const head = el('p', 'rg-mono');
-        head.append(
-          renderSafeText(decoy.service ? `${decoy.decoy_id} · ${decoy.service}` : decoy.decoy_id),
-        );
-        if (spans > 1) head.append(el('span', 'rg-muted', ` · ${spans} spans`));
-        li.append(head);
-        if (decoy.description) {
-          const d = el('p');
-          d.append(renderSafeText(decoy.description));
-          li.append(d);
-        }
-        const why = el('p');
-        why.append(el('strong', '', 'Why not causal: '), renderSafeText(decoy.why_not_causal));
-        li.append(why, makeSpanJumpButton(spans > 1 ? 'Go to the first decoy span' : 'Go to decoy span', decoy.traceId, decoy.spanId));
-        list.append(li);
-      }
-      decoyCard.append(list);
-    }
-    grid.append(decoyCard);
-
-    // Symptoms card
-    const symptomCard = el('div', 'rg-card');
-    symptomCard.append(el('h4', '', `Symptom spans (${gt.symptomCount})`));
-    if (gt.symptoms.length === 0) {
-      symptomCard.append(el('p', 'rg-muted', 'No symptom spans recorded.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const sym of gt.symptoms) {
-        const li = el('li');
-        const obs = el('p');
-        obs.append(renderSafeText(sym.observable));
-        li.append(obs, makeSpanJumpButton(`Symptom (${shortId(sym.traceId, 8)})`, sym.traceId, sym.spanId));
-        list.append(li);
-      }
-      if (gt.symptomCount > gt.symptoms.length) {
-        const more = el('li', 'rg-muted', `…and ${gt.symptomCount - gt.symptoms.length} more symptom spans marked in the trace list.`);
-        list.append(more);
-      }
-      symptomCard.append(list);
-    }
-    grid.append(symptomCard);
-
-    keySection.append(grid);
   }
 
   function renderToolAnswerSection(): void {
-    answerSection.replaceChildren();
     clearAnswerBtn.hidden = !answer;
-    answerSection.append(el('h3', 'rg-panel-title', 'Tool answer'));
     if (!answer) {
-      answerSection.append(
-        el('p', 'rg-muted', 'No answer open. Open the answer.json a tool wrote for this bundle to see what it named.'),
-      );
+      renderNoAnswer(answerSection);
       return;
     }
-
-    const facts = el('ul', 'rg-facts');
-    const addFact = (label: string, value: string) => {
-      const li = el('li');
-      li.append(el('strong', '', `${label}: `), renderSafeText(value));
-      facts.append(li);
-    };
-    // an answer may be named after its bundle, and so after the fault (RG-014)
-    if (answerFileName) addFact('File', answerOfCase && !keyVisible ? 'from the folder' : answerFileName);
-    addFact('Tool', `${answer.tool.name} ${answer.tool.version}`);
-    if (answer.adapter) addFact('Adapter', `${answer.adapter.name} ${answer.adapter.version}`);
-    addFact('Status', answer.status);
-    addFact('Target outcome', answer.target_outcome);
-    answerSection.append(facts);
-
-    // The answer read against the key (RG-015): only while the key shows, and by Rootproof's scoring code
     const reading = keyVisible ? answerReading : null;
-    if (reading) {
-      const box = el('div', 'rg-callout-key');
-      box.dataset.reading = 'true';
-      box.append(el('h4', '', 'Read against the key'));
-      const line = (label: string, value: string) => {
-        const p = el('p');
-        p.append(el('strong', '', `${label}: `), document.createTextNode(value));
-        box.append(p);
-      };
-      if (reading.other_outcome) {
-        line('Counted as an error', 'the answer is about another outcome than this bundle asks for, so what it names is not scored');
-        line('Outcome of the answer', shortText(answer.target_outcome));
-        line('Outcome of the bundle', shortText(key!.target_outcome));
-      } else if (reading.false_alarm !== null) {
-        line(
-          'Negative control',
-          reading.false_alarm
-            ? 'the answer names a suspect: a false alarm'
-            : reading.first_suspect === 'error'
-              ? 'the answer is an error: no false alarm, and not a pass either'
-              : 'the answer names nothing, which is right',
-        );
-      } else {
-        line('First suspect', FIRST_LABEL[reading.first_suspect]);
-        line('Rank of the cause', reading.rank === null ? 'not named' : String(reading.rank));
-        line("Rank of the cause or its service", reading.service_rank === null ? 'not named' : String(reading.service_rank));
-      }
-      const scored = currentCase()?.verdict;
-      if (scored && cases.tool() !== null && answerOfCase && (scored.rank !== reading.rank || scored.serviceRank !== reading.service_rank || scored.firstSuspect !== reading.first_suspect)) {
-        line('Differs from the scorecard', `its row says rank ${scored.rank ?? 'not named'} and first suspect ${FIRST_LABEL[scored.firstSuspect]}. This answer is not the one that was scored.`);
-      }
-      answerSection.append(box);
-    } else {
-      answerSection.append(
-        el(
-          'p',
-          'rg-muted',
-          bundle?.sealed
-            ? 'Turn the answer key on to see how each suspect reads against it: the cause, on the path, a decoy or other.'
-            : 'There is no answer key here, so the suspects are not classed.',
-        ),
-      );
-    }
-
-    if (answer.status === 'error' && answer.error) {
-      const errBox = el('div', 'rg-banner is-error');
-      errBox.append(el('strong', '', 'Tool error: '), renderSafeText(answer.error));
-      answerSection.append(errBox);
-    } else if (answer.status === 'nothing_found') {
-      answerSection.append(el('p', 'rg-muted', 'The tool reported nothing_found (no suspects named).'));
-    }
-
-    if (answer.suspects.length > 0) {
-      answerSection.append(el('h4', 'rg-panel-sub', `Suspects (${answer.suspects.length})`));
-      const list = el('ol', 'rg-list-plain');
-      answer.suspects.forEach((suspect, index) => {
-        const li = el('li');
-        const head = el('p', 'rg-mono');
-        head.append(el('strong', '', `#${index + 1} `), renderSafeText(suspect.component));
-        const cls = reading?.classes[index];
-        if (cls) {
-          const badge = el('span', CLASS_BADGE[cls], CLASS_LABEL[cls]);
-          badge.dataset.suspectClass = cls;
-          head.append(document.createTextNode(' '), badge);
-        }
-        li.append(head);
-
-        const metaParts: string[] = [];
-        if (suspect.attribute) metaParts.push(suspect.attribute);
-        if (suspect.score !== undefined) metaParts.push(`score ${suspect.score}`);
-        if (metaParts.length > 0) {
-          const meta = el('p', 'rg-mono rg-muted');
-          meta.append(renderSafeText(metaParts.join(' · ')));
-          li.append(meta);
-        }
-        if (suspect.reason) {
-          const reason = el('p');
-          reason.append(renderSafeText(suspect.reason));
-          li.append(reason);
-        }
-        if (suspect.span) {
-          li.append(
-            makeSpanJumpButton(
-              `Go to span ${shortId(suspect.span.traceId, 8)}:${shortId(suspect.span.spanId, 8)}`,
-              suspect.span.traceId,
-              suspect.span.spanId,
-            ),
-          );
-        }
-        list.append(li);
-      });
-      answerSection.append(list);
-    }
+    const scored = currentCase()?.verdict;
+    const differs = reading && scored && cases.tool() !== null && answerOfCase && (scored.rank !== reading.rank || scored.serviceRank !== reading.service_rank || scored.firstSuspect !== reading.first_suspect);
+    renderAnswer(answerSection, {
+      answer,
+      // an answer may be named after its bundle, and so after the fault (RG-014)
+      from: !answerFileName ? null : answerOfCase && !keyVisible ? 'from the folder' : answerFileName,
+      reading,
+      hasKey: bundle?.sealed === true,
+      outcome: key?.target_outcome ?? null,
+      differs: differs ? `Differs from the scorecard: its row says rank ${scored.rank ?? 'not named'}. This answer is not the one that was scored.` : null,
+      jump: makeSpanJumpButton,
+    });
   }
+
+  /** The step where the fault is: of the trace the key names, and in every other trace the same step when it went wrong there too. */
+  const isRootCause = (mark: SpanMarks, span: TraceSpan): boolean => mark.rootCause !== null || (mark.affectedOrigin && span.component === key?.root_cause?.origin);
 
   function spanAnnotations(spanId: string): SpanMarks | null {
     return (keyVisible && marks?.get(spanId)) || null;
+  }
+
+  /** How many links a span has, with what the arrow means for who points at it. */
+  function linkBadge(text: string, meaning: string): HTMLElement {
+    const badge = el('span', 'rg-badge', text);
+    badge.title = meaning;
+    return badge;
   }
 
   function renderWaterfall(): void {
@@ -1378,27 +1197,29 @@ export function mountRootgarden(
       if (worst >= 17) label.append(el('span', 'rg-badge rg-badge-error', 'log error'));
       else if (worst >= 13) label.append(el('span', 'rg-badge rg-badge-decoy', 'log warning'));
       if (sp.links.length > 0) {
-        label.append(el('span', 'rg-badge', `${sp.links.length}↗`));
+        label.append(linkBadge(`${sp.links.length}↗`, `It links to ${sp.links.length} ${sp.links.length === 1 ? 'span' : 'spans'} in other traces: see Span links`));
       }
       if (sp.backLinkCount > 0) {
-        label.append(el('span', 'rg-badge', `${sp.backLinkCount}↙`));
+        label.append(linkBadge(`${sp.backLinkCount}↙`, `${sp.backLinkCount} ${sp.backLinkCount === 1 ? 'span in another trace links' : 'spans in other traces link'} to it: see Read by`));
       }
 
+      const guessed = keyVisible ? undefined : guesses.find((one) => one.spanId === sp.spanId && one.traceId === sp.traceId);
+      if (guessed) label.append(el('span', guessed.reply.kind === 'cause' ? 'rg-badge rg-badge-found' : 'rg-badge', guessed.reply.kind === 'cause' ? 'you found it' : 'your guess'));
       const ann = spanAnnotations(sp.spanId);
       if (ann) {
-        if (ann.rootCause) label.append(el('span', 'rg-badge rg-badge-cause', 'cause origin'));
-        else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-cause', 'fault entry'));
+        if (isRootCause(ann, sp)) label.append(el('span', 'rg-badge rg-badge-cause', sp.statusCode === 2 ? 'root cause' : 'hidden root cause'));
+        else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-hop', 'a wrong value came in'));
         for (const h of ann.hops) {
-          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${h.hop}`));
+          label.append(el('span', 'rg-badge rg-badge-hop', `harmed ${h.hop}`));
         }
         if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
-          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${ann.affectedHopIndex}`));
+          label.append(el('span', 'rg-badge rg-badge-hop', `harmed ${ann.affectedHopIndex}`));
         }
         if (ann.symptoms.length > 0 || ann.affectedSymptom) {
-          label.append(el('span', 'rg-badge rg-badge-symptom', 'symptom'));
+          label.append(el('span', 'rg-badge rg-badge-symptom', 'wrong outcome'));
         }
         if (ann.decoys.length > 0) {
-          label.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+          label.append(el('span', 'rg-badge rg-badge-decoy', 'false lead'));
         }
       }
 
@@ -1414,7 +1235,7 @@ export function mountRootgarden(
       const x = Math.max(0, Math.min(990, Math.round((sp.startOffsetMs / totalDur) * 1000)));
       const w = Math.max(10, Math.min(1000 - x, Math.round((sp.durationMs / totalDur) * 1000)));
       let fillClass = 'rg-bar-fill';
-      if (ann?.rootCause || ann?.affectedOrigin) fillClass += ' is-cause';
+      if (ann && (isRootCause(ann, sp) || ann.affectedOrigin)) fillClass += ' is-cause';
       else if (ann && ann.decoys.length > 0) fillClass += ' is-decoy';
       else if (sp.statusCode === 2) fillClass += ' is-error';
       else if (trace.kind === 'shared') fillClass += ' is-shared';
@@ -1477,50 +1298,23 @@ export function mountRootgarden(
       detail.append(msgP);
     }
 
-    // Answer key callout on this span when keyVisible is true (RG-014)
-    const ann = spanAnnotations(sp.spanId);
-    if (ann) {
-      const hasNotes =
-        ann.rootCause ||
-        ann.affectedOrigin ||
-        ann.hops.length > 0 ||
-        ann.affectedHopIndex !== null ||
-        ann.symptoms.length > 0 ||
-        ann.affectedSymptom ||
-        ann.decoys.length > 0;
-      if (hasNotes) {
-        const box = el('div', 'rg-callout-key');
-        box.append(el('h4', '', 'Answer key on this span'));
-        if (ann.rootCause) {
-          const p = el('p');
-          p.append(el('strong', '', 'Cause origin: '), renderSafeText(ann.rootCause.description));
-          box.append(p);
-        } else if (ann.affectedOrigin) {
-          box.append(el('p', '', 'Fault entry span for this affected flow trace.'));
-        }
-        for (const hop of ann.hops) {
-          const p = el('p');
-          p.append(el('strong', '', `Hop ${hop.hop} of the path (${hop.mechanism}): `), renderSafeText(hop.explanation));
-          box.append(p);
-        }
-        if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
-          box.append(el('p', '', `Hop ${ann.affectedHopIndex} in this affected flow trace.`));
-        }
-        for (const sym of ann.symptoms) {
-          const p = el('p');
-          p.append(el('strong', '', 'Symptom: '), renderSafeText(sym.observable));
-          box.append(p);
-        }
-        if (ann.symptoms.length === 0 && ann.affectedSymptom) {
-          box.append(el('p', '', 'Symptom span of this affected flow trace.'));
-        }
-        for (const decoy of ann.decoys) {
-          const p = el('p');
-          p.append(el('strong', '', `Decoy (${decoy.decoy_id}) — why not causal: `), renderSafeText(decoy.why_not_causal));
-          box.append(p);
-        }
-        detail.append(box);
+    // the reader may say that this is it, while the key is hidden (RG-022)
+    if (bundle?.sealed && !keyVisible) {
+      const made = guesses.find((one) => one.spanId === sp.spanId && one.traceId === sp.traceId);
+      if (made) detail.append(guessCard(made.reply));
+      else {
+        const btn = el('button', 'rg-guess-btn', 'I think this is the root cause');
+        btn.type = 'button';
+        btn.addEventListener('click', () => void guess(sp.traceId, sp.spanId));
+        detail.append(btn);
       }
+    }
+
+    // what the key says of this step, while it shows (RG-014)
+    const ann = spanAnnotations(sp.spanId);
+    if (ann && key) {
+      const told = renderSpanNote(ann, isRootCause(ann, sp), sp.statusCode !== 2, key);
+      if (told) detail.append(told);
     }
 
     // Outgoing span links (RG-011: flow -> shared-state run)
@@ -1636,6 +1430,7 @@ export function mountRootgarden(
   function showOpened(head: OpenedHead, first: TraceRecord | null, at: number | null): void {
     tour.stop();
     fileShown = null;
+    guesses = [];
     bundle = { ...head, traces: [] };
     openCase = at;
     if (at === null) folder = null;
@@ -1694,7 +1489,11 @@ export function mountRootgarden(
   async function openExample(): Promise<void> {
     setStatus('Opening the example…');
     try {
-      if ((await openInto('bundle', 'the example', await readExample())) && traceById.has(EXAMPLE_TRACE)) tour.start();
+      const bytes = await readExample();
+      const opened = await receive({ reading: 'Opening the example…', refused: 'The example', at: null, open: (sink) => backend.open('bundle', 'the example', bytes, sink) });
+      if (!opened || !traceById.has(EXAMPLE_TRACE)) return;
+      tour.start();
+      banner.hidden = true;
     } catch (err) {
       setStatus(`The example did not open: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
     }
@@ -1709,16 +1508,18 @@ export function mountRootgarden(
       clearFilters();
     }
     if (step.component) {
-      if (openTrace?.traceId !== EXAMPLE_TRACE && !(await selectTraceAndSpan(EXAMPLE_TRACE, null, false))) return;
+      const wanted = step.trace ?? EXAMPLE_TRACE;
+      if (openTrace?.traceId !== wanted && !(await selectTraceAndSpan(wanted, null, false))) return;
       const span = openTrace?.spans.find((s) => s.component === step.component);
       if (span) selectSpan(span.spanId);
       showSelectedSpanRow();
       // the order of the guide stands near the top of the list, with the one before it
-      const place = filteredTraces.findIndex((t) => t.traceId === EXAMPLE_TRACE);
-      scrollListTo(Math.max(0, place - 1) * ROW_HEIGHT);
+      const place = filteredTraces.findIndex((t) => t.traceId === wanted);
+      scrollListTo(Math.max(0, place - 1) * rowHeight);
       renderVirtualTraceRows();
       // a narrow screen shows one pane: the list for a filter, and otherwise what the step wrote down
       if (step.filter) setView('traces');
+      sideTraces.open();
     }
     if (step.answer) {
       try {
@@ -1734,7 +1535,7 @@ export function mountRootgarden(
     const { flowCount, sharedRunCount } = bundle.meta;
     const counts = `${flowCount} flows, ${sharedRunCount} shared-state runs`;
     if (bundle.sealed) return `Verified bundle ${bundle.meta.bundleId} (${bundle.overview.length} files matched manifest.json; ${counts}). Answer key is hidden.`;
-    return bundle.blind ? `Opened blind case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}, unsealed (${counts}).`;
+    return bundle.blind ? `Opened blind test case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}: ${flowCount + sharedRunCount} ${flowCount + sharedRunCount === 1 ? 'trace' : 'traces'}.`;
   }
 
   /** Takes in what the worker sends of a file or a case. Its traces show as they come. It says whether it is still wanted. */
@@ -1837,10 +1638,42 @@ export function mountRootgarden(
       cases.show(view);
       showCases(false);
       const card = view.card === null ? null : view.cards[view.card]!;
-      setStatus(`Opened ${view.name}: ${view.cases.length} cases${card ? ` of the scorecard of ${card.tool}` : ''}. Choose one to see its traces.`);
+      setStatus(`Opened ${view.name}: ${view.cases.length} ${view.cases.length === 1 ? 'test case' : 'test cases'}${card ? ` of the scorecard of ${card.tool}` : ''}. Choose one to see its traces.`);
     } catch (err) {
       if (mine === openCount) setStatus(`Folder refused: ${err instanceof Error ? err.message : 'could not open the folder'}`, true);
     }
+  }
+
+  /** Goes to the start page. What is open stays so, and is one click away. */
+  function showStart(): void {
+    if (!emptyDrop.hidden) return;
+    tour.stop();
+    fromCases = contentArea.hidden;
+    emptyDrop.hidden = false;
+    contentArea.hidden = true;
+    cases.section.hidden = true;
+    clearAnswerBtn.hidden = true;
+    returnBtn.hidden = false;
+    renderCaseNav();
+    updateSealedUi();
+    updateKeySwitchUi();
+    setStatus('');
+    returnBtn.focus();
+  }
+
+  function leaveStart(): void {
+    if (fromCases) {
+      showCases(true);
+      return;
+    }
+    emptyDrop.hidden = true;
+    contentArea.hidden = false;
+    clearAnswerBtn.hidden = !answer;
+    renderCaseNav();
+    updateSealedUi();
+    updateKeySwitchUi();
+    setStatus(keyVisible ? 'You are back. The answer key is shown.' : 'You are back where you were.');
+    homeBtn.focus();
   }
 
   function showCases(focus: boolean): void {
@@ -1869,7 +1702,7 @@ export function mountRootgarden(
     if (!row) return;
     const name = caseName(row, at);
     const wanted = cases.tool();
-    const opened = await receive({ reading: `Reading case ${name} in Web Worker…`, refused: `Case ${name}`, at, open: (sink) => backend.openCase(at, sink) });
+    const opened = await receive({ reading: `Reading test case ${name} in Web Worker…`, refused: `Test case ${name}`, at, open: (sink) => backend.openCase(at, sink) });
     if (!opened) return;
     const mine = openCount;
     if (wanted === null) {
@@ -1965,36 +1798,20 @@ export function mountRootgarden(
   }
 
   // Event listeners
-  bundleInput.addEventListener('change', () => {
-    const file = bundleInput.files?.[0];
-    bundleInput.value = '';
-    if (file) void openInto('bundle', file.name, file);
-  });
-
-  tracesInput.addEventListener('change', () => {
-    const file = tracesInput.files?.[0];
-    tracesInput.value = '';
-    if (file) void openInto('traces', file.name, file);
-  });
-
   folderInput.addEventListener('change', () => {
     const files = [...(folderInput.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
     folderInput.value = '';
     if (files.length > 0) void loadFolder(files[0]!.path.split('/')[0]!, files);
   });
 
-  cardInput.addEventListener('change', () => {
-    const file = cardInput.files?.[0];
-    cardInput.value = '';
-    if (file) void loadScorecard(file.name, file);
-  });
-
-  answerInput.addEventListener('change', () => {
-    const file = answerInput.files?.[0];
-    answerInput.value = '';
-    if (!file) return;
-    void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
-  });
+  // whatever was asked for, a file is opened as what it is
+  for (const input of [bundleInput, tracesInput, answerInput, cardInput, anyInput]) {
+    input.addEventListener('change', () => {
+      const files = [...(input.files ?? [])];
+      input.value = '';
+      void openFiles(files);
+    });
+  }
 
   clearAnswerBtn.addEventListener('click', () => {
     void backend.clearAnswer().then(() => {
@@ -2022,6 +1839,13 @@ export function mountRootgarden(
   // the list draws only the rows that show, so a pane that changes height needs its rows drawn again
   const resizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((seen) => {
     listHeight = seen[0]?.contentRect.height ?? 0;
+    // the size of text can change with the window: the same rows stay in view
+    const before = rowHeight;
+    rowHeight = rowHeightNow();
+    if (rowHeight !== before) {
+      listTop = (listTop / before) * rowHeight;
+      renderVirtualTraceRows();
+    }
     // a pane that was hidden comes back at its top: the list goes on from where it was
     if (listHeight > 0 && traceViewport.scrollTop !== listTop) traceViewport.scrollTop = listTop;
     renderVirtualTraceRows();
@@ -2048,14 +1872,49 @@ export function mountRootgarden(
   const loadFolder = (name: string, files: SetFile[]): Promise<void> => showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
   const loadScorecard = (fileName: string, file: Uint8Array | Blob): Promise<void> => showFolder(() => backend.addCard(fileName, file), `Reading ${fileName} in Web Worker…`);
 
-  // Drag and drop on the chassis: a folder is a folder; .zip is a bundle; .jsonl and .otlp.json are traces; any other .json is an answer while a
-  // bundle is open, and traces while none is
+  /** Opens files that were dropped or chosen as what they are: one by what it holds, and several as a folder of them. */
+  async function openFiles(files: readonly File[]): Promise<void> {
+    const file = files[0];
+    if (!file) return;
+    if (files.length > 1) {
+      await loadFolder('the files you chose', files.map((one) => ({ path: one.name, file: one })));
+      return;
+    }
+    let found: FileGuess;
+    try {
+      found = whatIsIt(new Uint8Array(await file.slice(0, LOOK_AT).arrayBuffer()));
+    } catch {
+      found = { kind: 'unknown', help: 'The browser could not read it.' };
+    }
+    switch (found.kind) {
+      case 'zip':
+        await openInto('bundle', file.name, file);
+        return;
+      case 'otel':
+        await openInto('traces', file.name, file);
+        return;
+      case 'scorecard':
+        await loadScorecard(file.name, file);
+        return;
+      case 'answer':
+        // its test case may wait behind the start page
+        if (!emptyDrop.hidden && bundle && !fromCases) leaveStart();
+        if (bundle && !contentArea.hidden) await loadAnswerBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+        else setStatus(`${file.name} is the answer of a tool. Open its test case first, and then the answer.`, true);
+        return;
+      default:
+        setStatus(`${file.name} did not open. ${found.help ?? ''}`, true);
+    }
+  }
+
+  // Drag and drop on the chassis, wherever the reader is in the app
   chassis.addEventListener('dragover', (e) => {
     e.preventDefault();
     chassis.classList.add('is-drag-over');
   });
-  chassis.addEventListener('dragleave', () => {
-    chassis.classList.remove('is-drag-over');
+  chassis.addEventListener('dragleave', (e) => {
+    // moving on to something inside the page is not leaving it
+    if (!chassis.contains(e.relatedTarget as Node | null)) chassis.classList.remove('is-drag-over');
   });
   chassis.addEventListener('drop', (e) => {
     e.preventDefault();
@@ -2065,18 +1924,7 @@ export function mountRootgarden(
       void filesUnder(dropped as FileSystemDirectoryEntry).then((files) => loadFolder(dropped.name, files));
       return;
     }
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    const name = file.name.toLowerCase();
-    if (name === 'scorecard.json') {
-      void loadScorecard(file.name, file);
-    } else if (/\.(jsonl|otlp\.json)$/.test(name) || (name.endsWith('.json') && !bundle?.sealed)) {
-      void openInto('traces', file.name, file);
-    } else if (name.endsWith('.json')) {
-      void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
-    } else {
-      void openInto('bundle', file.name, file);
-    }
+    void openFiles([...(e.dataTransfer?.files ?? [])]);
   });
 
   return {
@@ -2089,6 +1937,7 @@ export function mountRootgarden(
     showAbout,
     dispose: () => {
       info.dispose();
+      opener.dispose();
       resizeWatch?.disconnect();
       backend.dispose();
     },

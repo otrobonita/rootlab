@@ -5,13 +5,14 @@
  */
 
 import { CheckError } from '../../../rootproof/src/core/archive.ts';
+import { JsonReader } from './json-reader.ts';
 import { LineReader } from './line-reader.ts';
 import { findStringAttr, parseAttributes, type OtlpAttribute } from './otlp-values.ts';
 import type { SpanAttribute, SpanBackLink, SpanEvent, SpanLink, TraceRecord, TraceSpan, TraceSummary } from './types.ts';
 
 interface OtlpEvent {
   name?: string;
-  timeUnixNano?: string;
+  timeUnixNano?: string | number;
   attributes?: OtlpAttribute[];
 }
 
@@ -26,12 +27,12 @@ interface OtlpSpan {
   spanId?: string;
   parentSpanId?: string;
   name?: string;
-  startTimeUnixNano?: string;
-  endTimeUnixNano?: string;
+  startTimeUnixNano?: string | number;
+  endTimeUnixNano?: string | number;
   attributes?: OtlpAttribute[];
   events?: OtlpEvent[];
   links?: OtlpLink[];
-  status?: { code?: number; message?: string };
+  status?: { code?: number | string; message?: string };
 }
 
 interface OtlpRequest {
@@ -63,6 +64,11 @@ interface RawSpan {
 export interface TracesSource {
   label: string;
   refuse: (why: string) => Error;
+  /**
+   * A file from somewhere else, which may be written in other ways than a bundle's: one value over many lines, a list of
+   * requests, a byte order mark, times as numbers and codes by name.
+   */
+  anyLayout?: boolean;
 }
 
 const BUNDLE_TRACES: TracesSource = {
@@ -111,7 +117,7 @@ export type IndexedSpan = Pick<RawSpan, 'spanId' | 'name' | 'component' | 'servi
 /** Takes the bytes of a file of traces in pieces, and parses each line when it is whole. */
 export class TraceCollector {
   private readonly source: TracesSource;
-  private readonly lines: LineReader;
+  private readonly lines: LineReader | JsonReader;
   private readonly byTrace = new Map<string, RawSpan[]>();
   private spanCount = 0;
   /** Takes the requests that hold logs or metrics, which a collector may write to the same file. */
@@ -120,7 +126,7 @@ export class TraceCollector {
   constructor(source: TracesSource = BUNDLE_TRACES, other: (req: object, lineNo: number) => void = () => {}) {
     this.source = source;
     this.other = other;
-    this.lines = new LineReader(
+    this.lines = new (source.anyLayout ? JsonReader : LineReader)(
       (text, lineNo) => this.readLine(text, lineNo),
       (why) => source.refuse(`${source.label} ${why}`),
     );
@@ -136,7 +142,8 @@ export class TraceCollector {
     return linkTraces(this.byTrace, this.spanCount);
   }
 
-  private nano(raw: string | undefined, field: string): bigint {
+  private nano(given: string | number | undefined, field: string): bigint {
+    const raw = this.source.anyLayout && Number.isInteger(given) ? BigInt(given as number).toString() : given;
     if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
       throw this.source.refuse(`invalid ${field} timestamp in ${this.source.label}`);
     }
@@ -145,14 +152,14 @@ export class TraceCollector {
 
   private readLine(line: string, lineNo: number): void {
     const { label, refuse } = this.source;
-    let req: OtlpRequest;
+    let req: OtlpRequest | OtlpRequest[];
     try {
-      req = JSON.parse(line) as OtlpRequest;
+      req = JSON.parse(line) as OtlpRequest | OtlpRequest[];
     } catch {
-      throw refuse(`${label} line ${lineNo} is not valid JSON: OTLP/JSON Lines has one request per line`);
+      throw refuse(this.source.anyLayout ? `${label} is not valid JSON: part ${lineNo} of it cannot be read` : `${label} line ${lineNo} is not valid JSON: OTLP/JSON Lines has one request per line`);
     }
     try {
-      this.readRequest(req, lineNo);
+      for (const one of this.source.anyLayout && Array.isArray(req) ? req : [req as OtlpRequest]) this.readRequest(one, lineNo);
     } catch (err) {
       // a list that is no list, or an item that is null: the line is JSON, but not OTLP
       if (err instanceof TypeError) throw refuse(`${label} line ${lineNo} is not an OTLP request`);
@@ -175,9 +182,11 @@ export class TraceCollector {
           const end = this.nano(s.endTimeUnixNano, 'endTimeUnixNano');
           const attrs = parseAttributes(s.attributes);
           const codeNum = s.status?.code;
-          const statusCode: 0 | 1 | 2 = codeNum === 1 ? 1 : codeNum === 2 ? 2 : 0;
+          const named = this.source.anyLayout ? codeNum : null;
+          const statusCode: 0 | 1 | 2 = codeNum === 1 || named === 'STATUS_CODE_OK' ? 1 : codeNum === 2 || named === 'STATUS_CODE_ERROR' ? 2 : 0;
           const events = (s.events ?? []).map((ev) => {
-            const timeNano = typeof ev.timeUnixNano === 'string' && /^\d+$/.test(ev.timeUnixNano) ? ev.timeUnixNano : s.startTimeUnixNano!;
+            const given = String(ev.timeUnixNano);
+            const timeNano = /^\d+$/.test(given) ? given : start.toString();
             return {
               name: typeof ev.name === 'string' && ev.name !== '' ? ev.name : 'event',
               time: BigInt(timeNano),
@@ -204,8 +213,8 @@ export class TraceCollector {
             component: componentOf(attrs, service),
             start,
             end: end >= start ? end : start,
-            startNano: s.startTimeUnixNano!,
-            endNano: s.endTimeUnixNano!,
+            startNano: start.toString(),
+            endNano: end.toString(),
             statusCode,
             statusMessage: typeof s.status?.message === 'string' ? s.status.message : '',
             attributes: attrs,

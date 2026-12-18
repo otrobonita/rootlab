@@ -201,14 +201,14 @@ describe('Cases in the page (RG-016, RG-017, RG-ACC-002, RG-ACC-010, RG-ACC-011)
     expect(p.host.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
     expect(p.host.outerHTML).not.toMatch(/SECRET_CANARY|hot_swap/);
     await p.app.setKeyVisible(true);
-    expect(p.answer()).toContain('on the path');
+    expect(p.answer()).toContain('harmed');
     expect(p.answer()).not.toContain('Differs from the scorecard');
 
     // the next case opens with its key hidden again
     await p.press(/^Next/);
     expect(p.status()).toContain(IDS.control);
     expect(p.host.outerHTML).not.toContain('SECRET_CANARY');
-    await p.press(/All cases/);
+    await p.press(/All test cases/);
     expect(p.shown(p.row(IDS.hit))).toBe(true);
     expect(p.row(IDS.control).closest('[aria-current="true"]')).not.toBeNull();
   });
@@ -290,7 +290,7 @@ describe('Cases in the page (RG-016, RG-017, RG-ACC-002, RG-ACC-010, RG-ACC-011)
     await whole();
     expect(new Set(lines()).size).toBe(500);
     await p.openRow(idAt(450));
-    p.button(/All cases/)!.click();
+    p.button(/All test cases/)!.click();
     expect(document.activeElement).toBe(p.row(idAt(450)));
     await whole();
     expect(lines()).toHaveLength(500);

@@ -26,6 +26,13 @@ Three things in Rootlab are called blind. Rootgarden uses each word for one of t
 | **blind folder** | A folder made by `rootproof prepare`: the cases without `ground-truth.json`, listed in `blind-index.json`. | [rootproof-spec.md](rootproof-spec.md) §3 |
 | **key hidden** | Rootgarden's view of a bundle whose answer key is present but not shown. | this spec |
 
+Two more words that are easy to mix up. The screen and the help never say only "case".
+
+| Word | Meaning |
+| --- | --- |
+| **trace** | Everything that happened to one order or one request, from start to finish. A bundle holds hundreds of them. |
+| **test case** | One bundle: all of its traces, and the answer that belongs to them. |
+
 ## What it opens
 
 | Input | Answer key | Can be scored |
@@ -44,7 +51,7 @@ A loose file is shown as **unsealed**: there is no manifest to check it against,
 | ID | Requirement |
 | --- | --- |
 | RG-001 | It MUST read a bundle with the same archive reader as Rootproof ([3-tasks.md](rootproof/3-tasks.md), task 2), under the browser limits: at most 50 MB, at most 2 000 entries, and at most 256 MiB inflated, counted while inflating. It MUST check every file against `manifest.json` and say which check failed. |
-| RG-002 | It MUST open the inputs in the table above and nothing else. It reads OTLP/JSON only: no free-text logs, no vendor formats and no debug logs of a tool. A tool explains itself through its answer (RG-015). |
+| RG-002 | It MUST open the inputs in the table above and nothing else. It MUST find out by itself what a file is, by what it holds and not by its name, and say what helps when it cannot open one. It reads OTLP/JSON only: no free-text logs, no vendor formats and no debug logs of a tool. A tool explains itself through its answer (RG-015). |
 | RG-003 | It MUST show a loose file as unsealed, in words on screen, and offer no answer key or class for it. |
 | RG-004 | It MUST parse in a Web Worker and keep the page responsive. The trace list MUST be virtual. It MUST open Rootplant's largest bundle (4 000 flows) and show the list within 10 seconds on the reference machine (open question 1). |
 
@@ -72,6 +79,7 @@ A loose file is shown as **unsealed**: there is no manifest to check it against,
 | ID | Requirement |
 | --- | --- |
 | RG-014 | It MUST open with the key hidden: nothing of the answer key shows until the reader turns it on. A look with the key hidden is how a person tests their own reading. With the key on, it MUST mark the origin of the cause, each hop of the chain, the symptom spans, the decoys with the `why_not_causal` of each, and the affected traces. |
+| RG-022 | While the key is hidden, the reader MAY say which step they take for the root cause, or that there is nothing to find. Rootgarden MUST class the guess with Rootproof's scoring code, as it does a tool's suspect, and MUST say how near it is and nothing else of the key. A guess is not on offer without an answer key, and never for a held-out set. |
 | RG-015 | It MUST open an answer (`schema/answer.schema.json`) for the bundle and refuse one whose `bundle_id` differs. It MUST show every suspect with its rank, its `reason`, and its `span` as a link to that span. With the key on, it MUST class each suspect as cause, cause service, path, decoy or other with Rootproof's scoring code, so that Rootgarden and a scorecard never disagree. |
 | RG-016 | It SHOULD open a scorecard and go from a row to that bundle and its answer. A held-out scorecard has no rows ([scoring.md](../schema/scoring.md) 0.2), so there is nothing to click in one. |
 

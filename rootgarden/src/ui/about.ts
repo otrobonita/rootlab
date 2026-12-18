@@ -3,7 +3,7 @@
  */
 
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import { el } from './dom.ts';
+import { el, outsideLink, ownText } from './dom.ts';
 import { showModal } from './modal.ts';
 
 const HIDDEN_KEY = 'rootgarden.about.hidden';
@@ -51,20 +51,18 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample:
 
   const steps = el('ol', 'rp-about-steps');
   for (const [before, strong, after] of [
-    ['Open a bundle: a zip file with everything the agents did.', '', ''],
-    ['Pick a case that went wrong, and follow it backwards.', '', ''],
+    ['Open your own OpenTelemetry file, or a bundle from Rootplant: a test case with a known answer.', '', ''],
+    ['Pick a trace that went wrong, and follow it backwards.', '', ''],
     ['Decide what you think the cause is.', '', ''],
-    ['Press ', 'Show answer key', ', and see if you were right.'],
+    ['With a bundle, press ', 'Show answer key', ', and see if you were right.'],
   ] as const) {
-    const li = el('li', '', before);
+    const li = el('li');
+    li.append(...ownText(before));
     if (strong) li.append(el('strong', '', strong), after);
     steps.append(li);
   }
 
-  const source = el('a', '', 'github.com/otrobonita/rootlab');
-  source.href = 'https://github.com/otrobonita/rootlab';
-  source.target = '_blank';
-  source.rel = 'noopener noreferrer';
+  const source = outsideLink('github.com/otrobonita/rootlab', 'https://github.com/otrobonita/rootlab');
 
   const hide = el('input');
   hide.type = 'checkbox';
@@ -87,7 +85,7 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample:
     el(
       'p',
       'rp-about-lead',
-      'When AI agents give the wrong answer, every step can still say OK. Rootgarden shows you what each agent did, step by step, so that you can find the one that went wrong. You do not need to know code or statistics.',
+      'When AI agents give the wrong answer, every step can still say OK. Rootgarden shows you what each agent did, step by step, so that you can find the one that went wrong, and keep it from happening again. You do not need to know code or statistics.',
     ),
     el('h3', 'rp-about-subtitle', 'How it works'),
     steps,

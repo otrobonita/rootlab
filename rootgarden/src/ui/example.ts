@@ -19,6 +19,8 @@ export const readExample = async (): Promise<Uint8Array> => own(await fetch(EXAM
 export const readExampleAnswer = async (): Promise<Uint8Array> => own(await fetch(EXAMPLE_ANSWER));
 
 export interface ExampleStep {
+  /** Another order than the one the example follows. */
+  trace?: string;
   /** The step of the order that is selected, by the name of its component. */
   component?: string;
   filter?: AttributeClause;
@@ -29,12 +31,16 @@ export interface ExampleStep {
 /** The order that the guide follows. */
 export const EXAMPLE_TRACE = 'bac01397aecba5a71295561c90ddfa3c';
 
+/** The order above it in the list, with an error that has nothing to do with the fault. */
+export const ERROR_TRACE = '36965f569a3706acea8b2c26fa3b16f4';
+
 /** What each section of the first part shows. */
 export const EXAMPLE_STEPS: Readonly<Record<string, ExampleStep>> = {
   all_green: { component: 'agent:order_orchestrator' },
   follow_one: { component: 'agent:dispensing_policy_agent' },
   not_to_blame: { component: 'agent:dose_verification_agent' },
   how_many: { component: 'agent:dose_verification_agent', filter: { key: 'clinical.verified_daily_limit_mg', op: '<=', value: '500' } },
+  not_the_error: { trace: ERROR_TRACE, component: 'tool:notify_ward' },
   were_you_right: { component: 'agent:dose_verification_agent' },
   simple_tool: { answer: true },
 };
@@ -47,7 +53,7 @@ export interface Tour {
 }
 
 /** The strip over the case that leads through it, one step at a time. */
-export function createTour(hooks: { show: (step: ExampleStep) => void; finish: () => void }): Tour {
+export function createTour(hooks: { show: (step: ExampleStep) => void; ended: () => void; finish: () => void }): Tour {
   const steps = GUIDE[0]!.sections;
   const section = el('section', 'rg-tour');
   section.setAttribute('aria-label', 'The example, step by step');
@@ -76,13 +82,17 @@ export function createTour(hooks: { show: (step: ExampleStep) => void; finish: (
       el('h2', 'rg-tour-title', step.title),
       ...step.paragraphs.map((paragraph) => el('p', '', paragraph)),
     );
-    back.disabled = at === 0;
+    // there is nothing before the first step, so there is no way back either; whoever came by it goes on from Next
+    if (at === 0 && document.activeElement === back) next.focus();
+    back.hidden = at === 0;
     next.textContent = at === steps.length - 1 ? 'Test your own tools' : 'Next';
     hooks.show(EXAMPLE_STEPS[step.id] ?? {});
   }
   function stop(): void {
+    if (at < 0) return;
     at = -1;
     section.hidden = true;
+    hooks.ended();
   }
   function finish(): void {
     stop();

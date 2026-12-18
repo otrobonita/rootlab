@@ -2,63 +2,64 @@
 open:
   title: What you can open
   body: >
-    A bundle is one test case in a ZIP file. A folder can hold many of them, with the answers of a tool and its scorecard.
-    An OTLP file is telemetry on its own, for example from your own system. Rootgarden shows that too, but nobody knows the
-    answer to it.
+    Rootgarden sees what a file is. An OpenTelemetry file (OTel) holds traces, logs or metrics, for example from your
+    own system. Nobody knows the answer to it yet. A bundle from Rootplant is a test case in a ZIP file, with the
+    answer inside. A folder can hold many bundles, with a tool's answers and its scorecard.
 
 traces:
   title: Traces
   body: >
-    Each row is one case, for example one order, from start to finish. Look for what the bad cases have in common: the same
-    time, or the same odd value. The filters help you. Rows marked "shared state" are background jobs, such as a data
-    update, that many cases depend on.
+    Each row is one trace: everything that happened to one order or request, from start to finish. Look for what the
+    bad ones have in common: the same time, or the same odd value. The filters help you. Rows marked "shared state"
+    are background jobs, such as a data update, that many traces depend on.
 
 waterfall:
   title: Waterfall
   body: >
-    One case, from the first step to the last. Each row is an agent or a tool at work. The bar shows when it started and
-    how long it took. If nothing is marked as an error, every step finished. It does not mean that every step was right.
-    Click a row to read the values.
+    One trace, step by step. Each row is one step, called a span, and the bar shows when it ran. No error mark means
+    that it finished, not that it was right. 1↗ is a link to 1 other trace, such as a background job. 4↙: 4 others
+    link to it. Click a row to see its values and links.
 
 span:
   title: Span
   body: >
-    What one step wrote down. Attributes are its values, and this is where a wrong number shows. Span links lead to the
-    background job that the step read from. "Read by" is the other way: who used what this job wrote. Logs are messages
-    from the same step.
+    What one step wrote down. Attributes are its values, and this is where a wrong number shows. Span links lead to
+    the background job that it read from. Logs are its messages. Do you think that it all began here? Press "I think
+    this is the root cause". You are told how near you are, and not the answer.
 
 key:
   title: Answer key
   body: >
-    What was broken on purpose, and where. The hops are the way the harm took to the wrong outcome. The decoys are false
-    leads, each with the reason why it is not the cause. Try to find the cause before you look: you can only do it once.
+    What was broken on purpose, in plain words: what the step wrote, and what it should have been. Then the steps that
+    were harmed on the way, and the false leads, which look guilty but did no harm. Try to find the root cause before
+    you look: you can only do it once.
 
 answer:
   title: A tool's answer
   body: >
-    What a tool blames, the most likely first. Press "Show answer key" to see how each suspect is marked. If the first one
-    is "on the path", the tool found the damage, but not where it began. You would repair the wrong thing, and the fault
-    would come back.
+    Whom a tool blames, the most likely first. Press "Show answer key" to see how it did. "Harmed" means that the tool
+    found the damage, but not where it began: you would repair the wrong thing, and the fault would come back. Open a
+    line to see why the tool thinks so.
 
 signals:
   title: Logs and metrics
   body: >
-    Logs are messages that the steps wrote. Those that belong to a step stand with the step; the rest are here. Metrics are
-    measurements, such as how long calls took. An exemplar is one real call behind a measurement: follow it from a strange
-    number to the case it came from.
+    Logs are messages that the steps wrote. Those that belong to a step stand with the step; the rest are here.
+    Metrics are measurements, such as how long calls took. An exemplar is one real call behind a measurement: follow
+    it from a strange number to the trace it came from.
 
 files:
   title: Files
   body: >
     Everything in the bundle, and what each file is for. Each file is checked against its fingerprint in manifest.json, so
-    you know that nobody has changed it. Press Read to look inside. Each field has its own explanation behind an i.
+    you know that nobody has changed it. Press More to look inside. Each field has its own explanation behind an i.
 
 cases:
-  title: Cases
+  title: Test cases
   body: >
-    Each row is one case that the tool had to solve. Start with those it missed, and those where it was misled. Open one,
-    and see what it blamed and why. A false alarm is a case where there was nothing to find, and the tool named a cause
-    anyway.
+    Each row is one test case that the tool had to solve. Start with those it missed, and those where it was misled.
+    Open one, and see what it blamed and why. A false alarm is a test case where there was nothing to find, and the
+    tool named a cause anyway.
 
 scorecard:
   title: Scorecard

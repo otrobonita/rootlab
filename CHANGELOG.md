@@ -34,6 +34,26 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   leads through a real case in six steps. A guide says how to test the tools you already use, and explains every word. Each part
   of the screen has an info icon, and so has every field of `manifest.json`, `ground-truth.json` and `scenario.yaml`. Each JSON
   and YAML file of a bundle can be read in the page, as fields or as text.
+- **Rootgarden is easier to read.** Sentences are shown at the size the reader has chosen in the browser, 16 pixels for most, where
+  they were down to 12. The list of traces and the waterfall stay compact. All of it grows on a very wide window. The example shows its own words only,
+  without the technical line above them. The list of traces and the details can be put away, for the waterfall to have the room. What can be pressed in the details is text, not a row of buttons. One button opens everything: a ZIP at once,
+  and the rest from a menu. The name leads back to the start page, where what was open waits, and a file held over the page is told where
+  to go. What is chosen is marked in dark green, no longer in black.
+- **New: guess the root cause yourself in Rootgarden** (RG-022). Choose a step and say that it is the one, or say that there is
+  nothing to find. You are told how near you are, by the rules that a tool is scored by, while the key stays hidden.
+- The contents of Rootgarden's Help are a plain list, no longer a field of buttons.
+- **Rootgarden finds out by itself what a file is** (RG-002), dropped or chosen, whatever it is called. The start page has one
+  place for all of them, and says what helps with a file that it cannot open.
+- **Rootgarden tells the answer key in plain words**: what the step with the root cause did, what it wrote and what it should have
+  been, the steps it harmed, and how many were harmed. A step that caused the fault without an error is marked *hidden root cause*,
+  in amber. A tool's answer starts with how it did, and lists whom it blames in a line each; its scores and reasons open from
+  there. The words *hop*, *symptom*, *decoy* and *affected* became *harmed*, *wrong outcome*, *false lead* and *harmed*.
+- **Rootgarden opens more OpenTelemetry files of your own.** It read one request on each line only. Now it also takes one JSON value
+  over many lines, a list of requests, a file with a byte order mark, and times written as numbers. What it says of itself starts
+  with the open standard, and then the bundles of Rootplant. A bundle is read as strictly as before.
+- **Rootgarden says "trace" and "test case", and never only "case".** A trace is what happened to one order or request; a test case
+  is a whole bundle. The help and the descriptions in the schemas used one word for both. The arrows in the waterfall are
+  explained.
 - **Fixed: the list of traces in Rootgarden stays where it is** after a jump to a trace far down, and when its pane comes back on
   a small screen. It could run to its end, or turn up empty.
 - **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand

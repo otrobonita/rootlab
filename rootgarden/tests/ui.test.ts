@@ -82,9 +82,9 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await new Promise((r) => setTimeout(r, 10));
     const text = host.textContent ?? '';
-    expect(text).toContain('Decoys (2, in 3 spans)');
+    expect(text).toContain('False leads (2)');
     expect(text).toContain('2 spans');
-    expect(text.split('Why not causal:').length - 1).toBe(2);
+    expect(text.split('Why it is not the cause:').length - 1).toBe(2);
   });
 
   it('RG-010 & RG-014: keeps the waterfall beside the key: a jump selects the span, keeps the tab and keeps the focus', async () => {
@@ -105,7 +105,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(keyPanel.hidden).toBe(false);
     expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
 
-    const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => /decoy span/.test(b.textContent ?? ''))!;
+    const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.closest('details')?.textContent?.startsWith('False leads'))!;
     jump.focus();
     jump.click();
     await new Promise((r) => setTimeout(r, 10));
@@ -201,7 +201,8 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     );
 
     const answerSec = host.querySelector('[data-section="tool-answer"]')!;
-    expect(answerSec.textContent).toContain('#1');
+    expect(answerSec.querySelector('.rg-verdict-title')!.textContent).toContain('The tool blames the');
+    expect(answerSec.textContent).toContain('Is that right? Press Show answer key');
     expect(answerSec.textContent).toContain(hostileReason);
 
     // RG-015: no class of a suspect while the key is hidden; with it on, the class Rootproof's scoring gives
@@ -209,14 +210,15 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(answerSec.querySelector('[data-reading]')).toBeNull();
     await app.setKeyVisible(true);
     expect(answerSec.querySelector('[data-suspect-class]')?.getAttribute('data-suspect-class')).toBe('cause');
-    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Rank of the cause: 1');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toBe('RightThe tool named the root cause first.');
+    expect(answerSec.textContent).toContain('Rank of the cause: 1');
     // an answer about another outcome: an error with the key on, and not a word of it while the key is hidden (RG-014)
     await app.loadAnswerBytes('other.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID, { target_outcome: 'another.outcome=yes' }));
-    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Counted as an error');
-    expect(answerSec.querySelector('[data-reading]')?.textContent).not.toContain('Rank of the cause');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('counts as an error');
+    expect(answerSec.textContent).not.toContain('Rank of the cause');
     expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
     await app.setKeyVisible(false);
-    expect(answerSec.textContent).not.toMatch(/Counted as an error|policy_agent\.credit\.decision=deny/);
+    expect(answerSec.textContent).not.toMatch(/counts as an error|policy_agent\.credit\.decision=deny/);
     await app.setKeyVisible(true);
     await app.loadAnswerBytes('good.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID));
     expect(answerSec.querySelector('[data-suspect-class]')).not.toBeNull();
@@ -228,7 +230,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     // Zero injected <script>, <img> or <a> elements anywhere inside the mounted app!
     expect(host.querySelectorAll('script').length).toBe(0);
     expect(host.querySelectorAll('img').length).toBe(0);
-    expect(host.querySelectorAll('a').length).toBe(0);
+    expect(host.querySelectorAll('.rg-workspace a').length).toBe(0);
 
     // Now load a bundle with a 2,400-character attribute value to test RG-019 2,000-character clamping & expansion
     const longText = 'A'.repeat(2400);
@@ -263,6 +265,106 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     const valid = makeSampleBundle();
     await app.loadBundleBytes('valid.zip', valid.bytes);
     expect(host.querySelector('[role="status"]')?.textContent).toContain(`Verified bundle ${valid.bundleId}`);
+  });
+
+  it('opens a ZIP at once and everything else from a menu, with the keys of a menu', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    const picked: string[] = [];
+    host.querySelectorAll<HTMLInputElement>('input[type="file"]').forEach((input) => (input.click = () => picked.push(input.hasAttribute('webkitdirectory') ? 'folder' : input.accept)));
+    const arrow = host.querySelector<HTMLButtonElement>('.rg-split-arrow')!;
+    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    const label = () => document.activeElement!.querySelector('.rg-split-label')?.textContent;
+    const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    host.querySelector<HTMLButtonElement>('.rg-split-main')!.click();
+    expect(picked).toEqual(['.zip,application/zip']);
+    arrow.click();
+    expect([menu.hidden, arrow.getAttribute('aria-expanded'), label()]).toEqual([false, 'true', 'OTel file (.json)']);
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    // an answer belongs to a test case, so it is passed over while none is open
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(label()).toBe('Scorecard (.json)');
+    press('ArrowDown');
+    expect(label()).toBe('The example');
+    press('Home');
+    press('ArrowDown');
+    expect(label()).toBe('Folder');
+    (document.activeElement as HTMLButtonElement).click();
+    expect(picked.at(-1)).toBe('folder');
+    expect([menu.hidden, document.activeElement]).toEqual([true, arrow]);
+    press('ArrowDown');
+    expect(menu.hidden).toBe(false);
+    press('Escape');
+    expect([menu.hidden, document.activeElement]).toEqual([true, arrow]);
+    arrow.click();
+    document.body.click();
+    expect(menu.hidden).toBe(true);
+
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    arrow.click();
+    press('End');
+    expect(label()).toBe('Start page');
+    press('ArrowUp');
+    press('ArrowUp');
+    expect(label()).toBe('Answer (.json)');
+    app.dispose();
+  });
+
+  it('leads from the name to the start page, where what was open waits', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    const start = host.querySelector<HTMLElement>('.rg-empty-drop')!;
+    const home = host.querySelector<HTMLButtonElement>('h1 button')!;
+    const back = host.querySelector<HTMLButtonElement>('.rg-return')!;
+    const keySwitch = host.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    home.click();
+    expect([start.hidden, back.hidden]).toEqual([false, true]);
+
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    await app.setKeyVisible(true);
+    const before = host.querySelector('.rg-workspace')!.innerHTML;
+    home.click();
+    expect([start.hidden, back.hidden, keySwitch.disabled, document.activeElement]).toEqual([false, false, true, back]);
+    expect(host.querySelector('.rg-banner')!.getAttribute('hidden')).toBe('');
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    back.click();
+    expect([start.hidden, keySwitch.disabled, keySwitch.getAttribute('aria-checked')]).toEqual([true, false, 'true']);
+    expect(host.querySelector('.rg-workspace')!.innerHTML).toBe(before);
+
+    // something else is opened from there
+    home.click();
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    expect([start.hidden, keySwitch.getAttribute('aria-checked')]).toEqual([true, 'false']);
+    app.dispose();
+  });
+
+  it('puts a side pane away and brings it back, also when something is asked for that shows in it', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    const button = (label: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+    const away = () => [...host.querySelectorAll('.is-away')].map((p) => (p as HTMLElement).dataset.pane);
+    button('Hide details').click();
+    button('Hide traces').click();
+    expect(away()).toEqual(['traces', 'inspect']);
+    expect(document.activeElement).toBe(button('Show traces'));
+    button('Show traces').click();
+    expect(away()).toEqual(['inspect']);
+    expect(document.activeElement).toBe(button('Hide traces'));
+
+    // a trace does not need the details, a span does
+    host.querySelector<HTMLButtonElement>('.rg-trace-row')!.click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(away()).toEqual(['inspect']);
+    host.querySelector<HTMLButtonElement>('button[data-span-id]')!.click();
+    expect(away()).toEqual([]);
+    button('Hide details').click();
+    await app.setKeyVisible(true);
+    expect(away()).toEqual([]);
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    app.dispose();
   });
 
   it('RG-004 & RG-021: virtualizes large trace lists, supports keyboard navigation, and passes axe-core WCAG 2.1 checks', async () => {

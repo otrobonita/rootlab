@@ -269,8 +269,8 @@ try {
   if ((await dialog.count()) !== 0) fail('About shows again in the same session');
   await page.getByRole('button', { name: 'Open the example' }).click();
   const guide = page.getByRole('region', { name: 'The example, step by step' });
-  for (let at = 1; at <= 6; at++) {
-    await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
+  for (let at = 1; at <= 7; at++) {
+    await guide.getByText(`Step ${at} of 7`).waitFor({ timeout: 15000 });
     const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');
     await chosen.waitFor({ timeout: 5000 });
     // The virtual list draws its rows again after a step, and a row has no box while it does, so ask again until it settles.
@@ -282,9 +282,15 @@ try {
     }
     if (!shown) fail(`step ${at} of the example: the order it is about does not show in the list`);
     if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
-    if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
+    if (at === 6) {
+      // the reader says which step it is, and is told so while the key stays hidden
+      await page.getByRole('button', { name: 'I think this is the root cause' }).click();
+      await page.getByText('You found it', { exact: true }).first().waitFor({ timeout: 5000 });
+    }
+    if (at < 7) await guide.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByText('rootproof-baseline-rank-corr').first().waitFor({ timeout: 5000 });
+  await page.getByRole('tabpanel', { name: 'Answer' }).getByText('The tool blames the dose capacity agent').waitFor({ timeout: 5000 });
+  if (await page.locator('.rg-banner').isVisible()) fail('a technical message stands over the example');
   if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
   await guide.getByRole('button', { name: 'Test your own tools' }).click();
   const heading = dialog.getByRole('heading', { name: 'The quick test' });
@@ -292,18 +298,63 @@ try {
   if (!box || !windowBox || box.y < windowBox.y || box.y > windowBox.y + windowBox.height) fail('the end of the example does not lead to its place in Help');
   await page.keyboard.press('Escape');
 
+  // every tab can be pressed also where three panes only just fit
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1230, height: 800 });
+  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  await page.setViewportSize(size);
+
+  // the waterfall takes the room of the panes that are put away, and gives it back
+  const waterfall = page.locator('[data-pane="waterfall"]');
+  const before = (await waterfall.boundingBox()).width;
+  for (const pane of ['traces', 'details']) await page.getByRole('button', { name: `Hide ${pane}` }).click();
+  const alone = (await waterfall.boundingBox()).width;
+  if (alone < before * 1.8) fail(`the waterfall is ${alone} wide without the side panes, and ${before} with them`);
+  for (const pane of ['details', 'traces']) await page.getByRole('button', { name: `Show ${pane}` }).click();
+  if (Math.abs((await waterfall.boundingBox()).width - before) > 1) fail('the side panes do not come back as they were');
+
   // a narrow screen shows one pane at a time, and the list stands where it was when it comes back
   const wide = page.viewportSize();
   const chosenRow = page.locator('.rg-trace-row[aria-pressed="true"]');
   await page.setViewportSize({ width: 390, height: 844 });
   for (const pane of ['Waterfall', 'Traces']) await page.getByRole('button', { name: pane, exact: true }).click();
   await chosenRow.waitFor({ timeout: 5000 });
+  // every tab can be pressed there, and so can the buttons of About and Help
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  for (const [name, out] of [['About', 'Start'], ['Help', 'Close']]) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await dialog.getByRole('button', { name: out, exact: true }).click({ timeout: 5000 });
+  }
+  await page.getByRole('button', { name: 'Traces', exact: true }).click();
   await page.setViewportSize(wide);
   await chosenRow.waitFor({ timeout: 5000 });
 
+  // the name leads to the start and back, and a file is opened as what it is wherever it is dropped
+  await page.getByRole('heading', { name: 'Rootgarden' }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Back to what you had open' }).click();
+  await chosenRow.waitFor({ timeout: 5000 });
+  const drop = (fileName, text) =>
+    page.evaluate(([n, t]) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([t], n));
+      for (const type of ['dragover', 'drop']) {
+        document.querySelector('.rg-workspace').dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+        if (type === 'dragover' && document.querySelector('.rg-drop-here').offsetParent === null) throw new Error('nothing says what can be dropped');
+      }
+    }, [fileName, text]);
+  await drop('any-name.json', JSON.stringify({ answer_version: '0.1' }));
+  await page.getByRole('alert').filter({ hasText: 'Answer refused' }).waitFor({ timeout: 5000 });
+  const own = { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), name: 'GET /', startTimeUnixNano: '1790000000000000000', endTimeUnixNano: '1790000000040000000' };
+  await drop('any-name.json', JSON.stringify({ resourceSpans: [{ resource: {}, scopeSpans: [{ spans: [own] }] }] }, null, 2));
+  await page.getByText('Opened any-name.json: 1 trace.').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Open something else' }).click();
+  await page.getByRole('menuitem', { name: 'The example' }).click();
+  await guide.getByText('Step 1 of 7').waitFor({ timeout: 15000 });
+
   // RG-006: a file of the bundle, with the text of its schema
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Read manifest.json' }).click();
+  await page.getByRole('button', { name: 'More… manifest.json' }).click();
   await page.getByRole('button', { name: 'Help: bundle_id' }).click();
   if (!(await page.getByText('The number plate of the bundle').isVisible())) fail('RG-006: a field has no text of its schema');
   await page.getByRole('button', { name: 'Raw text' }).click();
@@ -385,7 +436,7 @@ try {
   // RG-ACC-007: a loose file of traces opens from a stream in the worker, says that it is unsealed and offers no key
   await page.setViewportSize({ width: 1400, height: 900 });
   await fileInputs.nth(1).setInputFiles({ name: 'traces.otlp.json', mimeType: 'application/json', buffer: fixture.tracesBytes });
-  await page.getByRole('status').filter({ hasText: 'unsealed' }).waitFor({ timeout: 5000 });
+  await page.locator('[data-unsealed]').filter({ hasText: 'Unsealed' }).waitFor({ timeout: 5000 });
   await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
   if (!(await page.locator('[data-unsealed]').isVisible())) fail('RG-ACC-007: a loose file is not marked unsealed');
   if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');
@@ -424,13 +475,13 @@ try {
   // RG-016: a real folder opens through the worker, a case opens with its answer and its key hidden, and no file name shows
   const folder = page.locator('input[webkitdirectory]');
   await folder.setInputFiles(path.join(disk, 'work'));
-  await page.getByRole('status').filter({ hasText: 'Opened work: 1 cases' }).waitFor({ timeout: 10000 });
+  await page.getByRole('status').filter({ hasText: 'Opened work: 1 test case' }).waitFor({ timeout: 10000 });
   await page.locator(`[data-case="${fixture.bundleId}"]`).click();
   await page.locator('[data-section="tool-answer"]').filter({ hasText: 'dowhy 0.14' }).waitFor({ timeout: 5000 });
   if (/BROWSER_CANARY|browser_canary/.test(await page.content())) fail('RG-014: a folder shows the fault in a file name, or the key of a case');
   await page.getByRole('switch').click();
   await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_CAUSE_ORIGIN' }).waitFor({ timeout: 5000 });
-  await page.getByRole('button', { name: 'All cases' }).click();
+  await page.getByRole('button', { name: 'All test cases' }).click();
   await page.locator(`[data-case="${fixture.bundleId}"]`).waitFor({ timeout: 5000 });
 
   // RG-ACC-016: a held-out folder: its key is in no page, no message from the worker, no storage and not in the address

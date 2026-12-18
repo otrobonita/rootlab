@@ -29,24 +29,24 @@
     "bundle_id": {
       "type": "string",
       "pattern": "^[0-9a-f]{12}$",
-      "description": "The number plate of the bundle. The telemetry and every answer to the case carry it, so that they can be told from other cases."
+      "description": "The number plate of the bundle. The telemetry and every answer to the test case carry it, so that test cases can be told apart."
     },
     "scenario_name": {
       "type": "string",
-      "description": "The name of the scenario that the case was made from. It often names the fault."
+      "description": "The name of the scenario that the test case was made from. It often names the fault."
     },
     "template": {
       "type": "string",
-      "description": "The kind of business in the case, such as credit or healthcare."
+      "description": "The kind of business in the test case, such as credit or healthcare."
     },
     "organization": {
       "type": "string",
-      "description": "The organisation in the case. It is made up."
+      "description": "The organisation in the test case. It is made up."
     },
     "seed": {
       "type": "integer",
       "minimum": 0,
-      "description": "The number that every random choice was made from. The same scenario and the same seed give the same case again."
+      "description": "The number that every random choice was made from. The same scenario and the same seed give the same test case again."
     },
     "semconv_version": {
       "type": "string",
@@ -62,7 +62,7 @@
     },
     "generated_at": {
       "type": "string",
-      "description": "When the period of the case ends, in UTC. It is not the time when the file was made: the same scenario always gives exactly the same file."
+      "description": "When the period of the test case ends, in UTC. It is not the time when the file was made: the same scenario always gives exactly the same file."
     },
     "schema_versions": {
       "type": "object",
@@ -93,7 +93,7 @@
         "flow_traces": {
           "type": "integer",
           "minimum": 0,
-          "description": "How many flows there are: cases that run from start to finish, such as medicine orders."
+          "description": "How many flows there are: traces that follow one thing from start to finish, such as a medicine order."
         },
         "sync_traces": {
           "type": "integer",

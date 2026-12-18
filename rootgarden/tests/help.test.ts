@@ -6,7 +6,7 @@ import { BundleSession } from '../src/core/bundle-session.ts';
 import { ANY_TRACE } from '../src/core/query.ts';
 import { aboutIsDue } from '../src/ui/about.ts';
 import { mountRootgarden, type RootgardenController } from '../src/ui/app.ts';
-import { EXAMPLE_STEPS, EXAMPLE_TRACE } from '../src/ui/example.ts';
+import { ERROR_TRACE, EXAMPLE_STEPS, EXAMPLE_TRACE } from '../src/ui/example.ts';
 import { SessionBackend } from '../src/ui/worker-client.ts';
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
@@ -42,6 +42,24 @@ describe('help (RG-007, RG-009)', () => {
     const sections = GUIDE.flatMap((part) => part.sections);
     for (const { title, paragraphs } of sections) expect(words(paragraphs.join(' ')), title).toBeLessThanOrEqual(60);
     expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
+  });
+
+  it('means one thing by each word: a test case is a bundle, and never a trace', () => {
+    const texts = [
+      ...Object.values(SECTION_HELP).flatMap(({ title, body }) => [title, body]),
+      ...GUIDE.flatMap((part) => part.sections).flatMap(({ title, paragraphs, commands = [] }) => [title, ...paragraphs, ...commands]),
+      ...['manifest', 'ground-truth', 'scenario'].flatMap((name) => [...readFileSync(`../schema/${name}.schema.json`, 'utf8').matchAll(/"description": "(.*)"/g)].map((m) => m[1]!)),
+    ];
+    expect(texts.length).toBeGreaterThan(200);
+    expect(texts.filter((text) => /(?<!\btest )\bcases?\b/i.test(text))).toEqual([]);
+  });
+
+  it('explains the arrows of the waterfall, in the help and on themselves', async () => {
+    for (const arrow of ['↗', '↙']) expect(SECTION_HELP.waterfall.body).toContain(arrow);
+    await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
+    const badges = [...document.querySelectorAll<HTMLElement>('.rg-wf-row .rg-badge')].filter((b) => /[↗↙]/.test(b.textContent!));
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) expect(badge.title).toMatch(/in (?:other traces|another trace)/);
   });
 
   it('RG-ACC-006: every section has an info icon that opens its text', async () => {
@@ -104,6 +122,18 @@ describe('help (RG-007, RG-009)', () => {
   });
 });
 
+describe('what can be opened', () => {
+  it('names the open standard first, and leads to Rootplant where it is named', () => {
+    const zone = document.querySelector('.rg-drop-zone')!;
+    expect(zone.textContent!.indexOf('OpenTelemetry')).toBeLessThan(zone.textContent!.indexOf('Rootplant'));
+    const link = zone.querySelector('a')!;
+    expect([link.textContent, link.href, link.target, link.rel]).toEqual(['Rootplant', 'https://rootplant.vercel.app/', '_blank', 'noopener noreferrer']);
+    expect(document.querySelector('.rg-subtitle')!.textContent).toBe('Trace & Bundle Viewer');
+    button('Help').click();
+    expect(dialog()!.querySelectorAll('a[href="https://rootplant.vercel.app"]').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('the example (RG-008)', () => {
   const step = (id: string): string => GUIDE[0]!.sections.find((s) => s.id === id)!.paragraphs.join(' ');
 
@@ -141,7 +171,15 @@ describe('the example (RG-008)', () => {
 
     session.openAnswer(ours('example/simple-tool.answer.json'));
     expect(session.readAnswer()).toMatchObject({ rank: 3, first_suspect: 'path' });
-    expect(step('simple_tool')).toContain('The real cause is third');
+    expect(step('simple_tool')).toContain('The root cause is number 3');
+
+    // the order with the red error was approved, and is none of those that the fault stopped
+    const red = session.trace(ERROR_TRACE);
+    expect(red.spans.filter((s) => s.statusCode === 2).map((s) => s.component)).toEqual(['tool:notify_ward']);
+    expect(red.spans.flatMap((s) => s.attributes).find((a) => a.key === 'clinical.decision')!.value).toBe('approve');
+    expect(wrongly.has(ERROR_TRACE)).toBe(false);
+    expect(step('not_the_error')).toContain(`stopped ${wrongly.size} patients`);
+    expect(key!.causeSilent).toBe(true);
   });
 
   it('leads through the case, leaves the key to the reader, and ends with their own tools', async () => {
@@ -151,6 +189,7 @@ describe('the example (RG-008)', () => {
     await settle(80);
     const tour = document.querySelector<HTMLElement>('.rg-tour')!;
     const steps = GUIDE[0]!.sections;
+    const banner = document.querySelector<HTMLElement>('.rg-banner')!;
     const shown = () => document.querySelector('[data-section="span"] .rg-panel-title')!.textContent;
     expect(Object.keys(EXAMPLE_STEPS)).toEqual(steps.map((s) => s.id));
     for (const [at, { id, title }] of steps.entries()) {
@@ -159,6 +198,9 @@ describe('the example (RG-008)', () => {
       if (component) expect(shown()).toContain(component);
       expect(document.querySelectorAll('[data-clause]')).toHaveLength(filter ? 1 : 0);
       expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+      expect(button('Back').hidden, title).toBe(at === 0);
+      // nothing technical stands over the example
+      expect(banner.hidden).toBe(true);
       if (at === 0) expect(await violations()).toEqual([]);
       if (at < steps.length - 1) tour.querySelector<HTMLButtonElement>('.rp-btn-primary')!.click();
       await settle(80);
@@ -166,7 +208,20 @@ describe('the example (RG-008)', () => {
     expect(document.querySelector('[data-section="tool-answer"]')!.textContent).toContain('agent:dose_capacity_agent');
     button('Test your own tools').click();
     expect(tour.hidden).toBe(true);
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).not.toMatch(/manifest|bundle|rootproof/i);
     expect(document.activeElement!.textContent).toBe(GUIDE[1]!.sections[0]!.title);
+  });
+
+  it('goes back to the first step, and keeps the focus when Back goes away', async () => {
+    button('Open the example').click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(false), { timeout: 10_000 });
+    const next = document.querySelector<HTMLButtonElement>('.rg-tour .rp-btn-primary')!;
+    next.click();
+    button('Back').focus();
+    button('Back').click();
+    expect(document.querySelector('.rg-tour')!.textContent).toContain('Step 1 of');
+    expect(document.activeElement).toBe(next);
   });
 
   it('stops when another file is opened', async () => {

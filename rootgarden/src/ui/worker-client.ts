@@ -7,7 +7,7 @@ import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/arch
 import { BundleSession } from '../core/bundle-session.ts';
 import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, type OpenKind, type OpenParts } from '../core/open-file.ts';
 import type { AttributeFacet, TraceQuery } from '../core/query.ts';
-import type { AnswerReading, FieldPart, KeyView, LogRecord, RawPart, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
+import type { AnswerReading, FieldPart, GuessReply, KeyView, LogRecord, RawPart, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
 /** Where the parts of an opened file go, in order: its head, then its traces in batches. */
@@ -37,6 +37,8 @@ export interface GardenBackend {
   addCard(fileName: string, file: Uint8Array | Blob): Promise<SetView>;
   /** The list for one scorecard of the open folder, or for the folder itself. */
   viewSet(card: number | null): Promise<SetView>;
+  /** How the reader's guess reads against the key, and nothing else of it; `null` for "there is nothing to find". */
+  guess(traceId: string | null, spanId: string | null): Promise<GuessReply>;
   /** The fields of a file of the open bundle under a path, from a place on (RG-006). */
   fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart>;
   /** The text of a file of the open bundle, from a byte on. */
@@ -161,6 +163,12 @@ export class WebWorkerBackend implements GardenBackend {
     const res = await this.request({ id: this.nextId++, type: 'read_signals' });
     if (res.type !== 'signals') throw new BackendError('signals', 'unexpected', 'unexpected worker reply');
     return res.signals;
+  }
+
+  async guess(traceId: string | null, spanId: string | null): Promise<GuessReply> {
+    const res = await this.request({ id: this.nextId++, type: 'guess', traceId, spanId });
+    if (res.type !== 'guess') throw new BackendError('key', 'unexpected', 'unexpected worker reply');
+    return res.reply;
   }
 
   async fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
@@ -298,6 +306,10 @@ export class SessionBackend implements GardenBackend {
 
   readSignals(): Promise<SignalsSummary> {
     return this.wrap('signals', () => this.session.readSignals());
+  }
+
+  guess(traceId: string | null, spanId: string | null): Promise<GuessReply> {
+    return this.wrap('key', () => this.session.guess(traceId, spanId));
   }
 
   fileFields(name: string, path: Array<string | number>, from: number): Promise<FieldPart> {
