@@ -14,6 +14,9 @@
   --rp-ink: #1b1f1d;
   --rp-ink-muted: #3d4340;
   --rp-knob: #232726;
+  /* what is chosen: a trace, a span, a filter, an open explanation */
+  --rg-active: #154c03;
+  --rg-active-edge: #0d3202;
   --rp-orange: #c63f13;
   --rp-orange-hover: #a9320c;
   --rp-green: #14523b;
@@ -85,6 +88,34 @@ body,
   height: 100%;
 }
 
+/*
+ * The size of text follows what it is for, and everything that holds text is measured in rem:
+ *   --rg-text     what is read as sentences: help, explanations, reasons, messages
+ *   --rg-control  buttons, fields and tabs
+ *   --rg-dense    values in tables, lists, the waterfall and code, where many lines have to show at once
+ *   --rg-small    badges and the second line of a row: a few words, never a sentence. Nothing is smaller.
+ * 1rem is the size the reader has chosen in the browser, and it grows on a screen with very much room.
+ */
+html {
+  font-size: 100%;
+  --rg-text: 1rem;
+  --rg-control: 0.9375rem;
+  --rg-dense: 0.875rem;
+  --rg-small: 0.8125rem;
+}
+
+@media (min-width: 2200px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+@media (min-width: 3000px) {
+  html {
+    font-size: 137.5%;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -96,7 +127,6 @@ body {
   background: var(--rp-bg-room);
   color: var(--rp-ink);
   font-family: var(--rp-font-sans);
-  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -170,7 +200,7 @@ input:focus-visible,
 .rp-wordmark {
   margin: 0;
   font-family: var(--rp-font-label);
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--rp-ink);
@@ -180,7 +210,7 @@ input:focus-visible,
 
 .rg-subtitle {
   font-family: var(--rp-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--rg-small);
   font-weight: 600;
   color: var(--rp-ink-muted);
   text-transform: uppercase;
@@ -222,7 +252,7 @@ input:focus-visible,
 .rp-section-title {
   margin: 0;
   font-family: var(--rp-font-label);
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -232,7 +262,7 @@ input:focus-visible,
 
 .rp-btn {
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-control);
   font-weight: 600;
   padding: 6px 11px;
   border-radius: 4px;
@@ -254,8 +284,8 @@ input:focus-visible,
 
 .rp-btn.is-active,
 .rp-btn[aria-pressed='true'] {
-  background: var(--rp-knob);
-  border-color: #0e1010;
+  background: var(--rg-active);
+  border-color: var(--rg-active-edge);
   color: #ffffff;
   box-shadow: var(--rp-key-pressed-dark);
 }
@@ -268,7 +298,7 @@ input:focus-visible,
 
 .rp-btn-primary {
   font-family: var(--rp-font-label);
-  font-size: 0.98rem;
+  font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -290,7 +320,7 @@ input:focus-visible,
   align-items: center;
   gap: 8px;
   font-family: var(--rp-font-mono);
-  font-size: 0.78rem;
+  font-size: var(--rg-control);
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 4px;
@@ -328,7 +358,7 @@ input:focus-visible,
 
 .rg-banner {
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-control);
   padding: 4px 10px;
   border-radius: 5px;
   border: 1px solid var(--rp-border-dark);
@@ -352,7 +382,7 @@ input:focus-visible,
   border-radius: 5px;
   background: var(--rp-paper);
   color: var(--rp-ink);
-  font-size: 0.8rem;
+  font-size: var(--rg-text);
 }
 
 .rg-unsealed strong {
@@ -380,7 +410,7 @@ input:focus-visible,
 
 .rg-case-notes {
   padding-left: 1.1rem;
-  font-size: 0.8rem;
+  font-size: var(--rg-text);
 }
 
 .rg-case-controls {
@@ -396,7 +426,7 @@ input:focus-visible,
   flex: 1 1 14rem;
   max-width: 28rem;
   min-width: 0;
-  font-size: 0.76rem;
+  font-size: var(--rg-control);
 }
 
 .rg-case-field .rg-field {
@@ -413,12 +443,12 @@ input:focus-visible,
   font-family: var(--rp-font-label);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  font-size: 0.82rem;
+  font-size: 1rem;
 }
 
 .rg-totals dd {
   margin: 0;
-  font-size: 0.76rem;
+  font-size: var(--rg-dense);
 }
 
 .rg-case-list {
@@ -448,7 +478,7 @@ input:focus-visible,
   box-shadow: inset 0 2px 0 var(--rp-border-dark), inset 0 -2px 0 var(--rp-border-dark);
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 70rem) {
   .rg-cases {
     overflow-y: auto;
   }
@@ -493,7 +523,7 @@ input:focus-visible,
 .rg-empty-title {
   margin: 0 0 6px;
   font-family: var(--rp-font-label);
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -512,7 +542,7 @@ input:focus-visible,
   padding: 0;
   list-style: none;
   font-family: var(--rp-font-mono);
-  font-size: 0.78rem;
+  font-size: var(--rg-dense);
 }
 
 .rg-facts li {
@@ -535,7 +565,7 @@ input:focus-visible,
 .rg-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.83rem;
+  font-size: var(--rg-dense);
 }
 
 .rg-table th,
@@ -548,7 +578,7 @@ input:focus-visible,
 
 .rg-table th {
   font-family: var(--rp-font-label);
-  font-size: 0.9rem;
+  font-size: 1rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   background: #efeae0;
@@ -558,14 +588,14 @@ input:focus-visible,
 
 .rg-mono {
   font-family: var(--rp-font-mono);
-  font-size: 0.78rem;
+  font-size: var(--rg-dense);
   word-break: break-all;
 }
 
 .rg-badge {
   display: inline-block;
   font-family: var(--rp-font-mono);
-  font-size: 0.68rem;
+  font-size: var(--rg-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -634,14 +664,14 @@ input:focus-visible,
 .rg-card h4 {
   margin: 0 0 6px;
   font-family: var(--rp-font-label);
-  font-size: 0.95rem;
+  font-size: 1.1rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .rg-card p {
   margin: 4px 0;
-  font-size: 0.84rem;
+  font-size: var(--rg-text);
 }
 
 .rg-list-plain {
@@ -671,7 +701,7 @@ input:focus-visible,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) minmax(320px, 430px);
+  grid-template-columns: minmax(21rem, 26fr) minmax(0, 43fr) minmax(22rem, 31fr);
   gap: 10px;
 }
 
@@ -694,7 +724,7 @@ input:focus-visible,
 }
 
 /* A narrow screen shows one pane at a time */
-@media (max-width: 1000px) {
+@media (max-width: 70rem) {
   .rg-view-nav {
     display: flex;
   }
@@ -721,7 +751,7 @@ input:focus-visible,
 .rg-tab {
   flex: 1;
   font-family: var(--rp-font-label);
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -759,21 +789,21 @@ input:focus-visible,
 
 .rg-tabpanel p {
   margin: 4px 0;
-  font-size: 0.84rem;
+  font-size: var(--rg-text);
 }
 
 .rg-panel-title,
 .rg-panel-sub {
   margin: 0 0 8px;
   font-family: var(--rp-font-label);
-  font-size: 1rem;
+  font-size: 1.2rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .rg-panel-sub {
   margin-top: 12px;
-  font-size: 0.9rem;
+  font-size: 1.1rem;
 }
 
 .rg-file-name {
@@ -794,7 +824,7 @@ input:focus-visible,
 .rg-search-input {
   width: 100%;
   font-family: var(--rp-font-mono);
-  font-size: 0.78rem;
+  font-size: var(--rg-control);
   padding: 6px 9px;
   border: 1px solid var(--rp-border-dark);
   border-radius: 4px;
@@ -804,14 +834,14 @@ input:focus-visible,
 }
 
 .rg-filters {
-  font-size: 0.78rem;
+  font-size: var(--rg-control);
   margin-bottom: 8px;
 }
 
 .rg-filters > summary {
   cursor: pointer;
   font-family: var(--rp-font-mono);
-  font-size: 0.74rem;
+  font-size: var(--rg-control);
   padding: 2px 0 6px;
 }
 
@@ -826,7 +856,7 @@ input:focus-visible,
   flex: 1 1 5rem;
   min-width: 0;
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-control);
   padding: 5px 7px;
   border: 1px solid var(--rp-border-dark);
   border-radius: 4px;
@@ -876,7 +906,7 @@ select.rg-field:first-child {
 
 .rg-trace-count {
   font-family: var(--rp-font-mono);
-  font-size: 0.74rem;
+  font-size: var(--rg-dense);
   color: var(--rp-ink-muted);
   margin-bottom: 6px;
 }
@@ -903,7 +933,8 @@ select.rg-field:first-child {
   justify-content: center;
   gap: 3px;
   width: 100%;
-  height: 54px;
+  /* ROW_REM in app.ts */
+  height: 3.625rem;
   padding: 5px 9px;
   text-align: left;
   background: var(--rp-paper);
@@ -919,7 +950,7 @@ select.rg-field:first-child {
 }
 
 .rg-trace-row[aria-pressed='true'] {
-  background: #232726;
+  background: var(--rg-active);
   color: #ffffff;
 }
 
@@ -934,7 +965,7 @@ select.rg-field:first-child {
 
 .rg-trace-row-title {
   font-family: var(--rp-font-mono);
-  font-size: 0.77rem;
+  font-size: var(--rg-dense);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -943,7 +974,7 @@ select.rg-field:first-child {
 
 .rg-trace-row-sub {
   font-family: var(--rp-font-mono);
-  font-size: 0.71rem;
+  font-size: var(--rg-small);
   color: var(--rp-ink-muted);
 }
 
@@ -998,7 +1029,7 @@ select.rg-field:first-child {
 .rg-wf-row {
   display: grid;
   /* the last column is as wide in every row, so that the bars of all rows share one time scale */
-  grid-template-columns: minmax(190px, 42%) minmax(100px, 1fr) 4.6rem;
+  grid-template-columns: minmax(12rem, 48%) minmax(4rem, 1fr) 5rem;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -1011,11 +1042,11 @@ select.rg-field:first-child {
   text-align: left;
   cursor: pointer;
   font-family: var(--rp-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--rg-dense);
 }
 
 .has-logs .rg-wf-row {
-  grid-template-columns: minmax(180px, 40%) minmax(100px, 1fr) 8rem;
+  grid-template-columns: minmax(12rem, 47%) minmax(4rem, 1fr) 8.5rem;
 }
 
 .rg-wf-row:hover {
@@ -1023,11 +1054,11 @@ select.rg-field:first-child {
 }
 
 .rg-wf-row[aria-pressed='true'] {
-  background: rgba(79, 224, 150, 0.16);
+  background: var(--rg-active);
   border-color: var(--rp-crt-green);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .rg-wf-row,
   .has-logs .rg-wf-row {
     grid-template-columns: 1fr auto;
@@ -1063,7 +1094,7 @@ select.rg-field:first-child {
 
 .rg-bar-svg {
   width: 100%;
-  height: 16px;
+  height: 1rem;
   display: block;
 }
 
@@ -1122,13 +1153,13 @@ select.rg-field:first-child {
 
 .rg-buckets caption {
   text-align: left;
-  font-size: 0.78rem;
+  font-size: var(--rg-dense);
   padding: 4px 9px;
 }
 
 .rg-buckets tbody th {
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-dense);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -1170,7 +1201,7 @@ select.rg-field:first-child {
 .rg-wf-dur {
   white-space: nowrap;
   color: #c9d4ce;
-  font-size: 0.72rem;
+  font-size: var(--rg-small);
 }
 
 .rg-span-detail {
@@ -1188,7 +1219,7 @@ select.rg-field:first-child {
 
 .rg-span-detail h3 {
   margin-top: 0;
-  font-size: 1.02rem;
+  font-size: 1.2rem;
 }
 
 .rg-callout-key {
@@ -1201,7 +1232,7 @@ select.rg-field:first-child {
 
 .rg-expand-btn {
   padding: 2px 7px;
-  font-size: 0.7rem;
+  font-size: var(--rg-control);
 }
 
 .rg-muted {
@@ -1211,19 +1242,26 @@ select.rg-field:first-child {
 /* Help and About, as in Rootplant (RG-007) */
 
 .rg-info {
-  position: relative;
   margin-left: auto;
 }
 
+/* what an icon says opens under the whole header, as wide as the part of the screen it is about allows */
+.rp-section-header,
+.rg-tab-row,
+.rg-empty-head,
+.rg-card-head {
+  position: relative;
+}
+
 .rp-info-btn {
-  width: 22px;
-  height: 22px;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 50%;
   border: 1px solid var(--rp-ink);
   background: var(--rp-plate-hi);
   color: var(--rp-ink);
   font-family: var(--rp-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--rg-small);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -1235,15 +1273,15 @@ select.rg-field:first-child {
 
 .rp-info-btn:hover,
 .rp-info-btn[aria-expanded='true'] {
-  background: var(--rp-ink);
+  background: var(--rg-active);
   color: var(--rp-plate-hi);
 }
 
 .rp-help-popover {
   position: absolute;
-  top: 28px;
+  top: calc(100% + 4px);
   right: 0;
-  width: 288px;
+  width: min(100%, 30rem);
   z-index: 60;
   background: #1b201e;
   color: #f4f1ea;
@@ -1252,13 +1290,13 @@ select.rg-field:first-child {
   padding: 10px 12px;
   box-shadow: var(--rp-elev-popover);
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-text);
   line-height: 1.45;
 }
 
 .rp-help-popover-title {
   font-family: var(--rp-font-label);
-  font-size: 0.98rem;
+  font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #ffffff;
@@ -1282,7 +1320,10 @@ select.rg-field:first-child {
 }
 
 .rp-about-modal {
-  max-width: 520px;
+  /* a small screen, or a large text: the window scrolls, so that its buttons can be reached */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  max-width: 40rem;
   width: 100%;
   background: var(--rp-tex-powder), var(--rp-chassis);
   color: var(--rp-ink);
@@ -1291,7 +1332,7 @@ select.rg-field:first-child {
   padding: 20px 22px;
   box-shadow: var(--rp-elev-modal);
   font-family: var(--rp-font-mono);
-  font-size: 0.83rem;
+  font-size: var(--rg-text);
   line-height: 1.5;
 }
 
@@ -1307,19 +1348,19 @@ select.rg-field:first-child {
 .rp-about-title {
   margin: 0;
   font-family: var(--rp-font-label);
-  font-size: 1.5rem;
+  font-size: 1.7rem;
   letter-spacing: 0.06em;
 }
 
 .rp-about-serial {
-  font-size: 0.72rem;
+  font-size: var(--rg-small);
   color: var(--rp-ink-muted);
 }
 
 .rp-about-subtitle {
   margin: 12px 0 6px;
   font-family: var(--rp-font-label);
-  font-size: 1.05rem;
+  font-size: 1.25rem;
   letter-spacing: 0.05em;
 }
 
@@ -1333,7 +1374,7 @@ select.rg-field:first-child {
   border-left: 3px solid var(--rp-orange);
   padding: 8px 10px;
   border-radius: 3px;
-  font-size: 0.78rem;
+  font-size: var(--rg-text);
 }
 
 .rp-about-actions {
@@ -1350,11 +1391,11 @@ select.rg-field:first-child {
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  font-size: 0.78rem;
+  font-size: var(--rg-text);
 }
 
 .rp-help-modal {
-  max-width: 680px;
+  max-width: 56rem;
   width: 100%;
   max-height: calc(100vh - 32px);
   display: flex;
@@ -1366,7 +1407,7 @@ select.rg-field:first-child {
   padding: 20px 22px;
   box-shadow: var(--rp-elev-modal);
   font-family: var(--rp-font-mono);
-  font-size: 0.83rem;
+  font-size: var(--rg-text);
   line-height: 1.5;
 }
 
@@ -1379,7 +1420,7 @@ select.rg-field:first-child {
 .rp-help-title {
   margin: 0;
   font-family: var(--rp-font-label);
-  font-size: 1.5rem;
+  font-size: 1.7rem;
   letter-spacing: 0.06em;
 }
 
@@ -1398,7 +1439,7 @@ select.rg-field:first-child {
 
 .rp-help-toc-group {
   margin: 8px 0 2px;
-  font-size: 0.72rem;
+  font-size: var(--rg-dense);
   color: var(--rp-ink-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1416,7 +1457,7 @@ select.rg-field:first-child {
 .rp-help-heading {
   margin: 18px 0 4px;
   font-family: var(--rp-font-label);
-  font-size: 1.2rem;
+  font-size: 1.45rem;
   letter-spacing: 0.05em;
   border-top: 2px solid var(--rp-border);
   padding-top: 12px;
@@ -1425,13 +1466,13 @@ select.rg-field:first-child {
 .rp-help-subtitle {
   margin: 14px 0 4px;
   font-family: var(--rp-font-label);
-  font-size: 1.05rem;
+  font-size: 1.25rem;
   letter-spacing: 0.05em;
 }
 
 .rp-help-text {
   margin: 0 0 8px;
-  font-size: 0.8rem;
+  font-size: var(--rg-text);
 }
 
 .rp-help-actions {
@@ -1452,7 +1493,7 @@ select.rg-field:first-child {
 .rp-help-popover.is-inline {
   position: static;
   width: auto;
-  max-width: 460px;
+  max-width: 34rem;
   margin: 4px 0 8px;
 }
 
@@ -1472,7 +1513,7 @@ select.rg-field:first-child {
   background: var(--rp-crt-bg);
   color: #e6e2d8;
   font-family: var(--rp-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--rg-dense);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1544,25 +1585,25 @@ select.rg-field:first-child {
 .rg-tour-text {
   flex: 1;
   min-width: 0;
-  max-width: 920px;
+  max-width: 68rem;
 }
 
 .rg-tour-text p {
   margin: 0 0 4px;
-  font-size: 0.84rem;
+  font-size: var(--rg-text);
   line-height: 1.5;
 }
 
 .rg-tour-text .rg-tour-place {
   font-family: var(--rp-font-mono);
-  font-size: 0.72rem;
+  font-size: var(--rg-dense);
   color: var(--rp-ink-muted);
 }
 
 .rg-tour-title {
   margin: 0 0 4px;
   font-family: var(--rp-font-label);
-  font-size: 1.2rem;
+  font-size: 1.4rem;
   letter-spacing: 0.04em;
 }
 
@@ -1574,7 +1615,7 @@ select.rg-field:first-child {
   margin-left: auto;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 70rem) {
   .rg-tour {
     flex-direction: column;
     align-items: stretch;
@@ -1675,7 +1716,35 @@ select.rg-field:first-child {
   border: 1px solid var(--rp-border);
   border-radius: 4px;
   font-family: var(--rp-font-mono);
-  font-size: 0.74rem;
+  font-size: var(--rg-dense);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* a line of values stays a line of values also where the text around it is read as sentences */
+.rg-tabpanel p.rg-mono {
+  font-size: var(--rg-dense);
+}
+
+.rg-empty-head .rp-help-popover,
+.rg-card-head .rp-help-popover {
+  width: 30rem;
+  max-width: 86vw;
+}
+
+.rg-empty-head .rp-help-popover {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* a narrow part of the screen: the tabs take a second line before one of them is cut */
+@media (max-width: 40rem) {
+  .rg-tab-row {
+    align-items: flex-start;
+  }
+
+  .rg-tab-row .rg-tabs {
+    flex-wrap: wrap;
+  }
 }

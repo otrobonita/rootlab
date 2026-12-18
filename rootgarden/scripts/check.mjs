@@ -109,6 +109,17 @@ const RULES = {
       ];
     },
   },
+  'readable-text': {
+    what: 'Text is never smaller than its purpose allows: a size in the styles is one of the four named ones, or 1rem and more, and never in pixels.',
+    run: () =>
+      styles.flatMap((f) =>
+        hits(f, /(?:^|[\s;{])font(?:-size)?:/, (line) => {
+          if (/font:\s*inherit;/.test(line)) return true;
+          const size = /font-size:\s*([^;]+);/.exec(line)?.[1].trim();
+          return size !== undefined && (/^var\(--rg-(?:text|control|dense|small)\)$/.test(size) || (/^[\d.]+rem$/.test(size) && Number.parseFloat(size) >= 1) || (/^[\d.]+%$/.test(size) && Number.parseFloat(size) >= 100));
+        }),
+      ),
+  },
   'no-data-urls': {
     what: 'Styles and pages use no data: URLs, so the Content-Security-Policy can allow same-origin images only.',
     run: () => styles.flatMap((f) => hits(f, /url\(\s*["']?data:|src=["']data:/)),

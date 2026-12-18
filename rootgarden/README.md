@@ -60,6 +60,10 @@ A trace stays when every filter in use keeps it.
 | From, to | its root span starts in that time after the first flow, both ends included: the clock of `start_ms` in [`tabular.md`](../schema/tabular.md) section 2 |
 | Affected, target outcome | the answer key says so: they are on offer only while the key shows. The outcome is `y = 1` of `tabular.md` section 5 |
 
+### The size of text
+
+Text follows what it is for, by four sizes at the top of `src/ui/styles.css`: sentences at `1rem`, buttons and fields a little smaller, values in tables and lists at `0.875rem`, and badges at `0.8125rem`. Nothing is smaller, and `npm run check` (rule `readable-text`) refuses it. `1rem` is what the reader has chosen in the browser, and it grows on a window of 2,200 pixels and more.
+
 ### What a folder gives away
 
 A file name can name the fault, `index.json` lists the faults, and the order of the names groups them. So the list of cases names a bundle by its id only, in the order of the ids, and each bundle opens with its key hidden. A scorecard is another matter: its rows say how the tool did on each case, and that is what it is opened for. To read a bundle with fresh eyes, open the folder without a scorecard. When the bundle of a row is missing, the page names the file, since there is nothing left to spoil.

@@ -284,7 +284,8 @@ try {
     if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
     if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByText('rootproof-baseline-rank-corr').first().waitFor({ timeout: 5000 });
+  await page.getByRole('tabpanel', { name: 'Answer' }).getByText('rootproof-baseline-rank-corr').waitFor({ timeout: 5000 });
+  if (await page.locator('.rg-banner').isVisible()) fail('a technical message stands over the example');
   if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
   await guide.getByRole('button', { name: 'Test your own tools' }).click();
   const heading = dialog.getByRole('heading', { name: 'The quick test' });
@@ -298,6 +299,14 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const pane of ['Waterfall', 'Traces']) await page.getByRole('button', { name: pane, exact: true }).click();
   await chosenRow.waitFor({ timeout: 5000 });
+  // every tab can be pressed there, and so can the buttons of About and Help
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  for (const [name, out] of [['About', 'Start'], ['Help', 'Close']]) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await dialog.getByRole('button', { name: out, exact: true }).click({ timeout: 5000 });
+  }
+  await page.getByRole('button', { name: 'Traces', exact: true }).click();
   await page.setViewportSize(wide);
   await chosenRow.waitFor({ timeout: 5000 });
 

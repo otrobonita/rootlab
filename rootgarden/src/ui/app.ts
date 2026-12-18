@@ -16,7 +16,9 @@ import { createInfoIcons, openHelp } from './help.ts';
 import { renderLogs, renderSignals } from './signals.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
-const ROW_HEIGHT = 54;
+/** The height of a row of the list in rem, as `.rg-trace-row` has it: it follows the size of text the reader has chosen. */
+const ROW_REM = 3.625;
+const rowHeightNow = (): number => ROW_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 const DEFAULT_VIEWPORT_HEIGHT = 540;
 const OVERSCAN = 8;
 
@@ -136,6 +138,7 @@ export function mountRootgarden(
    * browser lay out the page in between.
    */
   let listHeight = 0;
+  let rowHeight = rowHeightNow();
   let listTop = 0;
   /** What the list is filtered on. */
   let query: TraceQuery = { ...ANY_TRACE };
@@ -243,7 +246,7 @@ export function mountRootgarden(
   const showAbout = (): void => openAbout(main, aboutBtn, () => void openExample());
   aboutBtn.addEventListener('click', showAbout);
   helpBtn.addEventListener('click', () => showHelp());
-  const tour = createTour({ show: (step) => void showExampleStep(step), finish: () => showHelp('quick_test') });
+  const tour = createTour({ show: (step) => void showExampleStep(step), finish: () => showHelp('quick_test'), ended: () => setStatus('You have left the example. It is still open, so you can look around in it.') });
   toolbar.append(aboutBtn, helpBtn);
   topbar.append(brand, toolbar);
 
@@ -621,6 +624,8 @@ export function mountRootgarden(
     banner.textContent = text;
     banner.classList.toggle('is-error', isError);
     banner.setAttribute('role', isError ? 'alert' : 'status');
+    // a reader of the example asked for it to be simple: its own words stand there, and of the rest only what went wrong
+    banner.hidden = tour.running() && !isError;
   }
 
   /** What a loose file does not have is not on offer: the key, an answer, and their tabs (RG-003). */
@@ -710,7 +715,7 @@ export function mountRootgarden(
     if (isAnyTrace(query)) for (const t of batch) filteredTraces.push(t);
     renderTraceCount();
     if (drawnEnd >= shownBefore) renderVirtualTraceRows();
-    else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * ROW_HEIGHT));
+    else bottomSpacer.setAttribute('height', String((filteredTraces.length - drawnEnd) * rowHeight));
   }
 
   function renderFilterButtons(): void {
@@ -759,12 +764,12 @@ export function mountRootgarden(
 
     const viewH = heightOfList();
     const scrollTop = listTop;
-    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-    const end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + OVERSCAN);
+    const start = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
+    const end = Math.min(total, Math.ceil((scrollTop + viewH) / rowHeight) + OVERSCAN);
     drawnEnd = end;
 
-    topSpacer.setAttribute('height', String(start * ROW_HEIGHT));
-    bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * ROW_HEIGHT)));
+    topSpacer.setAttribute('height', String(start * rowHeight));
+    bottomSpacer.setAttribute('height', String(Math.max(0, (total - end) * rowHeight)));
 
     for (let i = start; i < end; i++) {
       const t = filteredTraces[i]!;
@@ -782,8 +787,6 @@ export function mountRootgarden(
         t.kind === 'shared' ? 'rg-badge rg-badge-shared' : 'rg-badge rg-badge-flow',
         t.kind === 'shared' ? 'shared state' : 'flow',
       );
-      badges.append(kindBadge);
-
       if (t.errorCount > 0) {
         badges.append(el('span', 'rg-badge rg-badge-error', `err ${t.errorCount}`));
       }
@@ -799,6 +802,8 @@ export function mountRootgarden(
           badges.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
         }
       }
+      // what is marked by two things is a flow, and the room goes to its name
+      if (badges.childElementCount < 2) badges.prepend(kindBadge);
 
       topLine.append(title, badges);
 
@@ -836,8 +841,8 @@ export function mountRootgarden(
     const idx = filteredTraces.findIndex((t) => t.traceId === traceId);
     if (idx < 0) return;
     const viewH = heightOfList();
-    const rowTop = idx * ROW_HEIGHT;
-    const rowBottom = rowTop + ROW_HEIGHT;
+    const rowTop = idx * rowHeight;
+    const rowBottom = rowTop + rowHeight;
     if (rowTop < listTop) scrollListTo(rowTop);
     else if (rowBottom > listTop + viewH) scrollListTo(rowBottom - viewH);
   }
@@ -1694,7 +1699,11 @@ export function mountRootgarden(
   async function openExample(): Promise<void> {
     setStatus('Opening the example…');
     try {
-      if ((await openInto('bundle', 'the example', await readExample())) && traceById.has(EXAMPLE_TRACE)) tour.start();
+      const bytes = await readExample();
+      const opened = await receive({ reading: 'Opening the example…', refused: 'The example', at: null, open: (sink) => backend.open('bundle', 'the example', bytes, sink) });
+      if (!opened || !traceById.has(EXAMPLE_TRACE)) return;
+      tour.start();
+      banner.hidden = true;
     } catch (err) {
       setStatus(`The example did not open: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
     }
@@ -1715,7 +1724,7 @@ export function mountRootgarden(
       showSelectedSpanRow();
       // the order of the guide stands near the top of the list, with the one before it
       const place = filteredTraces.findIndex((t) => t.traceId === EXAMPLE_TRACE);
-      scrollListTo(Math.max(0, place - 1) * ROW_HEIGHT);
+      scrollListTo(Math.max(0, place - 1) * rowHeight);
       renderVirtualTraceRows();
       // a narrow screen shows one pane: the list for a filter, and otherwise what the step wrote down
       if (step.filter) setView('traces');
@@ -2022,6 +2031,13 @@ export function mountRootgarden(
   // the list draws only the rows that show, so a pane that changes height needs its rows drawn again
   const resizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((seen) => {
     listHeight = seen[0]?.contentRect.height ?? 0;
+    // the size of text can change with the window: the same rows stay in view
+    const before = rowHeight;
+    rowHeight = rowHeightNow();
+    if (rowHeight !== before) {
+      listTop = (listTop / before) * rowHeight;
+      renderVirtualTraceRows();
+    }
     // a pane that was hidden comes back at its top: the list goes on from where it was
     if (listHeight > 0 && traceViewport.scrollTop !== listTop) traceViewport.scrollTop = listTop;
     renderVirtualTraceRows();

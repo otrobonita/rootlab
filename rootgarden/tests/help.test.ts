@@ -151,6 +151,7 @@ describe('the example (RG-008)', () => {
     await settle(80);
     const tour = document.querySelector<HTMLElement>('.rg-tour')!;
     const steps = GUIDE[0]!.sections;
+    const banner = document.querySelector<HTMLElement>('.rg-banner')!;
     const shown = () => document.querySelector('[data-section="span"] .rg-panel-title')!.textContent;
     expect(Object.keys(EXAMPLE_STEPS)).toEqual(steps.map((s) => s.id));
     for (const [at, { id, title }] of steps.entries()) {
@@ -159,6 +160,8 @@ describe('the example (RG-008)', () => {
       if (component) expect(shown()).toContain(component);
       expect(document.querySelectorAll('[data-clause]')).toHaveLength(filter ? 1 : 0);
       expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+      // nothing technical stands over the example
+      expect(banner.hidden).toBe(true);
       if (at === 0) expect(await violations()).toEqual([]);
       if (at < steps.length - 1) tour.querySelector<HTMLButtonElement>('.rp-btn-primary')!.click();
       await settle(80);
@@ -166,6 +169,8 @@ describe('the example (RG-008)', () => {
     expect(document.querySelector('[data-section="tool-answer"]')!.textContent).toContain('agent:dose_capacity_agent');
     button('Test your own tools').click();
     expect(tour.hidden).toBe(true);
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).not.toMatch(/manifest|bundle|rootproof/i);
     expect(document.activeElement!.textContent).toBe(GUIDE[1]!.sections[0]!.title);
   });
 

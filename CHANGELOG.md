@@ -34,6 +34,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   leads through a real case in six steps. A guide says how to test the tools you already use, and explains every word. Each part
   of the screen has an info icon, and so has every field of `manifest.json`, `ground-truth.json` and `scenario.yaml`. Each JSON
   and YAML file of a bundle can be read in the page, as fields or as text.
+- **Rootgarden is easier to read.** Sentences are shown at the size the reader has chosen in the browser, 16 pixels for most, where
+  they were down to 12; nothing is under 13, and all of it grows on a very wide window. The example shows its own words only,
+  without the technical line above them. What is chosen is marked in dark green, no longer in black.
 - **Fixed: the list of traces in Rootgarden stays where it is** after a jump to a trace far down, and when its pane comes back on
   a small screen. It could run to its end, or turn up empty.
 - **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand

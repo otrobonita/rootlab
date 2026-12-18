@@ -47,7 +47,7 @@ export interface Tour {
 }
 
 /** The strip over the case that leads through it, one step at a time. */
-export function createTour(hooks: { show: (step: ExampleStep) => void; finish: () => void }): Tour {
+export function createTour(hooks: { show: (step: ExampleStep) => void; ended: () => void; finish: () => void }): Tour {
   const steps = GUIDE[0]!.sections;
   const section = el('section', 'rg-tour');
   section.setAttribute('aria-label', 'The example, step by step');
@@ -81,8 +81,10 @@ export function createTour(hooks: { show: (step: ExampleStep) => void; finish: (
     hooks.show(EXAMPLE_STEPS[step.id] ?? {});
   }
   function stop(): void {
+    if (at < 0) return;
     at = -1;
     section.hidden = true;
+    hooks.ended();
   }
   function finish(): void {
     stop();
