@@ -1,6 +1,6 @@
 {
   "name": "rootlab",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Test and score root-cause analysis on OpenTelemetry traces of AI agents: the rootlab MCP server and a skill that says when and how.",
   "mcpServers": {
     "rootlab": {

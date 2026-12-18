@@ -15,6 +15,14 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ## Unreleased
 
+Nothing yet.
+
+## v2.4.0 — 2026-12-18
+
+Rootgarden 0.2, which teaches as it shows: help and an example, the answer key in plain words, a guess of your own, logs and
+metrics, folders and scorecards. Comparisons have no tiers on the path, and `--time-anchor now` ends the window now:
+[release notes](https://github.com/otrobonita/rootlab/releases/tag/v2.4.0).
+
 ### Formats and rules
 
 - **The comparison, `comparison_version` 0.2** (`schema/comparison.schema.json`). `on_the_path` has `better: "neither"` and no
