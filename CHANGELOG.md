@@ -41,6 +41,7 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   to go. What is chosen is marked in dark green, no longer in black.
 - **New: guess the root cause yourself in Rootgarden** (RG-022). Choose a step and say that it is the one, or say that there is
   nothing to find. You are told how near you are, by the rules that a tool is scored by, while the key stays hidden.
+- The contents of Rootgarden's Help are a plain list, no longer a field of buttons.
 - **Rootgarden finds out by itself what a file is** (RG-002), dropped or chosen, whatever it is called. The start page has one
   place for all of them, and says what helps with a file that it cannot open.
 - **Rootgarden tells the answer key in plain words**: what the step with the root cause did, what it wrote and what it should have

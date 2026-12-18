@@ -119,12 +119,16 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement, example: (() 
   const contents = el('nav', 'rp-help-toc');
   contents.setAttribute('aria-label', 'Contents');
   contents.append(el('h3', 'rp-help-subtitle', 'Contents'));
+  const groups = el('div', 'rg-toc');
+  contents.append(groups);
   scroll.append(contents);
 
   const goTo = new Map<string, () => void>();
   const addPart = (label: string, entries: ReadonlyArray<{ id: string; title: string; paragraphs: readonly string[]; commands?: readonly string[] }>): HTMLElement => {
     const list = el('ul', 'rp-help-toc-list');
-    contents.append(el('p', 'rp-help-toc-group', label), list);
+    const group = el('div');
+    group.append(el('p', 'rp-help-toc-group', label), list);
+    groups.append(group);
     const partHeading = el('h3', 'rp-help-heading', label);
     scroll.append(partHeading);
     for (const entry of entries) {
@@ -147,7 +151,7 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement, example: (() 
         heading.focus({ preventScroll: true });
       };
       goTo.set(entry.id, go);
-      const link = el('button', 'rp-btn', entry.title);
+      const link = el('button', 'rg-toc-link', entry.title);
       link.type = 'button';
       link.addEventListener('click', go);
       const item = el('li');

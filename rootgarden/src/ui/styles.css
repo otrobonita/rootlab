@@ -1479,20 +1479,45 @@ select.rg-field:first-child {
 }
 
 .rp-help-toc-group {
-  margin: 8px 0 2px;
-  font-size: var(--rg-dense);
-  color: var(--rp-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  margin: 8px 0 4px;
+  font-weight: 600;
 }
 
 .rp-help-toc-list {
-  list-style: none;
   margin: 0;
+  padding-left: 1.2rem;
+}
+
+.rp-help-toc-list li {
+  margin: 3px 0;
+}
+
+.rp-help-toc-list li::marker {
+  color: var(--rg-active);
+}
+
+/* the parts of the contents stand beside each other where there is room */
+.rg-toc {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 8px 28px;
+}
+
+.rg-toc-link {
+  /* the bullet stands at the first line of a long title */
+  vertical-align: top;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  border: 0;
+  background: none;
+  color: var(--rg-active);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rg-toc-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .rp-help-heading {
