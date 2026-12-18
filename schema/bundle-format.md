@@ -8,7 +8,7 @@ The words MUST, SHOULD and MAY are used as in RFC 2119.
 
 ## 1. A bundle is a ZIP file
 
-A bundle is a ZIP archive with these files at its top level, and no folders.
+A bundle is a ZIP archive with these files at its top level.
 
 | File | Needed | What it is | Schema |
 | --- | --- | --- | --- |
@@ -20,9 +20,18 @@ A bundle is a ZIP archive with these files at its top level, and no folders.
 | `actions.yaml` | no | The tools of the template, each with its kind and whether what it does can be undone | none |
 | `logs.otlp.json`, `metrics.otlp.json` | no | Logs and metrics, when the scenario asks for those signals | none |
 
+Two folders may hold optional copies. They take exactly these names, and no others:
+
+| File | What it is |
+| --- | --- |
+| `twin/traces.otlp.json`, `twin/logs.otlp.json`, `twin/metrics.otlp.json` | The twin: the same test case without the fault |
+| `exports/traces.zipkin.json`, `exports/traces.jaeger.json`, `exports/traces.chrome.json` | The traces in another format, with the same trace and span ids |
+| `exports/twin/traces.zipkin.json` and so on | The same, for the twin |
+
 Rules:
 
 - The archive MUST NOT hold a file that the manifest does not list, apart from `manifest.json` itself.
+- A reader MUST refuse any other folder, and any other name in `twin/` or `exports/`.
 - Every file is UTF-8 without a byte order mark.
 - The same scenario and the same version of the program that made it MUST give the same bytes. A bundle therefore holds no wall-clock time: `generated_at` is derived from the scenario.
 
@@ -35,7 +44,7 @@ A fair test gives the tool:
 - `traces.otlp.json`, and the logs and metrics if present;
 - the outcome to explain: the string `target_outcome` of the answer key, and nothing else from it.
 
-It does not give the tool `ground-truth.json`, `scenario.yaml`, or the name of the bundle file when that name tells the fault.
+It does not give the tool `ground-truth.json`, `scenario.yaml`, or the name of the bundle file when that name tells the fault. Nor does it give the twin, or anything made from it: comparing the twin with the traces shows where the fault is, so the twin is a part of the answer.
 
 ## 3. `manifest.json`
 

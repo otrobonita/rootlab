@@ -63,10 +63,22 @@ const KNOWN_FILES: Record<string, FileDescriptor> = {
   },
 };
 
+const SIGNAL: Record<string, string> = { traces: 'traces', logs: 'logs', metrics: 'metrics' };
+const FORMAT: Record<string, string> = { zipkin: 'Zipkin', jaeger: 'Jaeger', chrome: 'Chrome Trace Event' };
+
+/** The optional copies in the two folders that a bundle may hold (bundle-format.md section 1). */
+function copyOf(name: string): FileDescriptor | undefined {
+  const twin = /^twin\/(traces|logs|metrics)\.otlp\.json$/.exec(name);
+  if (twin) return { order: 20, required: false, purpose: `The twin: the ${SIGNAL[twin[1]!]} of the same test case without the fault`, schema: 'none' };
+  const other = /^exports\/(twin\/)?traces\.(zipkin|jaeger|chrome)\.json$/.exec(name);
+  if (other) return { order: other[1] ? 31 : 30, required: false, purpose: `The traces of the ${other[1] ? 'twin' : 'test case'} in the ${FORMAT[other[2]!]} format`, schema: 'none' };
+  return undefined;
+}
+
 export function buildFileOverview(checked: CheckedBundle): FileOverviewRow[] {
   const rows: Array<FileOverviewRow & { order: number }> = [];
   for (const [name, data] of checked.files.entries()) {
-    const known = KNOWN_FILES[name];
+    const known = KNOWN_FILES[name] ?? copyOf(name);
     const isManifest = name === 'manifest.json';
     const sha256 = isManifest ? checked.manifestSha256 : (checked.manifest.files[name]?.sha256 ?? '');
     rows.push({

@@ -1581,9 +1581,7 @@ export function mountRootgarden(
       return true;
     } catch (err) {
       const why = err instanceof Error ? err.message : 'could not open the file';
-      // Rootplant's twin is a folder inside the bundle, which no reader of bundles takes yet
-      const help = why.includes('a bundle has no folders') ? ' Was it made with a counterfactual twin? Make it again without the twin.' : '';
-      if (current()) setStatus(`${what.refused} refused: ${why}.${help}`.replace('..', '.'), true);
+      if (current()) setStatus(`${what.refused} refused: ${why}`, true);
       return false;
     }
   }

@@ -17,6 +17,11 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Formats and rules
 
+- **A bundle may hold `twin/` and `exports/`** (`schema/bundle-format.md`). Rootplant has always written them, for a counterfactual
+  twin and for traces in other formats, while the format said a bundle has no folders: such a bundle passed `rootlab validate` and
+  was refused by `prepare`, `score` and Rootgarden. The format now names exactly the files that these two folders may hold, and
+  anything else is still refused. The twin is a part of the answer and is never given to a tool. `manifest_version` stays `0.3`,
+  and no score changes.
 - **The comparison, `comparison_version` 0.2** (`schema/comparison.schema.json`). `on_the_path` has `better: "neither"` and no
   tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
   and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new

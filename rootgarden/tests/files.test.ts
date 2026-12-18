@@ -131,6 +131,21 @@ describe('the files of a bundle (RG-006, RG-ACC-006)', () => {
     closed();
   });
 
+  it('RG-014: keeps the twin and its copies closed with the key, and the copies of the traces open', () => {
+    const closed = ['twin/traces.otlp.json', 'twin/logs.otlp.json', 'exports/twin/traces.jaeger.json'];
+    const open = 'exports/traces.jaeger.json';
+    const session = new BundleSession();
+    session.readBundle('b.zip', makeSampleBundle({ extraFiles: Object.fromEntries([...closed, open].map((name) => [name, textBytes('{"of":"the twin"}\n')])) }).bytes);
+    session.getReady();
+    for (const name of closed) {
+      expect(() => session.fileFields(name, [], 0), name).toThrow(/tells the answer/);
+      expect(() => session.fileRaw(name, 0), name).toThrow(/tells the answer/);
+    }
+    expect(rawOf(session, open)).toContain('the twin');
+    session.setKeyVisible(true);
+    for (const name of closed) expect(rawOf(session, name), name).toContain('the twin');
+  });
+
   it('shows a file field by field on the page, and closes it with the key', async () => {
     const host = document.createElement('div');
     document.body.append(host);

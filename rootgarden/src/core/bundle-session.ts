@@ -303,7 +303,8 @@ export class BundleSession {
   getReady(): void {
     if (this.groundTruth) this.index?.outcome(this.groundTruth.target_outcome);
     for (const [name, bytes] of this.files ?? []) {
-      if (name === 'manifest.json' || this.ready.has(name)) continue;
+      // the copies in other formats are large and seldom read
+      if (name === 'manifest.json' || name.startsWith('exports/') || this.ready.has(name)) continue;
       const file = new BundleFile(name, bytes, false);
       file.getReady();
       this.ready.set(name, file);

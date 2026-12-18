@@ -5,7 +5,7 @@ import type { SetFile } from '../src/core/types.ts';
 import { isUnzippedBundle } from '../src/core/unzipped.ts';
 import { mountRootgarden } from '../src/ui/app.ts';
 import { SessionBackend } from '../src/ui/worker-client.ts';
-import { textBytes } from './fixtures.ts';
+import { makeSampleBundle, textBytes } from './fixtures.ts';
 
 const FILES = Object.entries(unzipSync(new Uint8Array(readFileSync('public/example/medicine-orders.zip'))));
 const folder = (files: Array<[string, Uint8Array]>, under = 'medicine/'): SetFile[] => files.map(([name, file]) => ({ path: `${under}${name}`, file }));
@@ -36,12 +36,20 @@ describe('an unzipped bundle (RG-002)', () => {
     app.dispose();
   });
 
+  it('opens with a counterfactual twin in its folder', async () => {
+    const { bytes } = makeSampleBundle({ extraFiles: { 'twin/traces.otlp.json': textBytes('{}\n') } });
+    const { app, said } = await open(folder(Object.entries(unzipSync(bytes)), 'rootplant-twin/'));
+    await vi.waitFor(() => expect(said()).toContain('Verified bundle'));
+    app.dispose();
+  });
+
   it('is refused when a file was changed, added or lost, as a ZIP is', async () => {
     for (const [files, why] of [
       [FILES.map(([name, data]) => [name, name === 'traces.otlp.json' ? data.subarray(1) : data] as [string, Uint8Array]), /traces\.otlp\.json/],
       [[...FILES, ['notes.txt', textBytes('x')] as [string, Uint8Array]], /notes\.txt/],
       [FILES.filter(([name]) => name !== 'logs.otlp.json'), /logs\.otlp\.json/],
-      [[...FILES, ['twin/traces.otlp.json', textBytes('{}')] as [string, Uint8Array]], /counterfactual twin/],
+      [[...FILES, ['twin/traces.otlp.json', textBytes('{}')] as [string, Uint8Array]], /twin\/traces\.otlp\.json is in the archive but not in manifest\.json/],
+      [[...FILES, ['notes/a.txt', textBytes('x')] as [string, Uint8Array]], /no folders but twin/],
     ] as Array<[Array<[string, Uint8Array]>, RegExp]>) {
       const { host, app, said } = await open(folder(files));
       expect(said()).toMatch(/^Bundle refused/);
