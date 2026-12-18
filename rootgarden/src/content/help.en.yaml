@@ -2,9 +2,9 @@
 open:
   title: What you can open
   body: >
-    An OpenTelemetry file (OTel) holds traces, logs or metrics, for example from your own system. Nobody knows the answer to
-    it yet. A bundle from Rootplant is a test case in a ZIP file, with the answer inside. A folder can hold many bundles,
-    with a tool's answers and its scorecard.
+    Rootgarden sees what a file is. An OpenTelemetry file (OTel) holds traces, logs or metrics, for example from your
+    own system. Nobody knows the answer to it yet. A bundle from Rootplant is a test case in a ZIP file, with the
+    answer inside. A folder can hold many bundles, with a tool's answers and its scorecard.
 
 traces:
   title: Traces
@@ -23,9 +23,9 @@ waterfall:
 span:
   title: Span
   body: >
-    What one step wrote down. Attributes are its values, and this is where a wrong number shows. Span links lead to the
-    background job that the step read from. "Read by" is the other way: who used what this job wrote. Logs are messages
-    from the same step.
+    What one step wrote down. Attributes are its values, and this is where a wrong number shows. Span links lead to
+    the background job that it read from. Logs are its messages. Do you think that it all began here? Press "I think
+    this is the root cause". You are told how near you are, and not the answer.
 
 key:
   title: Answer key

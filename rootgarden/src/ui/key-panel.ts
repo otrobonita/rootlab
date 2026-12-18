@@ -3,8 +3,8 @@
  * wants. The words are worked out by `core/plain-cause.ts`; the fields of the key stand under the details, as they are.
  */
 
-import { plainCause, plainField, plainName, type PlainValue } from '../core/plain-cause.ts';
-import type { KeyView, SpanMarks } from '../core/types.ts';
+import { guessVerdict, plainCause, plainField, plainName, type PlainValue } from '../core/plain-cause.ts';
+import type { GuessReply, KeyView, SpanMarks } from '../core/types.ts';
 import { el, renderSafeText, shortId } from './dom.ts';
 
 export interface KeyPanelHooks {
@@ -59,17 +59,43 @@ export function valueTable(values: readonly PlainValue[]): HTMLElement {
   return wrap;
 }
 
-export function renderHiddenKey(host: HTMLElement): void {
-  host.replaceChildren(
-    el('h3', 'rg-panel-title', 'The answer key is hidden'),
-    el('p', '', 'It says in plain words what was broken on purpose. Look for the root cause yourself first. Then press Show answer key, and see if you were right.'),
-  );
+/** What the reader is told of a guess. */
+export function guessCard(reply: GuessReply): HTMLElement {
+  const { tone, title, text } = guessVerdict(reply);
+  const card = el('div', `rg-verdict is-${tone}`);
+  card.dataset.guess = reply.kind;
+  card.setAttribute('role', 'status');
+  card.append(el('p', 'rg-verdict-title', title), el('p', '', text));
+  return card;
 }
 
-export function renderKey(host: HTMLElement, key: KeyView, flowCount: number, hooks: KeyPanelHooks): void {
+const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+/** The key while it is hidden: how to go about it, and a way to say that there is nothing to find. */
+export function renderHiddenKey(host: HTMLElement, guesses: readonly GuessReply[], nothing: (() => void) | null): void {
+  const parts: HTMLElement[] = [
+    el('h3', 'rg-panel-title', 'The answer key is hidden'),
+    el('p', '', 'It says in plain words what was broken on purpose. Look for the root cause yourself first: choose a step in the waterfall, and press "I think this is the root cause".'),
+  ];
+  const last = guesses.at(-1);
+  if (last) parts.push(el('p', 'rg-muted', `You have guessed ${times(guesses.length)}. This is what your last guess came to:`), guessCard(last));
+  if (nothing) {
+    const btn = el('button', 'rp-btn', 'I think there is nothing to find here');
+    btn.type = 'button';
+    btn.addEventListener('click', nothing);
+    parts.push(btn);
+  }
+  host.replaceChildren(...parts);
+}
+
+export function renderKey(host: HTMLElement, key: KeyView, flowCount: number, guesses: readonly GuessReply[], hooks: KeyPanelHooks): void {
   const story = plainCause(key);
   const parts: HTMLElement[] = [el('h3', 'rg-panel-title', 'What really happened')];
   const cause = key.root_cause;
+  if (guesses.length > 0) {
+    const right = guesses.findIndex(({ kind }) => kind === 'cause' || kind === 'nothing_right');
+    parts.push(el('p', 'rg-guessed', right < 0 ? `You guessed ${times(guesses.length)}, and did not find it yet.` : right === 0 ? 'You found it with your first guess.' : `You found it with guess number ${right + 1}.`));
+  }
 
   if (!story || !cause) {
     const card = el('div', 'rg-verdict is-right');

@@ -282,6 +282,11 @@ try {
     }
     if (!shown) fail(`step ${at} of the example: the order it is about does not show in the list`);
     if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
+    if (at === 6) {
+      // the reader says which step it is, and is told so while the key stays hidden
+      await page.getByRole('button', { name: 'I think this is the root cause' }).click();
+      await page.getByText('You found it', { exact: true }).first().waitFor({ timeout: 5000 });
+    }
     if (at < 7) await guide.getByRole('button', { name: 'Next' }).click();
   }
   await page.getByRole('tabpanel', { name: 'Answer' }).getByText('The tool blames the dose capacity agent').waitFor({ timeout: 5000 });

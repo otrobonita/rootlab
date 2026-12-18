@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
+import axe from 'axe-core';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { plainCause, plainField, plainName, plainValue, verdictOf } from '../src/core/plain-cause.ts';
-import type { AnswerReading, GroundTruth, GroundTruthRootCause, SignalCarrier } from '../src/core/types.ts';
+import { BundleSession } from '../src/core/bundle-session.ts';
+import { guessVerdict, plainCause, plainField, plainName, plainValue, verdictOf } from '../src/core/plain-cause.ts';
+import type { AnswerReading, GroundTruth, GuessReply, GroundTruthRootCause, SignalCarrier } from '../src/core/types.ts';
+import { mountRootgarden } from '../src/ui/app.ts';
+import { ERROR_TRACE, EXAMPLE_TRACE } from '../src/ui/example.ts';
+import { SessionBackend } from '../src/ui/worker-client.ts';
 
 const cause = (origin: string, description: string, signal: SignalCarrier = { attributes: { 'clinical.verified_daily_limit_mg': 181 } }): GroundTruthRootCause =>
   ({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), origin, signal, event_name: null, timestamp_unix_nano: '1', description }) as GroundTruthRootCause;
@@ -79,5 +84,88 @@ describe('how an answer did, in plain words (RG-015)', () => {
   it('says where the root cause stands on the list', () => {
     expect(verdictOf(reading({ first_suspect: 'path', rank: 3 })).text).toContain('number 3 on its list');
     expect(verdictOf(reading({ first_suspect: 'decoy' })).text).toContain('not on its list');
+  });
+});
+
+describe('a guess of the reader (RG-022)', () => {
+  const example = () => {
+    const session = new BundleSession();
+    const { index } = session.readBundle('example.zip', new Uint8Array(readFileSync('public/example/medicine-orders.zip')));
+    index.build();
+    const guess = (traceId: string, component: string) => session.guess(traceId, session.trace(traceId).spans.find((s) => s.component === component)!.spanId);
+    return { session, index, guess };
+  };
+
+  it('is classed as the suspect of a tool is, and knows where the step went wrong', () => {
+    const { session, index, guess } = example();
+    expect(guess(EXAMPLE_TRACE, 'agent:dose_verification_agent')).toEqual({ kind: 'cause', error: false });
+    expect(guess(EXAMPLE_TRACE, 'tool:weight_lookup')).toEqual({ kind: 'cause_service', error: false });
+    for (const harmed of ['agent:dose_capacity_agent', 'agent:safety_agent', 'agent:dispensing_policy_agent']) expect(guess(EXAMPLE_TRACE, harmed).kind).toBe('path');
+    expect(guess(EXAMPLE_TRACE, 'agent:patient_screening_agent').kind).toBe('decoy');
+    expect(guess(EXAMPLE_TRACE, 'agent:order_intake_agent').kind).toBe('other');
+    // the red error that a reader fell for
+    expect(guess(ERROR_TRACE, 'tool:notify_ward')).toEqual({ kind: 'other', error: true });
+    // the right step of an order that went well
+    expect(guess(ERROR_TRACE, 'agent:dose_verification_agent').kind).toBe('elsewhere');
+    expect(session.guess(null, null).kind).toBe('nothing_wrong');
+    expect(() => session.guess(EXAMPLE_TRACE, 'no such span')).toThrow(/does not hold/);
+    // every step has a class, and asking does not turn the key on
+    for (const row of index.rows(0, 20)) for (const span of session.trace(row.traceId).spans) expect(session.guess(row.traceId, span.spanId).kind).toBeTruthy();
+    expect(session.marks(EXAMPLE_TRACE)).toBeNull();
+    expect(() => session.fileFields('ground-truth.json', [], 0)).toThrow(/tells the answer/);
+  });
+
+  it('says how near it is, and never what the answer is', () => {
+    const kinds: GuessReply['kind'][] = ['cause', 'elsewhere', 'cause_service', 'path', 'decoy', 'other', 'false_alarm', 'nothing_right', 'nothing_wrong'];
+    const said = kinds.map((kind) => guessVerdict({ kind, error: false }));
+    expect(new Set(said.map((v) => v.title)).size).toBe(kinds.length);
+    expect(kinds.filter((_, at) => said[at]!.tone === 'right')).toEqual(['cause', 'nothing_right']);
+    expect(guessVerdict({ kind: 'other', error: true }).title).toBe('A real error, but not the cause');
+  });
+
+  it('is on offer only where there is a key', async () => {
+    const session = new BundleSession();
+    async function* bytes() {
+      yield new TextEncoder().encode(JSON.stringify({ resourceSpans: [{ scopeSpans: [{ spans: [{ traceId: 'a', spanId: 'b', startTimeUnixNano: '1', endTimeUnixNano: '2' }] }] }] }));
+    }
+    const { index } = await session.openTraces('own.json', bytes());
+    index.build();
+    expect(() => session.guess('a', 'b')).toThrow(/no answer key/);
+  });
+
+  it('stands on the page with the key hidden, and is told again beside the key', async () => {
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    await app.loadBundleBytes('example.zip', new Uint8Array(readFileSync('public/example/medicine-orders.zip')));
+    const settle = () => new Promise((r) => setTimeout(r, 120));
+    const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === text && !b.closest('[hidden]'));
+    const THIS = 'I think this is the root cause';
+    const choose = async (component: string) => {
+      [...host.querySelectorAll<HTMLButtonElement>('button[data-span-id]')].find((b) => b.textContent!.startsWith(component))!.click();
+      button(THIS)!.click();
+      await settle();
+    };
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = EXAMPLE_TRACE;
+    search.dispatchEvent(new Event('input'));
+    await settle();
+    host.querySelector<HTMLButtonElement>('.rg-trace-row')!.click();
+    await settle();
+
+    await choose('agent:dose_capacity_agent');
+    expect(host.querySelector('[data-section="span"] [data-guess]')!.textContent).toContain('Harmed, but not where it began');
+    expect((document.activeElement as HTMLElement).dataset.guess).toBe('path');
+    expect(button(THIS)).toBeUndefined();
+    expect(host.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+    expect(host.querySelector('.rg-workspace')!.outerHTML).not.toMatch(/never received|tool_timeout/);
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    await choose('agent:dose_verification_agent');
+    expect(host.querySelector('[data-section="span"] [data-guess]')!.textContent).toContain('You found it');
+    expect(host.querySelector('.rg-badge-found')!.textContent).toBe('you found it');
+    await app.setKeyVisible(true);
+    expect(host.querySelector('.rg-guessed')!.textContent).toBe('You found it with guess number 2.');
+    expect(button(THIS)).toBeUndefined();
+    app.dispose();
   });
 });

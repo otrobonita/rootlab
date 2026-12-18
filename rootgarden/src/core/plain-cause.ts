@@ -4,7 +4,7 @@
  * A wording that no rule knows is shown as it is, so nothing is ever said that the key does not say.
  */
 
-import type { AnswerReading, GroundTruthHop, GroundTruthRootCause, KeyView, SignalCarrier } from './types.ts';
+import type { AnswerReading, GroundTruthHop, GroundTruthRootCause, GuessReply, KeyView, SignalCarrier } from './types.ts';
 
 const UNITS: Record<string, string> = { mg: 'mg', ms: 'ms', min: 'minutes', h: 'hours' };
 
@@ -115,5 +115,31 @@ export function verdictOf(reading: AnswerReading): Verdict {
       return { tone: 'wrong', title: 'No answer', text: 'The tool failed on this test case.' };
     default:
       return { tone: 'wrong', title: 'Not the root cause', text: `What the tool blamed first has nothing to do with the fault. ${later}` };
+  }
+}
+
+/** What a reader is told of a guess: how near it is, and where to go from there. Never what the answer is. */
+export function guessVerdict({ kind, error }: GuessReply): Verdict {
+  switch (kind) {
+    case 'cause':
+      return { tone: 'right', title: 'You found it', text: 'This is the root cause. Press Show answer key to see the whole story.' };
+    case 'elsewhere':
+      return { tone: 'close', title: 'The right step, but not here', text: 'This step is the root cause, but in this trace it did nothing wrong. Look at one that ended badly.' };
+    case 'cause_service':
+      return { tone: 'close', title: 'Very close', text: 'It went wrong in this service, but in another step of it.' };
+    case 'path':
+      return { tone: 'close', title: 'Harmed, but not where it began', text: 'You are on the right track. This step was given a wrong value. Go further back, to where that value came from.' };
+    case 'decoy':
+      return { tone: 'wrong', title: 'A false lead', text: 'Something here looks unusual, but it did no harm. Start at the wrong outcome, and follow the values backwards.' };
+    case 'other':
+      return error
+        ? { tone: 'wrong', title: 'A real error, but not the cause', text: 'This step did fail, and it has no part in the harm. Red is easy to see. Follow the values, and not only the errors.' }
+        : { tone: 'wrong', title: 'Not this one', text: 'This step has no part in the harm. Start at the wrong outcome, and follow the values backwards.' };
+    case 'false_alarm':
+      return { tone: 'wrong', title: 'A false alarm', text: 'There is nothing to find in this test case. It is here to see who blames somebody anyway.' };
+    case 'nothing_right':
+      return { tone: 'right', title: 'You are right', text: 'There is nothing to find in this test case. Many tools would have blamed somebody.' };
+    case 'nothing_wrong':
+      return { tone: 'wrong', title: 'There is something to find', text: 'A step went wrong somewhere in these traces. Look at how they end, and follow a bad one backwards.' };
   }
 }

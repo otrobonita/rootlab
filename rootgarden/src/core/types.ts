@@ -459,6 +459,7 @@ export interface SetView {
 
 export type WorkerRequest =
   | { id: number; type: 'read_signals' }
+  | { id: number; type: 'guess'; traceId: string | null; spanId: string | null }
   | { id: number; type: 'file_fields'; name: string; path: Array<string | number>; from: number }
   | { id: number; type: 'file_raw'; name: string; from: number }
   | { id: number; type: 'logs_apart'; from: number; count: number }
@@ -475,6 +476,16 @@ export type WorkerRequest =
   | { id: number; type: 'read_answer' }
   | { id: number; type: 'clear_answer' };
 
+/**
+ * How a reader's guess reads against the key: by the sets of scoring.md section 3, as a tool's suspect does. `elsewhere` is the
+ * right step in a trace where it did nothing wrong. A reader can also say that there is nothing to find.
+ */
+export interface GuessReply {
+  kind: 'cause' | 'elsewhere' | 'cause_service' | 'path' | 'decoy' | 'other' | 'false_alarm' | 'nothing_right' | 'nothing_wrong';
+  /** The step reported an error, which is what draws most readers to it. */
+  error: boolean;
+}
+
 /** What a failed request was about. */
 export type Scope = 'file' | 'bundle' | 'answer' | 'key' | 'query' | 'set' | 'signals';
 
@@ -486,6 +497,7 @@ export type WorkerResponse =
   | { id: number; type: 'matches'; places: Uint32Array }
   | { id: number; type: 'file_fields'; part: FieldPart }
   | { id: number; type: 'file_raw'; part: RawPart }
+  | { id: number; type: 'guess'; reply: GuessReply }
   | { id: number; type: 'signals'; signals: SignalsSummary }
   | { id: number; type: 'logs_apart'; total: number; records: LogRecord[] }
   | { id: number; type: 'set'; view: SetView }

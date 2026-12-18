@@ -54,14 +54,14 @@ parts:
             why you follow the values, and not only the errors.
 
       - id: were_you_right
-        title: Check if you were right
+        title: Check if you are right
         paragraphs:
           - >
-            We broke this system on purpose, so the true cause is known. Press Show answer key. It says in plain words
-            what went wrong, and what each step should have written.
+            We broke this system on purpose, so the true cause is known. Your suspect is selected. Press "I think this
+            is the root cause", and see.
           - >
-            It also shows the false leads: changes that happened at the same time, but did no harm. They are there
-            because real systems have them too.
+            Then press Show answer key. It says in plain words what went wrong, and what each step should have
+            written. It also shows the false leads, which looked guilty but did no harm.
 
       - id: simple_tool
         title: You found it. Would your tools?
@@ -202,8 +202,8 @@ parts:
           - >
             The key names the step that was broken, the way the harm took, and the false leads.
           - >
-            It is hidden because you cannot forget an answer that you have seen. Look for the cause yourself first.
-            Then you learn how such faults look, and you know how hard the test case was when you judge a tool.
+            It is hidden because you cannot forget an answer that you have seen. So guess first: choose a step, and
+            press "I think this is the root cause". You are told how near you are, and nothing more.
 
       - id: tool_answer
         title: How a tool's answer is marked

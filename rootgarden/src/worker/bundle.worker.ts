@@ -19,6 +19,7 @@ const SCOPES: Record<WorkerRequest['type'], Scope> = {
   view_set: 'set',
   case_answer: 'answer',
   read_signals: 'signals',
+  guess: 'key',
   file_fields: 'file',
   file_raw: 'file',
   logs_apart: 'signals',
@@ -88,6 +89,10 @@ async function answer(req: WorkerRequest): Promise<void> {
       }
       case 'read_signals': {
         reply({ id, type: 'signals', signals: await session.readSignals(turn) });
+        return;
+      }
+      case 'guess': {
+        reply({ id, type: 'guess', reply: session.guess(req.traceId, req.spanId) });
         return;
       }
       case 'file_fields': {

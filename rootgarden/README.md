@@ -60,6 +60,10 @@ A trace stays when every filter in use keeps it.
 | From, to | its root span starts in that time after the first flow, both ends included: the clock of `start_ms` in [`tabular.md`](../schema/tabular.md) section 2 |
 | Affected, target outcome | the answer key says so: they are on offer only while the key shows. The outcome is `y = 1` of `tabular.md` section 5 |
 
+### A guess of your own
+
+While the key is hidden, a reader can choose a step and press *I think this is the root cause*, or say that there is nothing to find (`RG-022`). The guess is classed in the worker by the code that classes a tool's suspect, and the page is told how near it is and nothing else of the key.
+
 ### The key and an answer in plain words
 
 The key is told as a story: the root cause in a sentence, what it wrote and what it should have been, the steps it harmed, who was harmed, and the false leads. A root cause whose step reported no error is marked *hidden root cause*. An answer is told by how it did, and then by whom it blames. `src/core/plain-cause.ts` works the words out of the fields of the key and the wording that Rootplant gives them, by rules and without a model; a wording that no rule knows is shown as it is. The key as it is written, and the figures of a tool, stand under *For specialists*.

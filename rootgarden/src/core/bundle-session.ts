@@ -19,7 +19,7 @@ import type { AttributeFacet, TraceQuery } from './query.ts';
 import { readSignals, SignalStore, takeRequest } from './signals.ts';
 import { TraceIndex } from './trace-index.ts';
 import { collectTraces, TraceCollector, type TracesSource } from './traces.ts';
-import type { AnswerReading, BlindHead, BundleHead, BundleViewData, FieldPart, GroundTruth, KeyView, LogRecord, LooseHead, Manifest, PublicBundleMeta, RawPart, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord } from './types.ts';
+import type { AnswerReading, BlindHead, BundleHead, BundleViewData, FieldPart, GroundTruth, GuessReply, KeyView, LogRecord, LooseHead, Manifest, PublicBundleMeta, RawPart, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -307,6 +307,27 @@ export class BundleSession {
   /** What the key says of the spans of a trace; null while it is hidden. */
   marks(traceId: string): Map<string, SpanMarks> | null {
     return this.keyVisible && this.groundTruth ? marksOf(this.groundTruth, traceId) : null;
+  }
+
+  /**
+   * How a reader's guess reads against the key, by the code that classes a tool's suspect (RG-022). It answers while the key is
+   * hidden, because the reader asks, and it says nothing of the key but that.
+   */
+  guess(traceId: string | null, spanId: string | null): GuessReply {
+    const key = this.groundTruth;
+    if (this.loose || !key) throw new GardenError('invalid_query', 'there is no answer key to read a guess against');
+    const withCause = key.root_cause !== null && key.inert !== true;
+    if (traceId === null) return { kind: withCause ? 'nothing_wrong' : 'nothing_right', error: false };
+    const span = this.trace(traceId).spans.find((s) => s.spanId === spanId);
+    if (!span) throw new GardenError('invalid_query', 'the trace does not hold this span');
+    const error = span.statusCode === 2;
+    if (!withCause) return { kind: 'false_alarm', error };
+    const sets = nameSets(key as unknown as ScoringKey);
+    const found = nameSet(sets, span.component);
+    if (found === 'cause') return { kind: traceId === key.root_cause!.traceId || key.affected_trace_ids.includes(traceId) ? 'cause' : 'elsewhere', error };
+    // a span has a service too: another part of the agent that went wrong is close. An agent and its service can share a name.
+    if (found === 'other' && ['cause', 'cause_service'].includes(nameSet(sets, span.service))) return { kind: 'cause_service', error };
+    return { kind: found, error };
   }
 
   openAnswer(bytes: Uint8Array): ToolAnswer {

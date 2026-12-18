@@ -2151,3 +2151,39 @@ select.rg-field:first-child {
 .rg-tabpanel .rg-lead-name {
   font-weight: 600;
 }
+
+/* The reader's own guess: the one thing to press in the details that is more than a text */
+.rg-guess-btn {
+  display: block;
+  width: 100%;
+  margin: 4px 0 14px;
+  padding: 9px 12px;
+  border: 2px solid var(--rg-active);
+  border-radius: 5px;
+  background: none;
+  color: var(--rg-active);
+  font-family: var(--rp-font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rg-guess-btn:hover {
+  background: var(--rg-active);
+  color: #ffffff;
+}
+
+.rg-badge-found {
+  background: #ddf3d6;
+  border-color: var(--rg-active);
+  color: var(--rg-active);
+}
+
+.rg-verdict:focus {
+  outline: none;
+}
+
+.rg-tabpanel .rg-guessed {
+  margin: 0 0 10px;
+  font-weight: 600;
+}

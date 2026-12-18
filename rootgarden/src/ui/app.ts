@@ -6,7 +6,7 @@ import { tellsTheAnswer } from '../core/key-files.ts';
 import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
 import { LOOK_AT, whatIsIt, type FileGuess } from '../core/what-is-it.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
-import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import type { AnswerReading, CaseRow, GuessReply, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { openAbout } from './about.ts';
 import { renderAnswer, renderNoAnswer } from './answer-panel.ts';
 import { caseName, createCasesView } from './cases.ts';
@@ -14,7 +14,7 @@ import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } fr
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
-import { renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
+import { guessCard, renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
 import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
 import { createSplitButton } from './split-button.ts';
@@ -126,6 +126,8 @@ export function mountRootgarden(
   let selectedTraceId: string | null = null;
   let selectedSpanId: string | null = null;
   let navHistory: NavTarget[] = [];
+  /** What the reader took for the root cause in the open test case, in order; a span is null for "nothing to find". */
+  let guesses: Array<{ spanId: string | null; traceId: string | null; reply: GuessReply }> = [];
   /** The list of test cases showed, and no single one, when the reader went to the start page. */
   let fromCases = false;
   /** The file of the bundle that the Files tab shows, or none for the list of them. */
@@ -1054,10 +1056,11 @@ export function mountRootgarden(
 
   function renderAnswerKeySection(): void {
     if (!keyVisible || !key) {
-      renderHiddenKey(keySection);
+      const canGuess = bundle?.sealed === true && !guesses.some(({ reply }) => reply.kind === 'cause' || reply.kind === 'nothing_right');
+      renderHiddenKey(keySection, guesses.map(({ reply }) => reply), canGuess ? () => void guess(null, null) : null);
       return;
     }
-    renderKey(keySection, key, bundle?.meta.flowCount ?? 0, {
+    renderKey(keySection, key, bundle?.meta.flowCount ?? 0, guesses.map(({ reply }) => reply), {
       jump: makeSpanJumpButton,
       showHarmed: () => {
         resetFilters();
@@ -1066,6 +1069,28 @@ export function mountRootgarden(
         setView('traces');
       },
     });
+  }
+
+  /** Asks how a guess reads against the key, which stays hidden (RG-022). */
+  async function guess(traceId: string | null, spanId: string | null): Promise<void> {
+    const mine = openCount;
+    try {
+      const reply = await backend.guess(traceId, spanId);
+      if (mine !== openCount || keyVisible) return;
+      guesses.push({ traceId, spanId, reply });
+      renderAnswerKeySection();
+      renderWaterfall();
+      renderSpanPanel();
+      showSelectedSpanRow();
+      // what was pressed is gone: the reader hears what it came to, and goes on from there
+      const card = (traceId === null ? keySection : spanSection).querySelector<HTMLElement>('[data-guess]');
+      if (card) {
+        card.tabIndex = -1;
+        card.focus({ preventScroll: true });
+      }
+    } catch (err) {
+      if (mine === openCount) setStatus(`The guess was not read: ${err instanceof Error ? err.message : 'unexpected error'}`, true);
+    }
   }
 
   function renderToolAnswerSection(): void {
@@ -1178,6 +1203,8 @@ export function mountRootgarden(
         label.append(linkBadge(`${sp.backLinkCount}↙`, `${sp.backLinkCount} ${sp.backLinkCount === 1 ? 'span in another trace links' : 'spans in other traces link'} to it: see Read by`));
       }
 
+      const guessed = keyVisible ? undefined : guesses.find((one) => one.spanId === sp.spanId && one.traceId === sp.traceId);
+      if (guessed) label.append(el('span', guessed.reply.kind === 'cause' ? 'rg-badge rg-badge-found' : 'rg-badge', guessed.reply.kind === 'cause' ? 'you found it' : 'your guess'));
       const ann = spanAnnotations(sp.spanId);
       if (ann) {
         if (isRootCause(ann, sp)) label.append(el('span', 'rg-badge rg-badge-cause', sp.statusCode === 2 ? 'root cause' : 'hidden root cause'));
@@ -1269,6 +1296,18 @@ export function mountRootgarden(
       const msgP = el('p');
       msgP.append(el('strong', '', 'Status message: '), renderSafeText(sp.statusMessage));
       detail.append(msgP);
+    }
+
+    // the reader may say that this is it, while the key is hidden (RG-022)
+    if (bundle?.sealed && !keyVisible) {
+      const made = guesses.find((one) => one.spanId === sp.spanId && one.traceId === sp.traceId);
+      if (made) detail.append(guessCard(made.reply));
+      else {
+        const btn = el('button', 'rg-guess-btn', 'I think this is the root cause');
+        btn.type = 'button';
+        btn.addEventListener('click', () => void guess(sp.traceId, sp.spanId));
+        detail.append(btn);
+      }
     }
 
     // what the key says of this step, while it shows (RG-014)
@@ -1391,6 +1430,7 @@ export function mountRootgarden(
   function showOpened(head: OpenedHead, first: TraceRecord | null, at: number | null): void {
     tour.stop();
     fileShown = null;
+    guesses = [];
     bundle = { ...head, traces: [] };
     openCase = at;
     if (at === null) folder = null;
