@@ -25,7 +25,7 @@ Rootproof against them.
 | --- | --- | --- | --- | --- |
 | 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Version 0.3, in use; may change before 1.0 |
 | 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Done: the command, and from `v2.1.0` the table and the baseline |
-| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md), [rootgarden-v0.1.md](rootgarden-v0.1.md) | Version 0.2 in `v2.4.0`: traces, logs and metrics, folders and scorecards, help with an example, the key in plain words, and a guess of the reader's own. Next: a first-time reader |
+| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md), [rootgarden-v0.1.md](rootgarden-v0.1.md) | Version 0.2 in `v2.4.0`: traces, logs and metrics, folders and scorecards, help with an example, the key in plain words, and a guess of the reader's own. Now: the training tool, below |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Built from `v2.1.0`: DoWhy, causal-learn, EconML, SciPy, any command and a local service |
 | 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md), [ui-spec.md](ui-spec.md) | Draft |
 | 6 | **Public results** | Versioned sets with baseline scorecards and the exact runs to make them again | [public-results-spec.md](public-results-spec.md) | The board for `rootplant-dev-v3` and `rootplant-dev-v2` published |
@@ -41,6 +41,32 @@ Rootproof against them.
 5. **Then the Rootproof app,** once several tools have scorecards worth comparing.
 6. **Then public results,** made with all of the above and published so that anyone can make them again.
 7. **Real traces last.** It is a question of research, licences and privacy more than of code.
+
+## Now: Rootgarden as a training tool
+
+Decided by the owner on 2026-12-18, after Rootgarden 0.2: for a while, the work is on Rootgarden as a tool to learn root-cause
+analysis with, and not only to look at a test case.
+
+**What it is for**, in the owner's words to a neighbour: Rootgarden shows you what each agent did, step by step, so that you can
+find the one that went wrong, and keep it from happening again.
+
+**What 0.2 already has.** An example that leads through a real case, and warns of the red error that is not the cause. The answer
+key in plain words, with a hidden root cause marked in amber. A guess of the reader's own (RG-022), judged by the rules that score
+a tool. One drop zone that finds out what a file is.
+
+**Next, in order.**
+
+1. **A first-time reader** (RG-ACC-009). Someone who has never read a trace goes through the example, and says what each file is
+   for. What they stumble on is the work of the next step. A person also drags a real folder onto the start page: the one thing
+   no test has done.
+2. **Help and the screen, from what the reader found.** Known already: whether the example teaches how to find out that it was
+   not one unlucky trace, and the owner's way, from another project, of going from the spans to a cause in plain English, to set
+   beside the rules in `rootgarden/src/core/plain-cause.ts`.
+3. **Clock yourself**, as written in [CONTINUE.md](../CONTINUE.md): a second button beside the example, only for those who ask
+   for it.
+
+**A rule for the screen**, decided on 2026-12-18: what has something behind it is grey until it can be used, such as *Answer* in
+the Open menu before a test case is open; what has nothing behind it is hidden, such as *Back* on the first step of the example.
 
 ## What makes a result reproducible
 
