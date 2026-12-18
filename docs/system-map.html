@@ -114,7 +114,7 @@
    ============================================================================================ */
 const MAP = {
   asOf: '2026-12-18',
-  commit: 'v2.3.0 + 89e8b08',
+  commit: 'v2.3.0 + 9864653',
   title: 'Rootlab <small>system map</small>',
   lede: 'Open tools for testing root-cause analysis of AI-agent systems. Rootplant plants one fault in synthetic telemetry and writes the answer key; Rootproof keeps the key from the tool under test, scores its answers by public rules, and compares tools in tiers instead of a ranking.',
   lede2: 'The registers behind the map: the commands, the formats and their versions, the limits on what is read, the checks every change passes, how a release is made, and what is not built yet.',
@@ -164,14 +164,14 @@ const MAP = {
         { id: 'rpf-app', status: 'planned', tag: 'step 5', title: 'Rootproof app', items: ['The same core in a browser worker', 'Scorecards side by side'] },
       ] },
       { id: 'gardenz', title: 'Viewer', note: 'the browser, nothing sent', children: [
-        { id: 'garden', tag: 'step 3', title: 'Rootgarden', sub: '<code>rootgarden/</code>, version 0.1', items: ['A bundle, checked by Rootproof\'s reader, or a loose trace file, unsealed', 'Traces, logs and metrics; filters from an index', 'The key hidden until asked for; an answer classed by Rootproof\'s scoring code', 'A folder and its scorecard: a case opens with its answer; held out, no key is read', 'Help on every part, a guide, an example'] },
+        { id: 'garden', tag: 'step 3', title: 'Rootgarden', sub: '<code>rootgarden/</code>, version 0.1, at <code>rootgarden.vercel.app</code>', items: ['A bundle, checked by Rootproof\'s reader, or a loose trace file, unsealed', 'Traces, logs and metrics; filters from an index', 'The key hidden until asked for; an answer classed by Rootproof\'s scoring code', 'A folder and its scorecard: a case opens with its answer; held out, no key is read', 'Help on every part, a guide, an example'] },
       ] },
       ] },
 
       { id: 'right', kind: 'col', children: [
         { id: 'outz', title: 'Outside', children: [
           { id: 'gh', status: 'external', title: 'GitHub', sub: '<code>otrobonita/rootlab</code>, public', items: ['Actions: every pull request and tag', 'Releases: <code>rootplant.mjs</code>, <code>rootproof.mjs</code>, and their hashes', 'Pages: <code>otrobonita.github.io/rootlab</code>, from <code>docs/</code>'] },
-          { id: 'vercel', status: 'external', title: 'Vercel', sub: '<code>rootplant.vercel.app</code>', items: ['The built app, strict security headers', '<code>/cli</code>: the latest release file'] },
+          { id: 'vercel', status: 'external', title: 'Vercel', sub: 'three sites, one repository', items: ['<code>rootplant.vercel.app</code>: Rootplant; <code>/cli</code>, the latest release file', '<code>rootgarden.vercel.app</code>: Rootgarden', '<code>the-rootlab.vercel.app</code>: the front page, from <code>docs/</code>', 'Both apps with strict security headers'] },
           { id: 'hf', status: 'external', title: 'Hugging Face', sub: 'collection Rootlab Datasets', items: ['Published sets'] },
           { id: 'ord', status: 'external', title: 'Trace gateway', sub: 'an OpenTelemetry Collector on this computer', items: ['Takes the traces by Send, as OTLP/JSON', 'Rootlab imports nothing from it'] },
         ] },
@@ -203,7 +203,7 @@ const MAP = {
     { n: 14, from: 'schema@right', to: 'rpf@left', kind: 'build', label: 'Validators', detail: '<code>compile-schemas.mjs</code> turns the schemas into plain validator modules for Rootproof.' },
     { n: 15, from: 'pub@right', to: 'hf@left',   kind: 'build',   label: 'Sets', detail: 'A published set goes to Hugging Face; its manifest, command and hashes stay here.' },
     { n: 16, from: 'rp@top',    to: 'gh@top',    kind: 'build',   label: 'Release', detail: 'A tag <code>vX.Y.Z</code> builds the one-file command; the owner attaches it with its SHA-256.' },
-    { n: 17, at: 0.5, from: 'gh@bottom', to: 'vercel@top', kind: 'build',  label: 'Deploy', detail: 'Each change on <code>main</code> builds the app; each pull request gets a preview.' },
+    { n: 17, at: 0.5, from: 'gh@bottom', to: 'vercel@top', kind: 'build',  label: 'Deploy', detail: 'Each change on <code>main</code> builds all three sites, none skipped; each pull request gets a preview of each.' },
     { n: 18, from: 'bundle@bottom', to: 'garden@left', kind: 'people', label: 'Look', detail: 'Rootgarden opens a bundle, or a loose file of traces marked unsealed, in the browser and shows its traces, and on request its answer key and a tool\'s answer. Nothing leaves the computer.' },
     { n: 19, from: 'card@right', to: 'garden@right', kind: 'score', label: 'Cases', detail: 'Rootgarden opens a folder of bundles, answers and a scorecard, lists the cases by bundle id and opens the one asked for with the answer that was scored.' },
   ],

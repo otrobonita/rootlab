@@ -4,6 +4,7 @@
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 [![Dataset: rootplant-dev-v3](https://img.shields.io/badge/dataset-rootplant--dev--v3-yellow)](https://huggingface.co/datasets/Otrobonita/rootplant-dev-v3)
 [![Try Rootplant in a browser](https://img.shields.io/badge/try-rootplant.vercel.app-2f6f4f)](https://rootplant.vercel.app)
+[![Open a bundle in Rootgarden](https://img.shields.io/badge/try-rootgarden.vercel.app-2f6f4f)](https://rootgarden.vercel.app)
 
 Open tools for testing root-cause analysis on AI agent traces. Rootlab makes OpenTelemetry traces with a fault planted in
 them, keeps the answer key apart, and scores what a root-cause method, a causal library or an observability tool names as the
@@ -28,11 +29,11 @@ flowchart LR
 | [`schema/`](schema/) | The bundle format: JSON Schemas for a scenario, a bundle's answer key, an index, a template, the taxonomy, a tool's answer, a scorecard, a comparison and a table of a bundle's traces, the format specification and the scoring rules (0.3: below 1.0 a rule may still change) | Published |
 | [`rootplant/`](rootplant/) | The generator: a browser app and the `rootplant` command that make a bundle of OpenTelemetry traces with a planted fault and its answer key | Published |
 | [`rootproof/`](rootproof/) | The scorer: the `rootproof` command checks bundles, writes the blind folder a tool reads, scores its answers by the rules in `schema/` into a scorecard, and compares scorecards without ranking noise; later the app ([spec](specs/rootproof-spec.md)) | The command works, in releases from `v1.1.0` on; the table, the baseline and the adapters from `v2.1.0`. The app next ([status](rootproof/README.md#status)) |
-| [`rootgarden/`](rootgarden/) | The viewer: a browser app that opens a bundle and shows its traces, and on request its answer key and a tool's answer ([spec](specs/rootgarden-spec.md)) | Version 0.1 works: traces, the key and an answer; after it came filters, folders, scorecards, logs and metrics, and help with an example to follow ([what 0.1 holds](specs/rootgarden-v0.1.md)) |
+| [`rootgarden/`](rootgarden/) | The viewer: a browser app, at [rootgarden.vercel.app](https://rootgarden.vercel.app), that opens a bundle and shows its traces, and on request its answer key and a tool's answer ([spec](specs/rootgarden-spec.md)) | Version 0.1 works: traces, the key and an answer; after it came filters, folders, scorecards, logs and metrics, and help with an example to follow ([what 0.1 holds](specs/rootgarden-v0.1.md)) |
 | [`specs/`](specs/) | Why Rootlab exists ([vision.md](specs/vision.md)), and what it builds next, in order, with a draft specification for each step ([next-steps.md](specs/next-steps.md)) | Draft |
 | [`datasets/`](datasets/) | Manifests of the published development sets, and information about the sets that are kept private | Published |
 | [`examples/`](examples/python/) | Python notebooks: your own method on the 30 bundles of `rootplant-dev-v3-sample` beside the board ([dev-v3-sample.ipynb](examples/python/dev-v3-sample.ipynb)), and the whole path from making bundles to a scorecard with pandas ([first-scorecard.ipynb](examples/python/first-scorecard.ipynb)) | Example |
-| [`docs/`](docs/) | The front page at [otrobonita.github.io/rootlab](https://otrobonita.github.io/rootlab/), and the system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
+| [`docs/`](docs/) | The front page at [the-rootlab.vercel.app](https://the-rootlab.vercel.app/) and [otrobonita.github.io/rootlab](https://otrobonita.github.io/rootlab/), and the system map: every part, what moves between them, and the registers behind it, on two A3 sheets ([system-map.html](docs/system-map.html)) | Kept current |
 
 ## Datasets
 
