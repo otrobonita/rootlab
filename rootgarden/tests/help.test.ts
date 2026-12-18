@@ -190,6 +190,7 @@ describe('the example (RG-008)', () => {
       if (component) expect(shown()).toContain(component);
       expect(document.querySelectorAll('[data-clause]')).toHaveLength(filter ? 1 : 0);
       expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+      expect(button('Back').hidden, title).toBe(at === 0);
       // nothing technical stands over the example
       expect(banner.hidden).toBe(true);
       if (at === 0) expect(await violations()).toEqual([]);
@@ -202,6 +203,17 @@ describe('the example (RG-008)', () => {
     expect(banner.hidden).toBe(false);
     expect(banner.textContent).not.toMatch(/manifest|bundle|rootproof/i);
     expect(document.activeElement!.textContent).toBe(GUIDE[1]!.sections[0]!.title);
+  });
+
+  it('goes back to the first step, and keeps the focus when Back goes away', async () => {
+    button('Open the example').click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.rg-tour')!.hidden).toBe(false), { timeout: 10_000 });
+    const next = document.querySelector<HTMLButtonElement>('.rg-tour .rp-btn-primary')!;
+    next.click();
+    button('Back').focus();
+    button('Back').click();
+    expect(document.querySelector('.rg-tour')!.textContent).toContain('Step 1 of');
+    expect(document.activeElement).toBe(next);
   });
 
   it('stops when another file is opened', async () => {

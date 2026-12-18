@@ -76,7 +76,9 @@ export function createTour(hooks: { show: (step: ExampleStep) => void; ended: ()
       el('h2', 'rg-tour-title', step.title),
       ...step.paragraphs.map((paragraph) => el('p', '', paragraph)),
     );
-    back.disabled = at === 0;
+    // there is nothing before the first step, so there is no way back either; whoever came by it goes on from Next
+    if (at === 0 && document.activeElement === back) next.focus();
+    back.hidden = at === 0;
     next.textContent = at === steps.length - 1 ? 'Test your own tools' : 'Next';
     hooks.show(EXAMPLE_STEPS[step.id] ?? {});
   }
