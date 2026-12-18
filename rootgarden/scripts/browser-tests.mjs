@@ -3,9 +3,10 @@
 // security headers of security-headers.json, opens it in a real browser, loads a bundle in the Web Worker, checks that
 // the answer key stays completely out of the DOM until turned on, follows span links forward and back, and loads an
 // answer with hostile strings. Fails on any CSP violation, outside request, console error or broken step.
+import { unzipSync } from 'fflate';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -351,6 +352,11 @@ try {
   await page.getByRole('button', { name: 'Open something else' }).click();
   await page.getByRole('menuitem', { name: 'The example' }).click();
   await guide.getByText('Step 1 of 7').waitFor({ timeout: 15000 });
+
+  // a bundle unzipped into a real folder on the disk opens as the ZIP does
+  for (const [name, data] of Object.entries(unzipSync(readFileSync(new URL('../public/example/medicine-orders.zip', import.meta.url))))) put(`unzipped/${name}`, data);
+  await page.locator('input[webkitdirectory]').setInputFiles(path.join(disk, 'unzipped'));
+  await page.getByRole('status').filter({ hasText: 'Verified bundle 7b4625ef592e' }).waitFor({ timeout: 15000 });
 
   // RG-006: a file of the bundle, with the text of its schema
   await page.getByRole('tab', { name: 'Files' }).click();

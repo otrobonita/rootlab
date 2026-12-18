@@ -39,6 +39,7 @@ Two more words that are easy to mix up. The screen and the help never say only "
 | --- | --- | --- |
 | A bundle `.zip` that follows [bundle-format.md](../schema/bundle-format.md), such as one made by Rootplant | yes, hidden at first | yes |
 | A folder of bundles with its `index.json` | yes, hidden at first | yes |
+| One bundle unzipped into a folder, with `manifest.json` at its top, checked as the `.zip` is | yes, hidden at first | yes |
 | A blind folder from `rootproof prepare` | none | no |
 | A loose OTLP/JSON file of traces, logs or metrics | none | no |
 

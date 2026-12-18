@@ -11,6 +11,7 @@ import { openAbout } from './about.ts';
 import { renderAnswer, renderNoAnswer } from './answer-panel.ts';
 import { caseName, createCasesView } from './cases.ts';
 import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } from './dom.ts';
+import { isUnzippedBundle } from '../core/unzipped.ts';
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
@@ -1579,7 +1580,10 @@ export function mountRootgarden(
       if (bundle.signals) void loadSignals(current);
       return true;
     } catch (err) {
-      if (current()) setStatus(`${what.refused} refused: ${err instanceof Error ? err.message : 'could not open the file'}`, true);
+      const why = err instanceof Error ? err.message : 'could not open the file';
+      // Rootplant's twin is a folder inside the bundle, which no reader of bundles takes yet
+      const help = why.includes('a bundle has no folders') ? ' Was it made with a counterfactual twin? Make it again without the twin.' : '';
+      if (current()) setStatus(`${what.refused} refused: ${why}.${help}`.replace('..', '.'), true);
       return false;
     }
   }
@@ -1881,7 +1885,27 @@ export function mountRootgarden(
     if (target) void selectTraceAndSpan(target.traceId, null, false);
   });
 
-  const loadFolder = (name: string, files: SetFile[]): Promise<void> => showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
+  /** Opens a folder as what it holds: an unzipped bundle, or bundles and what belongs to them. */
+  async function loadFolder(name: string, files: SetFile[]): Promise<void> {
+    if (isUnzippedBundle(files)) {
+      const done = await receive({ reading: `Reading and checking the unzipped bundle ${name}…`, refused: 'Bundle', at: null, open: (sink) => backend.openUnzipped(name, files, sink) });
+      if (done) setStatus(openedText(name));
+      return;
+    }
+    if (await isTelemetry(files)) {
+      setStatus('Open one OpenTelemetry file at a time. For a folder, Rootgarden takes bundles with a tool\'s answers, or one unzipped bundle.', true);
+      return;
+    }
+    await showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
+  }
+
+  /** Telemetry and nothing else, as far as the first few files tell. */
+  async function isTelemetry(files: readonly SetFile[]): Promise<boolean> {
+    if (files.length === 0 || !files.every(({ path }) => /\.jsonl?$/i.test(path))) return false;
+    const start = async ({ file }: SetFile) => (file instanceof Blob ? new Uint8Array(await file.slice(0, LOOK_AT).arrayBuffer()) : file.subarray(0, LOOK_AT));
+    const kinds = await Promise.all(files.slice(0, 5).map(async (one) => whatIsIt(await start(one)).kind));
+    return kinds.every((kind) => kind === 'otel');
+  }
   const loadScorecard = (fileName: string, file: Uint8Array | Blob): Promise<void> => showFolder(() => backend.addCard(fileName, file), `Reading ${fileName} in Web Worker…`);
 
   /** Opens files that were dropped or chosen as what they are: one by what it holds, and several as a folder of them. */

@@ -42,6 +42,8 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **New: guess the root cause yourself in Rootgarden** (RG-022). Choose a step and say that it is the one, or say that there is
   nothing to find. You are told how near you are, by the rules that a tool is scored by, while the key stays hidden.
 - The contents of Rootgarden's Help are a plain list, no longer a field of buttons.
+- **Rootgarden opens a bundle that was unzipped into a folder**, checked against its manifest as a ZIP is, and says what to do
+  with two telemetry files at once, or with a bundle that has a counterfactual twin.
 - **New: Rootgarden has a legend** (RG-023) under the waterfall and in Help: every badge and bar, with what it means.
 - **Rootgarden finds out by itself what a file is** (RG-002), dropped or chosen, whatever it is called. The start page has one
   place for all of them, and says what helps with a file that it cannot open.

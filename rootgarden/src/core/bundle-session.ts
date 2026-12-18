@@ -49,6 +49,12 @@ export class BundleSession {
     this.limits = limits;
   }
 
+  /** Refuses the files of an unzipped bundle when they are more than a bundle may hold (RG-001). */
+  checkInflatedSize(size: number): void {
+    const max = this.limits.maxInflatedBytes;
+    if (size > max) throw new CheckError('invalid_archive', `the files are ${size} bytes, more than ${max}`);
+  }
+
   /** Refuses an archive over the limit by its size alone, before a byte of it is read (RG-001). */
   checkArchiveSize(fileName: string, size: number): void {
     const max = this.limits.maxArchiveBytes;

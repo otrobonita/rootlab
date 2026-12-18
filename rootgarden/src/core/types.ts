@@ -465,6 +465,7 @@ export type WorkerRequest =
   | { id: number; type: 'logs_apart'; from: number; count: number }
   | { id: number; type: 'open_case'; at: number }
   | { id: number; type: 'open_set'; name: string; files: SetFile[] }
+  | { id: number; type: 'open_unzipped'; name: string; files: SetFile[] }
   | { id: number; type: 'add_card'; fileName: string; file: Uint8Array | Blob }
   | { id: number; type: 'view_set'; card: number | null }
   | { id: number; type: 'case_answer'; at: number; tool: number }
