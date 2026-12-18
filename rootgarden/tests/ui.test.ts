@@ -230,7 +230,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     // Zero injected <script>, <img> or <a> elements anywhere inside the mounted app!
     expect(host.querySelectorAll('script').length).toBe(0);
     expect(host.querySelectorAll('img').length).toBe(0);
-    expect(host.querySelectorAll('a').length).toBe(0);
+    expect(host.querySelectorAll('.rg-workspace a').length).toBe(0);
 
     // Now load a bundle with a 2,400-character attribute value to test RG-019 2,000-character clamping & expansion
     const longText = 'A'.repeat(2400);
@@ -327,7 +327,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     const before = host.querySelector('.rg-workspace')!.innerHTML;
     home.click();
     expect([start.hidden, back.hidden, keySwitch.disabled, document.activeElement]).toEqual([false, false, true, back]);
-    expect(host.querySelector('.rg-banner a')!.textContent).toBe('Rootplant');
+    expect(host.querySelector('.rg-banner')!.getAttribute('hidden')).toBe('');
     expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
     back.click();
     expect([start.hidden, keySwitch.disabled, keySwitch.getAttribute('aria-checked')]).toEqual([true, false, 'true']);

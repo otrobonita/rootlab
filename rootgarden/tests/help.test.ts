@@ -124,9 +124,9 @@ describe('help (RG-007, RG-009)', () => {
 
 describe('what can be opened', () => {
   it('names the open standard first, and leads to Rootplant where it is named', () => {
-    const banner = document.querySelector('.rg-banner')!;
-    expect(banner.textContent!.indexOf('OpenTelemetry')).toBeLessThan(banner.textContent!.indexOf('Rootplant'));
-    const link = banner.querySelector('a')!;
+    const zone = document.querySelector('.rg-drop-zone')!;
+    expect(zone.textContent!.indexOf('OpenTelemetry')).toBeLessThan(zone.textContent!.indexOf('Rootplant'));
+    const link = zone.querySelector('a')!;
     expect([link.textContent, link.href, link.target, link.rel]).toEqual(['Rootplant', 'https://rootplant.vercel.app/', '_blank', 'noopener noreferrer']);
     expect(document.querySelector('.rg-subtitle')!.textContent).toBe('Trace & Bundle Viewer');
     button('Help').click();

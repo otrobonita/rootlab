@@ -4,6 +4,7 @@
 
 import { tellsTheAnswer } from '../core/key-files.ts';
 import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
+import { LOOK_AT, whatIsIt, type FileGuess } from '../core/what-is-it.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
 import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { openAbout } from './about.ts';
@@ -183,6 +184,14 @@ export function mountRootgarden(
   answerInput.tabIndex = -1;
   answerInput.setAttribute('aria-hidden', 'true');
 
+  // any file at all: what it is, the file says itself
+  const anyInput = el('input', 'rg-visually-hidden');
+  anyInput.type = 'file';
+  anyInput.multiple = true;
+  anyInput.accept = '.zip,.json,.jsonl,application/zip,application/json';
+  anyInput.tabIndex = -1;
+  anyInput.setAttribute('aria-hidden', 'true');
+
   const clearAnswerBtn = el('button', 'rp-btn', 'Clear answer');
   clearAnswerBtn.type = 'button';
   clearAnswerBtn.hidden = true;
@@ -210,7 +219,7 @@ export function mountRootgarden(
   openAnswerItem.disabled = true;
 
   // the inputs that came later stand last, so that the place of the others stays
-  toolbar.append(opener.root, bundleInput, tracesInput, answerInput, clearAnswerBtn, keySwitch, folderInput, cardInput);
+  toolbar.append(opener.root, bundleInput, tracesInput, answerInput, clearAnswerBtn, keySwitch, anyInput, folderInput, cardInput);
 
   const info = createInfoIcons();
   const aboutBtn = el('button', 'rp-btn', 'About');
@@ -226,10 +235,9 @@ export function mountRootgarden(
   topbar.append(brand, toolbar);
 
   // Status / error banner
-  // the open standard first: a reader may come with a file of their own
+  // it says nothing until something happens: the start page speaks for itself
   const banner = el('div', 'rg-banner');
-  const INTRO = 'Open your own OpenTelemetry file (OTel, .json) with traces, logs or metrics. Or open a bundle from Rootplant: a test case with a known answer.';
-  banner.append(...ownText(INTRO));
+  banner.hidden = true;
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
 
@@ -250,35 +258,40 @@ export function mountRootgarden(
   const emptyDrop = el('section', 'rg-empty-drop');
   emptyDrop.setAttribute('aria-label', 'Open a file');
   const emptyHead = el('div', 'rg-empty-head');
-  const emptyTitle = el('h2', 'rg-empty-title', 'Nothing open yet');
-  emptyHead.append(emptyTitle, info.section('open'));
-  const emptyNote = el(
-    'p',
-    'rg-empty-note',
-    'New here? Open the example, and find your first root cause in five minutes.',
-  );
+  emptyHead.append(el('h2', 'rg-empty-title', 'Drop a file or a folder here'), info.section('open'));
+  const choose = (label: string, input: HTMLInputElement): HTMLButtonElement => {
+    const btn = el('button', 'rp-btn', label);
+    btn.type = 'button';
+    btn.addEventListener('click', () => input.click());
+    return btn;
+  };
+  const chooseRow = el('div', 'rg-choose');
+  chooseRow.append(choose('Choose a file', anyInput), choose('Choose a folder', folderInput));
+  // the open standard first: a reader may come with a file of their own
+  const kinds = el('dl', 'rg-kinds');
+  for (const [name, what] of [
+    ['OpenTelemetry file (OTel, .json)', 'Your own traces, logs or metrics.'],
+    ['Bundle (.zip)', 'A test case from Rootplant, with a known answer.'],
+    ['Folder', "Many test cases, with a tool's answers and its scorecard."],
+    ["Scorecard or answer (.json)", 'What a tool said, and how it did.'],
+  ] as const) {
+    const about = el('dd');
+    about.append(...ownText(what));
+    kinds.append(el('dt', '', name), about);
+  }
+  const zone = el('div', 'rg-drop-zone');
+  zone.append(emptyHead, el('p', 'rg-empty-note', 'Rootgarden sees what it is. Nothing leaves your computer.'), chooseRow, kinds);
   const exampleBtn = el('button', 'rp-btn-primary', 'Open the example');
   exampleBtn.type = 'button';
   exampleBtn.addEventListener('click', () => void openExample());
-  const emptyOpenBtn = el('button', 'rp-btn', 'Choose bundle (.zip)');
-  emptyOpenBtn.type = 'button';
-  emptyOpenBtn.addEventListener('click', () => bundleInput.click());
-  const emptyTracesBtn = el('button', 'rp-btn', 'Choose OTel file (.json)');
-  emptyTracesBtn.type = 'button';
-  emptyTracesBtn.addEventListener('click', () => tracesInput.click());
-  const emptyFolderBtn = el('button', 'rp-btn', 'Choose folder');
-  emptyFolderBtn.type = 'button';
-  emptyFolderBtn.addEventListener('click', () => folderInput.click());
-  const emptyCardBtn = el('button', 'rp-btn', 'Choose scorecard (.json)');
-  emptyCardBtn.type = 'button';
-  emptyCardBtn.addEventListener('click', () => cardInput.click());
+  const newHere = el('div', 'rg-new-here');
+  newHere.append(el('h2', 'rg-empty-title', 'New here?'), el('p', 'rg-empty-note', 'Find your first root cause in five minutes.'), exampleBtn);
   // what was open waits while the reader is at the start
   const returnBtn = el('button', 'rp-btn rg-return', '← Back to what you had open');
   returnBtn.type = 'button';
   returnBtn.hidden = true;
   returnBtn.addEventListener('click', () => leaveStart());
-  const dropNote = el('p', 'rg-empty-note', 'Or drop a file or a folder anywhere on the page, now or later.');
-  emptyDrop.append(returnBtn, emptyHead, emptyNote, exampleBtn, emptyTracesBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, dropNote);
+  emptyDrop.append(returnBtn, zone, newHere);
 
   // The cases of a folder, and the way back to them from one that is open
   const cases = createCasesView({
@@ -614,7 +627,7 @@ export function mountRootgarden(
     banner.classList.toggle('is-error', isError);
     banner.setAttribute('role', isError ? 'alert' : 'status');
     // a reader of the example asked for it to be simple: its own words stand there, and of the rest only what went wrong
-    banner.hidden = tour.running() && !isError;
+    banner.hidden = text === '' || (tour.running() && !isError);
   }
 
   /** What a loose file does not have is not on offer: the key, an answer, and their tabs (RG-003). */
@@ -1601,12 +1614,10 @@ export function mountRootgarden(
     cases.section.hidden = true;
     clearAnswerBtn.hidden = true;
     returnBtn.hidden = false;
-    emptyTitle.textContent = 'What do you want to open?';
     renderCaseNav();
     updateSealedUi();
     updateKeySwitchUi();
     setStatus('');
-    banner.replaceChildren(...ownText(INTRO));
     returnBtn.focus();
   }
 
@@ -1747,36 +1758,20 @@ export function mountRootgarden(
   }
 
   // Event listeners
-  bundleInput.addEventListener('change', () => {
-    const file = bundleInput.files?.[0];
-    bundleInput.value = '';
-    if (file) void openInto('bundle', file.name, file);
-  });
-
-  tracesInput.addEventListener('change', () => {
-    const file = tracesInput.files?.[0];
-    tracesInput.value = '';
-    if (file) void openInto('traces', file.name, file);
-  });
-
   folderInput.addEventListener('change', () => {
     const files = [...(folderInput.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
     folderInput.value = '';
     if (files.length > 0) void loadFolder(files[0]!.path.split('/')[0]!, files);
   });
 
-  cardInput.addEventListener('change', () => {
-    const file = cardInput.files?.[0];
-    cardInput.value = '';
-    if (file) void loadScorecard(file.name, file);
-  });
-
-  answerInput.addEventListener('change', () => {
-    const file = answerInput.files?.[0];
-    answerInput.value = '';
-    if (!file) return;
-    void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
-  });
+  // whatever was asked for, a file is opened as what it is
+  for (const input of [bundleInput, tracesInput, answerInput, cardInput, anyInput]) {
+    input.addEventListener('change', () => {
+      const files = [...(input.files ?? [])];
+      input.value = '';
+      void openFiles(files);
+    });
+  }
 
   clearAnswerBtn.addEventListener('click', () => {
     void backend.clearAnswer().then(() => {
@@ -1837,17 +1832,39 @@ export function mountRootgarden(
   const loadFolder = (name: string, files: SetFile[]): Promise<void> => showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
   const loadScorecard = (fileName: string, file: Uint8Array | Blob): Promise<void> => showFolder(() => backend.addCard(fileName, file), `Reading ${fileName} in Web Worker…`);
 
-  /** Opens a file that was dropped as what it is. A .json says so itself: its name can be anything. */
-  async function openDropped(file: File): Promise<void> {
-    const name = file.name.toLowerCase();
-    if (!/\.jsonl?$/.test(name)) {
-      await openInto('bundle', file.name, file);
+  /** Opens files that were dropped or chosen as what they are: one by what it holds, and several as a folder of them. */
+  async function openFiles(files: readonly File[]): Promise<void> {
+    const file = files[0];
+    if (!file) return;
+    if (files.length > 1) {
+      await loadFolder('the files you chose', files.map((one) => ({ path: one.name, file: one })));
       return;
     }
-    const start = await file.slice(0, 64 * 1024).text();
-    if (start.includes('"scorecard_version"')) await loadScorecard(file.name, file);
-    else if (start.includes('"answer_version"')) await loadAnswerBytes(file.name, new Uint8Array(await file.arrayBuffer()));
-    else await openInto('traces', file.name, file);
+    let found: FileGuess;
+    try {
+      found = whatIsIt(new Uint8Array(await file.slice(0, LOOK_AT).arrayBuffer()));
+    } catch {
+      found = { kind: 'unknown', help: 'The browser could not read it.' };
+    }
+    switch (found.kind) {
+      case 'zip':
+        await openInto('bundle', file.name, file);
+        return;
+      case 'otel':
+        await openInto('traces', file.name, file);
+        return;
+      case 'scorecard':
+        await loadScorecard(file.name, file);
+        return;
+      case 'answer':
+        // its test case may wait behind the start page
+        if (!emptyDrop.hidden && bundle && !fromCases) leaveStart();
+        if (bundle && !contentArea.hidden) await loadAnswerBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+        else setStatus(`${file.name} is the answer of a tool. Open its test case first, and then the answer.`, true);
+        return;
+      default:
+        setStatus(`${file.name} did not open. ${found.help ?? ''}`, true);
+    }
   }
 
   // Drag and drop on the chassis, wherever the reader is in the app
@@ -1867,9 +1884,7 @@ export function mountRootgarden(
       void filesUnder(dropped as FileSystemDirectoryEntry).then((files) => loadFolder(dropped.name, files));
       return;
     }
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    void openDropped(file);
+    void openFiles([...(e.dataTransfer?.files ?? [])]);
   });
 
   return {

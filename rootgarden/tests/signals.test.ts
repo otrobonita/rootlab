@@ -179,7 +179,7 @@ describe('Logs and metrics in the page (RG-013, RG-019, RG-021)', () => {
     p.host.querySelector<HTMLButtonElement>(`[data-span-id="${FLOW_1_READ_SPAN}"]`)!.click();
     expect(p.section('span').textContent).toContain('Logs (2)');
     expect(p.section('span').textContent).toContain(HOSTILE);
-    expect(p.host.querySelectorAll('script, img, a')).toHaveLength(0);
+    expect(p.host.querySelectorAll('script, img, .rg-workspace a')).toHaveLength(0);
     expect(p.host.querySelector(`[data-span-id="${FLOW_1_READ_SPAN}"]`)!.textContent).toContain('log error');
     p.host.querySelector<HTMLButtonElement>(`[data-trace-id="${SHARED_TRACE_ID}"]`)!.click();
     await settle();
