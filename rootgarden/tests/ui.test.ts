@@ -265,6 +265,45 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(host.querySelector('[role="status"]')?.textContent).toContain(`Verified bundle ${valid.bundleId}`);
   });
 
+  it('opens a ZIP at once and everything else from a menu, with the keys of a menu', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    const picked: string[] = [];
+    host.querySelectorAll<HTMLInputElement>('input[type="file"]').forEach((input) => (input.click = () => picked.push(input.hasAttribute('webkitdirectory') ? 'folder' : input.accept)));
+    const arrow = host.querySelector<HTMLButtonElement>('.rg-split-arrow')!;
+    const menu = host.querySelector<HTMLElement>('[role="menu"]')!;
+    const label = () => document.activeElement!.querySelector('.rg-split-label')?.textContent;
+    const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    host.querySelector<HTMLButtonElement>('.rg-split-main')!.click();
+    expect(picked).toEqual(['.zip,application/zip']);
+    arrow.click();
+    expect([menu.hidden, arrow.getAttribute('aria-expanded'), label()]).toEqual([false, 'true', 'OTel file (.json)']);
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    // an answer belongs to a test case, so it is passed over while none is open
+    press('ArrowUp');
+    expect(label()).toBe('Scorecard (.json)');
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(label()).toBe('Folder');
+    (document.activeElement as HTMLButtonElement).click();
+    expect(picked.at(-1)).toBe('folder');
+    expect([menu.hidden, document.activeElement]).toEqual([true, arrow]);
+    press('ArrowDown');
+    expect(menu.hidden).toBe(false);
+    press('Escape');
+    expect([menu.hidden, document.activeElement]).toEqual([true, arrow]);
+    arrow.click();
+    document.body.click();
+    expect(menu.hidden).toBe(true);
+
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    arrow.click();
+    press('End');
+    expect(label()).toBe('Answer (.json)');
+    app.dispose();
+  });
+
   it('puts a side pane away and brings it back, also when something is asked for that shows in it', async () => {
     const host = freshHost();
     const app = mountRootgarden(host, { backend: new SessionBackend() });

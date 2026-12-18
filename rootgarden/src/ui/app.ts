@@ -14,6 +14,7 @@ import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
 import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
+import { createSplitButton } from './split-button.ts';
 import { BackendError, createDefaultBackend, type GardenBackend, type OpenSink } from './worker-client.ts';
 
 /** The height of a row of the list in rem, as `.rg-trace-row` has it: it follows the size of text the reader has chosen. */
@@ -175,20 +176,12 @@ export function mountRootgarden(
   bundleInput.tabIndex = -1;
   bundleInput.setAttribute('aria-hidden', 'true');
 
-  const openBundleBtn = el('button', 'rp-btn', 'Open bundle (.zip)');
-  openBundleBtn.type = 'button';
-  openBundleBtn.addEventListener('click', () => bundleInput.click());
-
   const folderInput = el('input', 'rg-visually-hidden');
   folderInput.type = 'file';
   folderInput.multiple = true;
   folderInput.setAttribute('webkitdirectory', '');
   folderInput.tabIndex = -1;
   folderInput.setAttribute('aria-hidden', 'true');
-  const openFolderBtn = el('button', 'rp-btn', 'Open folder');
-  openFolderBtn.type = 'button';
-  openFolderBtn.addEventListener('click', () => folderInput.click());
-
   const cardInput = el('input', 'rg-visually-hidden');
   cardInput.type = 'file';
   cardInput.accept = '.json,application/json';
@@ -201,20 +194,11 @@ export function mountRootgarden(
   tracesInput.tabIndex = -1;
   tracesInput.setAttribute('aria-hidden', 'true');
 
-  const openTracesBtn = el('button', 'rp-btn-primary', 'Open OTel file (.json)');
-  openTracesBtn.type = 'button';
-  openTracesBtn.addEventListener('click', () => tracesInput.click());
-
   const answerInput = el('input', 'rg-visually-hidden');
   answerInput.type = 'file';
   answerInput.accept = '.json,application/json';
   answerInput.tabIndex = -1;
   answerInput.setAttribute('aria-hidden', 'true');
-
-  const openAnswerBtn = el('button', 'rp-btn', 'Open answer (.json)');
-  openAnswerBtn.type = 'button';
-  openAnswerBtn.disabled = true;
-  openAnswerBtn.addEventListener('click', () => answerInput.click());
 
   const clearAnswerBtn = el('button', 'rp-btn', 'Clear answer');
   clearAnswerBtn.type = 'button';
@@ -230,8 +214,18 @@ export function mountRootgarden(
   const keyLabel = el('span', '', 'Show answer key');
   keySwitch.append(keyLed, keyLabel);
 
+  // everything that can be opened, behind one button
+  const opener = createSplitButton('Open ZIP', () => bundleInput.click(), 'Open something else', [
+    { label: 'OTel file (.json)', about: 'Your own traces, logs or metrics', run: () => tracesInput.click() },
+    { label: 'Folder', about: "Many test cases, with a tool's answers", run: () => folderInput.click() },
+    { label: 'Scorecard (.json)', about: 'How a tool did on many test cases', run: () => cardInput.click() },
+    { label: 'Answer (.json)', about: 'What a tool says about the open test case', run: () => answerInput.click() },
+  ]);
+  const openAnswerItem = opener.items[3]!;
+  openAnswerItem.disabled = true;
+
   // the inputs that came later stand last, so that the place of the others stays
-  toolbar.append(openTracesBtn, bundleInput, openBundleBtn, openFolderBtn, tracesInput, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
+  toolbar.append(opener.root, bundleInput, tracesInput, answerInput, clearAnswerBtn, keySwitch, folderInput, cardInput);
 
   const info = createInfoIcons();
   const aboutBtn = el('button', 'rp-btn', 'About');
@@ -641,8 +635,8 @@ export function mountRootgarden(
       ? ' A blind test case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
       : ' A file on its own: there is no answer key to it, and nothing that tells whether it has been changed.';
     keySwitch.hidden = noKey;
-    openAnswerBtn.hidden = loose;
-    openAnswerBtn.disabled = bundle === null || loose || contentArea.hidden;
+    openAnswerItem.hidden = loose;
+    openAnswerItem.disabled = bundle === null || loose || contentArea.hidden;
     tabButtons.get('key')!.hidden = noKey;
     tabButtons.get('answer')!.hidden = loose;
     tabButtons.get('signals')!.hidden = !bundle?.signals;
@@ -2116,6 +2110,7 @@ export function mountRootgarden(
     showAbout,
     dispose: () => {
       info.dispose();
+      opener.dispose();
       resizeWatch?.disconnect();
       backend.dispose();
     },

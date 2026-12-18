@@ -134,7 +134,7 @@ parts:
         title: See how it did
         paragraphs:
           - >
-            Score the answers with the command below. Then press Open folder here, and choose the folder test.
+            Score the answers with the command below. Then press the arrow beside Open ZIP, and open the folder test.
           - >
             You see what the tool found, what it missed, and when it blamed somebody for nothing. Click a test case to
             see why. That is the list to take to the people who make the tool.

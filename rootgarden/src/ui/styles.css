@@ -1854,3 +1854,82 @@ select.rg-field:first-child {
   padding: 6px 0;
   color: var(--rp-ink);
 }
+
+/* One button for everything that can be opened: the most common at once, the others behind the arrow */
+.rg-split {
+  position: relative;
+  display: inline-flex;
+}
+
+.rg-split-main {
+  border-radius: 4px 0 0 4px;
+}
+
+.rg-split-arrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.35), var(--rp-key-raised-dark);
+}
+
+.rg-split-arrow svg {
+  width: 0.75rem;
+  height: 0.5rem;
+}
+
+.rg-split-menu {
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 5px);
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  padding: 4px;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-border-dark);
+  border-radius: 6px;
+  box-shadow: var(--rp-elev-popover);
+}
+
+.rg-split-item {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--rp-ink);
+  font-family: var(--rp-font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rg-split-label {
+  display: block;
+  font-size: var(--rg-control);
+  font-weight: 600;
+}
+
+.rg-split-about {
+  display: block;
+  font-size: var(--rg-dense);
+  color: var(--rp-ink-muted);
+}
+
+.rg-split-item:hover:not(:disabled),
+.rg-split-item:focus-visible {
+  background: var(--rg-active);
+  color: #ffffff;
+}
+
+.rg-split-item:hover:not(:disabled) .rg-split-about,
+.rg-split-item:focus-visible .rg-split-about {
+  color: #d6dcd9;
+}
+
+.rg-split-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
