@@ -290,7 +290,7 @@ try {
     }
     if (at < 7) await guide.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('tabpanel', { name: 'Answer' }).getByText('The tool blames the dose capacity agent').waitFor({ timeout: 5000 });
+  await page.getByRole('tabpanel', { name: "Tool's answer" }).getByText('The tool blames the dose capacity agent').waitFor({ timeout: 5000 });
   if (await page.locator('.rg-banner').isVisible()) fail('a technical message stands over the example');
   if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
   await guide.getByRole('button', { name: 'Test your own tools' }).click();
@@ -302,7 +302,7 @@ try {
   // every tab can be pressed also where three panes only just fit
   const size = page.viewportSize();
   await page.setViewportSize({ width: 1230, height: 800 });
-  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  for (const tab of ['Answer key', "Tool's answer", 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
   await page.setViewportSize(size);
 
   // the waterfall takes the room of the panes that are put away, and gives it back
@@ -322,7 +322,7 @@ try {
   await chosenRow.waitFor({ timeout: 5000 });
   // every tab can be pressed there, and so can the buttons of About and Help
   await page.getByRole('button', { name: 'Details', exact: true }).click();
-  for (const tab of ['Key', 'Answer', 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
+  for (const tab of ['Answer key', "Tool's answer", 'Signals', 'Files', 'Span']) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 5000 });
   for (const [name, out] of [['About', 'Start'], ['Help', 'Close']]) {
     await page.getByRole('button', { name, exact: true }).click();
     await dialog.getByRole('button', { name: out, exact: true }).click({ timeout: 5000 });

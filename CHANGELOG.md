@@ -17,6 +17,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Formats and rules
 
+- **Rootgarden compares a bundle with its twin.** Under *Answer key*, and on each changed step, what happened stands beside what
+  would have happened without the fault. `ground-truth.json` reads as an account in plain words, with all its fields beside it. The
+  tabs are now *Answer key* and *Tool's answer*.
 - **A bundle may hold `twin/` and `exports/`** (`schema/bundle-format.md`). Rootplant has always written them, for a counterfactual
   twin and for traces in other formats, while the format said a bundle has no folders: such a bundle passed `rootlab validate` and
   was refused by `prepare`, `score` and Rootgarden. The format now names exactly the files that these two folders may hold, and

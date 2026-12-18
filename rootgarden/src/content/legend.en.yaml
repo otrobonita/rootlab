@@ -32,6 +32,7 @@ groups:
       - { badge: a wrong value came in, look: hop, means: "This step read a wrong value from somewhere else." }
       - { badge: wrong outcome, look: symptom, means: "Where the harm can be seen, which is not where it began." }
       - { badge: false lead, look: decoy, means: "It looks guilty, and did no harm." }
+      - { badge: changed, look: plain, means: "Something here differs from the run without the fault, and no other mark says so." }
       - { bar: is-cause, means: "The step where the wrong value began, or came in." }
       - { bar: is-decoy, means: "A false lead." }
 

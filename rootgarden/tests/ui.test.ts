@@ -103,7 +103,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await new Promise((r) => setTimeout(r, 10));
     expect(keyPanel.hidden).toBe(false);
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Answer key');
 
     const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.closest('details')?.textContent?.startsWith('False leads'))!;
     jump.focus();
@@ -125,7 +125,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     // the tabs answer to the arrow keys
     const tabs = host.querySelector<HTMLElement>('[role="tablist"]')!;
     tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Answer key');
   });
 
   it('RG-011: follows a span link from a flow span to shared state, and follows back-links to the reader flow', async () => {

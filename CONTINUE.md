@@ -65,3 +65,14 @@ guess is right (`cause`, or `nothing_right` when there is nothing to find) and h
 - The example tells the answer as it goes. The clock needs a test case that the reader has not seen, so decide which one.
 - What happens when the reader gives up and shows the key: the clock stops, and says so kindly.
 - Nothing is sent or compared with others. A time that is kept in the browser has to be listed in `rootgarden/SECURITY.md`.
+
+## Wrap up Rootgarden 0.2
+
+Written on 2026-12-18, for the release that the owner calls when it is ready ([next-steps.md](specs/next-steps.md)).
+
+1. Merge the branch with the answer key into `main`, and check that both sites show the new serial in About.
+2. On the owner's machine: `npm run verify` in `rootgarden`, and `npm run bench` on the reference machine.
+3. A first-time reader goes through the example (RG-ACC-009), and a person drags a real folder onto the start page.
+4. Finish the release notes. The tag is `v2.4.0`, and not `v0.2.0`: a tag releases all of Rootlab.
+5. Attach `rootplant.mjs` and `SHA256SUMS` to the GitHub release: the `/cli` links of the Rootplant site point at the latest one.
+6. Publish `rootlab` 2.4.0 to npm. Version 2.3.0 refuses a bundle with a twin, and lacks fixes that the help relies on.

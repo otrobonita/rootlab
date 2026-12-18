@@ -28,7 +28,7 @@ const KNOWN_FILES: Record<string, FileDescriptor> = {
   'ground-truth.json': {
     order: 2,
     required: true,
-    purpose: 'The answer key',
+    purpose: 'The ground truth: the answer key of this test case',
     schema: 'ground-truth.schema.json',
   },
   'scenario.yaml': {

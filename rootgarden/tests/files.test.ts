@@ -184,6 +184,11 @@ describe('the files of a bundle (RG-006, RG-ACC-006)', () => {
     button('Files')!.click();
     button('More… ground-truth.json')!.click();
     await settle();
+    // the ground truth reads as what happened, and its fields are beside that
+    expect(panel().textContent).toContain('What really happened');
+    expect(panel().querySelector('.rg-field-name')).toBeNull();
+    button('All fields')!.click();
+    await settle();
     expect(panel().textContent).toContain('fault_type');
     await app.setKeyVisible(false);
     expect(panel().textContent).not.toContain('fault_type');
