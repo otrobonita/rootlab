@@ -1933,3 +1933,56 @@ select.rg-field:first-child {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* The name of the app leads to the start page */
+.rg-home {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.rg-home:hover {
+  color: var(--rg-active);
+}
+
+.rg-empty-drop .rg-return {
+  display: block;
+  margin: 0 auto 20px;
+}
+
+.rg-empty-drop .rg-return[hidden] {
+  display: none;
+}
+
+.rg-empty-drop .rg-empty-note:last-child {
+  margin-top: 18px;
+}
+
+/* While a file is held over the page it says what can be dropped, wherever the reader is in the app */
+.rg-drop-here {
+  display: none;
+}
+
+.rp-chassis.is-drag-over .rg-drop-here {
+  position: absolute;
+  z-index: 90;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 20px;
+  border: 3px dashed var(--rg-active);
+  border-radius: 8px;
+  background: rgb(251 250 246 / 0.92);
+  font-size: 1.4rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}

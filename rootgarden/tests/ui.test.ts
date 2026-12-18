@@ -281,9 +281,12 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect([menu.hidden, arrow.getAttribute('aria-expanded'), label()]).toEqual([false, 'true', 'OTel file (.json)']);
     expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
     // an answer belongs to a test case, so it is passed over while none is open
-    press('ArrowUp');
+    press('ArrowDown');
+    press('ArrowDown');
     expect(label()).toBe('Scorecard (.json)');
     press('ArrowDown');
+    expect(label()).toBe('The example');
+    press('Home');
     press('ArrowDown');
     expect(label()).toBe('Folder');
     (document.activeElement as HTMLButtonElement).click();
@@ -300,7 +303,38 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
     arrow.click();
     press('End');
+    expect(label()).toBe('Start page');
+    press('ArrowUp');
+    press('ArrowUp');
     expect(label()).toBe('Answer (.json)');
+    app.dispose();
+  });
+
+  it('leads from the name to the start page, where what was open waits', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    const start = host.querySelector<HTMLElement>('.rg-empty-drop')!;
+    const home = host.querySelector<HTMLButtonElement>('h1 button')!;
+    const back = host.querySelector<HTMLButtonElement>('.rg-return')!;
+    const keySwitch = host.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    home.click();
+    expect([start.hidden, back.hidden]).toEqual([false, true]);
+
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    await app.setKeyVisible(true);
+    const before = host.querySelector('.rg-workspace')!.innerHTML;
+    home.click();
+    expect([start.hidden, back.hidden, keySwitch.disabled, document.activeElement]).toEqual([false, false, true, back]);
+    expect(host.querySelector('.rg-banner a')!.textContent).toBe('Rootplant');
+    expect((await axe.run(host, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations).toEqual([]);
+    back.click();
+    expect([start.hidden, keySwitch.disabled, keySwitch.getAttribute('aria-checked')]).toEqual([true, false, 'true']);
+    expect(host.querySelector('.rg-workspace')!.innerHTML).toBe(before);
+
+    // something else is opened from there
+    home.click();
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    expect([start.hidden, keySwitch.getAttribute('aria-checked')]).toEqual([true, 'false']);
     app.dispose();
   });
 

@@ -325,6 +325,28 @@ try {
   await page.setViewportSize(wide);
   await chosenRow.waitFor({ timeout: 5000 });
 
+  // the name leads to the start and back, and a file is opened as what it is wherever it is dropped
+  await page.getByRole('heading', { name: 'Rootgarden' }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Back to what you had open' }).click();
+  await chosenRow.waitFor({ timeout: 5000 });
+  const drop = (fileName, text) =>
+    page.evaluate(([n, t]) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([t], n));
+      for (const type of ['dragover', 'drop']) {
+        document.querySelector('.rg-workspace').dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+        if (type === 'dragover' && document.querySelector('.rg-drop-here').offsetParent === null) throw new Error('nothing says what can be dropped');
+      }
+    }, [fileName, text]);
+  await drop('any-name.json', JSON.stringify({ answer_version: '0.1' }));
+  await page.getByRole('alert').filter({ hasText: 'Answer refused' }).waitFor({ timeout: 5000 });
+  const own = { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), name: 'GET /', startTimeUnixNano: '1790000000000000000', endTimeUnixNano: '1790000000040000000' };
+  await drop('any-name.json', JSON.stringify({ resourceSpans: [{ resource: {}, scopeSpans: [{ spans: [own] }] }] }, null, 2));
+  await page.getByText('Opened any-name.json: 1 trace.').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Open something else' }).click();
+  await page.getByRole('menuitem', { name: 'The example' }).click();
+  await guide.getByText('Step 1 of 6').waitFor({ timeout: 15000 });
+
   // RG-006: a file of the bundle, with the text of its schema
   await page.getByRole('tab', { name: 'Files' }).click();
   await page.getByRole('button', { name: 'More… manifest.json' }).click();

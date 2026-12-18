@@ -150,6 +150,8 @@ export function mountRootgarden(
   let selectedTraceId: string | null = null;
   let selectedSpanId: string | null = null;
   let navHistory: NavTarget[] = [];
+  /** The list of test cases showed, and no single one, when the reader went to the start page. */
+  let fromCases = false;
   /** The file of the bundle that the Files tab shows, or none for the list of them. */
   let fileShown: string | null = null;
 
@@ -163,7 +165,13 @@ export function mountRootgarden(
   // Top hardware bar
   const topbar = el('header', 'rp-topbar');
   const brand = el('div', 'rg-brand');
-  const h1 = el('h1', 'rp-wordmark', 'Rootgarden');
+  const h1 = el('h1', 'rp-wordmark');
+  // the name leads to the start, as on most pages
+  const homeBtn = el('button', 'rg-home', 'Rootgarden');
+  homeBtn.type = 'button';
+  homeBtn.title = 'To the start page';
+  homeBtn.addEventListener('click', () => showStart());
+  h1.append(homeBtn);
   // the version stands in About: here it would be one more thing to wonder about
   const subtitle = el('span', 'rg-subtitle', 'Trace & Bundle Viewer');
   brand.append(h1, subtitle);
@@ -220,6 +228,8 @@ export function mountRootgarden(
     { label: 'Folder', about: "Many test cases, with a tool's answers", run: () => folderInput.click() },
     { label: 'Scorecard (.json)', about: 'How a tool did on many test cases', run: () => cardInput.click() },
     { label: 'Answer (.json)', about: 'What a tool says about the open test case', run: () => answerInput.click() },
+    { label: 'The example', about: 'Find a root cause, step by step', run: () => void openExample() },
+    { label: 'Start page', about: 'Drop any file there, or choose one', run: () => showStart() },
   ]);
   const openAnswerItem = opener.items[3]!;
   openAnswerItem.disabled = true;
@@ -243,7 +253,8 @@ export function mountRootgarden(
   // Status / error banner
   // the open standard first: a reader may come with a file of their own
   const banner = el('div', 'rg-banner');
-  banner.append(...ownText('Open your own OpenTelemetry file (OTel, .json) with traces, logs or metrics. Or open a bundle from Rootplant: a test case with a known answer.'));
+  const INTRO = 'Open your own OpenTelemetry file (OTel, .json) with traces, logs or metrics. Or open a bundle from Rootplant: a test case with a known answer.';
+  banner.append(...ownText(INTRO));
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
 
@@ -264,7 +275,8 @@ export function mountRootgarden(
   const emptyDrop = el('section', 'rg-empty-drop');
   emptyDrop.setAttribute('aria-label', 'Open a file');
   const emptyHead = el('div', 'rg-empty-head');
-  emptyHead.append(el('h2', 'rg-empty-title', 'Nothing open yet'), info.section('open'));
+  const emptyTitle = el('h2', 'rg-empty-title', 'Nothing open yet');
+  emptyHead.append(emptyTitle, info.section('open'));
   const emptyNote = el(
     'p',
     'rg-empty-note',
@@ -285,7 +297,13 @@ export function mountRootgarden(
   const emptyCardBtn = el('button', 'rp-btn', 'Choose scorecard (.json)');
   emptyCardBtn.type = 'button';
   emptyCardBtn.addEventListener('click', () => cardInput.click());
-  emptyDrop.append(emptyHead, emptyNote, exampleBtn, emptyTracesBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn);
+  // what was open waits while the reader is at the start
+  const returnBtn = el('button', 'rp-btn rg-return', '← Back to what you had open');
+  returnBtn.type = 'button';
+  returnBtn.hidden = true;
+  returnBtn.addEventListener('click', () => leaveStart());
+  const dropNote = el('p', 'rg-empty-note', 'Or drop a file or a folder anywhere on the page, now or later.');
+  emptyDrop.append(returnBtn, emptyHead, emptyNote, exampleBtn, emptyTracesBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, dropNote);
 
   // The cases of a folder, and the way back to them from one that is open
   const cases = createCasesView({
@@ -414,7 +432,7 @@ export function mountRootgarden(
 
   workspace.append(traceListSection, waterfallSection, inspector);
   contentArea.append(viewNav, workspace);
-  chassis.append(topbar, banner, tour.section, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea);
+  chassis.append(topbar, banner, tour.section, heldOutNote, unsealedNote, emptyDrop, cases.section, caseNav, contentArea, el('p', 'rg-drop-here', 'Drop it here: an OTel file, a ZIP, a folder, a scorecard or an answer'));
 
   function setInspectorTab(tab: InspectorTab): void {
     inspectorTab = tab;
@@ -1857,6 +1875,40 @@ export function mountRootgarden(
     }
   }
 
+  /** Goes to the start page. What is open stays so, and is one click away. */
+  function showStart(): void {
+    if (!emptyDrop.hidden) return;
+    tour.stop();
+    fromCases = contentArea.hidden;
+    emptyDrop.hidden = false;
+    contentArea.hidden = true;
+    cases.section.hidden = true;
+    clearAnswerBtn.hidden = true;
+    returnBtn.hidden = false;
+    emptyTitle.textContent = 'What do you want to open?';
+    renderCaseNav();
+    updateSealedUi();
+    updateKeySwitchUi();
+    setStatus('');
+    banner.replaceChildren(...ownText(INTRO));
+    returnBtn.focus();
+  }
+
+  function leaveStart(): void {
+    if (fromCases) {
+      showCases(true);
+      return;
+    }
+    emptyDrop.hidden = true;
+    contentArea.hidden = false;
+    clearAnswerBtn.hidden = !answer;
+    renderCaseNav();
+    updateSealedUi();
+    updateKeySwitchUi();
+    setStatus(keyVisible ? 'You are back. The answer key is shown.' : 'You are back where you were.');
+    homeBtn.focus();
+  }
+
   function showCases(focus: boolean): void {
     emptyDrop.hidden = true;
     contentArea.hidden = true;
@@ -2069,14 +2121,27 @@ export function mountRootgarden(
   const loadFolder = (name: string, files: SetFile[]): Promise<void> => showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
   const loadScorecard = (fileName: string, file: Uint8Array | Blob): Promise<void> => showFolder(() => backend.addCard(fileName, file), `Reading ${fileName} in Web Worker…`);
 
-  // Drag and drop on the chassis: a folder is a folder; .zip is a bundle; .jsonl and .otlp.json are traces; any other .json is an answer while a
-  // bundle is open, and traces while none is
+  /** Opens a file that was dropped as what it is. A .json says so itself: its name can be anything. */
+  async function openDropped(file: File): Promise<void> {
+    const name = file.name.toLowerCase();
+    if (!/\.jsonl?$/.test(name)) {
+      await openInto('bundle', file.name, file);
+      return;
+    }
+    const start = await file.slice(0, 64 * 1024).text();
+    if (start.includes('"scorecard_version"')) await loadScorecard(file.name, file);
+    else if (start.includes('"answer_version"')) await loadAnswerBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+    else await openInto('traces', file.name, file);
+  }
+
+  // Drag and drop on the chassis, wherever the reader is in the app
   chassis.addEventListener('dragover', (e) => {
     e.preventDefault();
     chassis.classList.add('is-drag-over');
   });
-  chassis.addEventListener('dragleave', () => {
-    chassis.classList.remove('is-drag-over');
+  chassis.addEventListener('dragleave', (e) => {
+    // moving on to something inside the page is not leaving it
+    if (!chassis.contains(e.relatedTarget as Node | null)) chassis.classList.remove('is-drag-over');
   });
   chassis.addEventListener('drop', (e) => {
     e.preventDefault();
@@ -2088,16 +2153,7 @@ export function mountRootgarden(
     }
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
-    const name = file.name.toLowerCase();
-    if (name === 'scorecard.json') {
-      void loadScorecard(file.name, file);
-    } else if (/\.(jsonl|otlp\.json)$/.test(name) || (name.endsWith('.json') && !bundle?.sealed)) {
-      void openInto('traces', file.name, file);
-    } else if (name.endsWith('.json')) {
-      void file.arrayBuffer().then((buf) => loadAnswerBytes(file.name, new Uint8Array(buf)));
-    } else {
-      void openInto('bundle', file.name, file);
-    }
+    void openDropped(file);
   });
 
   return {
