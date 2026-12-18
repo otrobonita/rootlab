@@ -42,3 +42,26 @@ times, and one is `9px`. Whole sentences are that small: `.rp-help-popover` (`0.
 
 **Done when** no sentence is under `1rem`, the tables and the panel look as compact as before, nothing is cut off at 390, 1440,
 2560 and 3840 pixels, and `npm run verify` passes in `rootplant/`.
+
+## Rootgarden: clock yourself
+
+**An idea of the owner, 2026-12-18**, for after the release of Rootgarden 0.2. It is a *could*, not a *should*: let a first-time
+reader try what is there before it is built.
+
+**The idea.** Rootgarden is also a training tool. On the start page a second button stands beside the example:
+
+```
+OPEN THE EXAMPLE  |  CLOCK YOURSELF
+```
+
+A clock starts when the reader begins, and stops when they find the root cause: "Found in 4 min 12 s, with 2 guesses."
+
+**What is there to build on.** A reader can already guess (`RG-022`). `guess()` in `rootgarden/src/ui/app.ts` knows the moment a
+guess is right (`cause`, or `nothing_right` when there is nothing to find) and how many guesses it took.
+
+**To think about.**
+
+- Only for those who ask for it. A clock that starts by itself puts pressure on the newcomers that the app wants to welcome.
+- The example tells the answer as it goes. The clock needs a test case that the reader has not seen, so decide which one.
+- What happens when the reader gives up and shows the key: the clock stops, and says so kindly.
+- Nothing is sent or compared with others. A time that is kept in the browser has to be listed in `rootgarden/SECURITY.md`.
