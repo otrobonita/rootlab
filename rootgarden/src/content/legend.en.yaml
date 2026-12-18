@@ -1,0 +1,63 @@
+# The legend: every mark that the app shows, as it looks, and what it means. One list for the waterfall and for Help.
+# `look` is the class of the badge; `bar` is the class of a bar in the waterfall. A number in a badge stands for any number.
+groups:
+  - id: seen
+    title: In the list and the waterfall
+    marks:
+      - { badge: flow, look: flow, means: "One trace that follows one thing from start to finish, such as one order." }
+      - { badge: shared state, look: shared, means: "A background job, such as a data update, that many traces read from." }
+      - { badge: err 1, look: error, means: "The number of steps in this trace that reported an error." }
+      - { badge: error, look: error, means: "This step reported an error. It is not always the cause." }
+      - { badge: log error, look: error, means: "A message of this step is an error." }
+      - { badge: log warning, look: decoy, means: "A message of this step is a warning." }
+      - { badge: 1↗, look: plain, means: "This step links to a step in another trace, such as a background job it read from." }
+      - { badge: 4↙, look: plain, means: "The number of steps in other traces that link to this one." }
+      - { bar: "", means: "How long the step took, and when. No error was reported." }
+      - { bar: is-error, means: "The step reported an error." }
+      - { bar: is-shared, means: "A step of a background job." }
+
+  - id: guess
+    title: Your own guess
+    marks:
+      - { badge: your guess, look: plain, means: "You have said that this is the root cause, and it was not." }
+      - { badge: you found it, look: found, means: "You said that this is the root cause, and you were right." }
+
+  - id: key
+    title: With the answer key shown
+    marks:
+      - { badge: hidden root cause, look: cause, means: "Where the fault began. The step reported no error, so nothing pointed at it." }
+      - { badge: root cause, look: cause, means: "Where the fault began." }
+      - { badge: harmed 1, look: hop, means: "Given a wrong value. The number says how far from the root cause, 1 being next to it." }
+      - { badge: harmed, look: hop, means: "A trace that ended wrong because of the fault." }
+      - { badge: a wrong value came in, look: hop, means: "This step read a wrong value from somewhere else." }
+      - { badge: wrong outcome, look: symptom, means: "Where the harm can be seen, which is not where it began." }
+      - { badge: false lead, look: decoy, means: "It looks guilty, and did no harm." }
+      - { bar: is-cause, means: "The step where the wrong value began, or came in." }
+      - { bar: is-decoy, means: "A false lead." }
+
+  - id: answer
+    title: On a tool's answer
+    marks:
+      - { badge: root cause, look: cause, means: "The tool named the right one." }
+      - { badge: right service, look: cause, means: "Close: the right place, but not the exact part." }
+      - { badge: harmed, look: hop, means: "It named a step that was harmed, and not where it began." }
+      - { badge: false lead, look: decoy, means: "It fell for something that looks guilty." }
+      - { badge: not involved, look: plain, means: "It named something that had no part in the fault." }
+      - { badge: false alarm, look: error, means: "There was nothing to find, and it named something anyway." }
+
+  - id: cases
+    title: In the list of test cases
+    marks:
+      - { badge: found first, look: flow, means: "The tool named the root cause first." }
+      - { badge: found at rank 2, look: plain, means: "The root cause was on its list, but not first." }
+      - { badge: missed, look: decoy, means: "The root cause was not on its list." }
+      - { badge: misled, look: decoy, means: "Its first suspect was a false lead." }
+      - { badge: "right: nothing to find", look: flow, means: "There was nothing to find, and the tool said so." }
+      - { badge: false alarm, look: error, means: "There was nothing to find, and it named something anyway." }
+      - { badge: error, look: error, means: "The tool failed, or answered about something else." }
+
+  - id: other
+    title: Elsewhere
+    marks:
+      - { badge: required, look: plain, means: "A file that every bundle must have." }
+      - { badge: info, look: plain, means: "A message of a step, for information only." }

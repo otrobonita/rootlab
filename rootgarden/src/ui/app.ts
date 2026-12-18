@@ -14,6 +14,7 @@ import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } fr
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
+import { legendList } from './legend.ts';
 import { guessCard, renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
 import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
@@ -449,6 +450,14 @@ export function mountRootgarden(
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
   traceHeader.append(traceTitle, info.section('traces'));
+  // the legend stands under the waterfall, where it can be read beside what it explains; it stays open or shut as it was left
+  const legend = el('details', 'rg-legend');
+  const legendBody = el('div', 'rg-legend-body');
+  legend.append(el('summary', '', 'Legend'), legendBody);
+  // a region that scrolls must be reachable by the keyboard
+  legendBody.tabIndex = 0;
+  legendBody.setAttribute('role', 'region');
+  legendBody.setAttribute('aria-label', 'Legend');
   const sideTraces = createSidePane(traceListSection, traceHeader, 'traces', 'left', (open) => workspace.classList.toggle('no-traces', !open));
 
   const filterBar = el('div', 'rg-filter-bar');
@@ -1254,6 +1263,9 @@ export function mountRootgarden(
       bay.append(row);
     }
     waterfallSection.append(bay);
+    // only what can be on the screen now: nothing of the key's marks while it is hidden
+    legendBody.replaceChildren(...legendList([...(bundle?.sealed && keyVisible ? (['key'] as const) : []), 'seen', ...(bundle?.sealed && !keyVisible ? (['guess'] as const) : [])], 'h4'));
+    waterfallSection.append(legend);
 
   }
 

@@ -5,6 +5,7 @@
 import { parse } from 'yaml';
 import guideYaml from './guide.en.yaml?raw';
 import helpYaml from './help.en.yaml?raw';
+import legendYaml from './legend.en.yaml?raw';
 
 export interface SectionHelp {
   title: string;
@@ -29,6 +30,17 @@ export type SectionId = 'open' | 'traces' | 'waterfall' | 'span' | 'key' | 'answ
 export const SECTION_HELP: Readonly<Record<SectionId, SectionHelp>> = Object.fromEntries(
   Object.entries(parse(helpYaml) as Record<SectionId, SectionHelp>).map(([id, { title, body }]) => [id, { title, body: body.trim() }]),
 ) as Record<SectionId, SectionHelp>;
+
+/** A mark the app shows, a badge or a bar of the waterfall, and what it means. */
+export type Mark = { means: string } & ({ badge: string; look: string } | { bar: string });
+
+export interface MarkGroup {
+  id: 'seen' | 'guess' | 'key' | 'answer' | 'cases' | 'other';
+  title: string;
+  marks: Mark[];
+}
+
+export const LEGEND: readonly MarkGroup[] = (parse(legendYaml) as { groups: MarkGroup[] }).groups;
 
 /** The first part is also the guide through the example. */
 export const GUIDE: readonly GuidePart[] = (parse(guideYaml) as { parts: GuidePart[] }).parts.map((part) => ({

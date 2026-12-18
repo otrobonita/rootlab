@@ -2212,3 +2212,59 @@ select.rg-field:first-child {
   margin: 0 0 10px;
   font-weight: 600;
 }
+
+/* The legend: each mark beside what it means */
+.rg-legend {
+  flex: none;
+  max-height: 45%;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.rg-legend > summary {
+  cursor: pointer;
+  color: var(--rg-active);
+  font-weight: 600;
+}
+
+.rg-legend-body {
+  overflow-y: auto;
+  max-height: 32vh;
+  padding: 4px 2px;
+}
+
+.rg-marks-title {
+  margin: 10px 0 6px;
+  font-size: var(--rg-control);
+}
+
+.rg-marks {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: center;
+  margin: 0;
+  font-size: var(--rg-control);
+}
+
+.rg-marks dt {
+  justify-self: start;
+}
+
+.rg-marks dd {
+  margin: 0;
+}
+
+.rg-swatch {
+  display: block;
+  width: 3rem;
+  height: 1rem;
+  background: var(--rp-crt-bg);
+  border-radius: 3px;
+}
+
+.rg-toc-legend {
+  margin: 12px 0 0;
+  font-weight: 600;
+}

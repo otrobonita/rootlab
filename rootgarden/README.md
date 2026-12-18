@@ -77,6 +77,10 @@ The key is told as a story: the root cause in a sentence, what it wrote and what
 | false lead | a decoy |
 | not involved | other |
 
+### The legend
+
+**Legend**, under the waterfall, shows each mark and bar as it looks, with what it means; Help has the same for every part of the app (`src/content/legend.en.yaml`, `RG-023`). `tests/legend.test.ts` fails when the app shows a mark that the legend does not name.
+
 ### The size of text
 
 Text follows what it is for, by four sizes at the top of `src/ui/styles.css`: sentences at `1rem`, buttons and fields a little smaller, values in tables and badges at `0.8125rem`, and the list of traces and the waterfall at `0.75rem`, because the overview is worth more there than each line. Nothing is smaller, and `npm run check` (rule `readable-text`) refuses it. `1rem` is what the reader has chosen in the browser, and it grows on a window of 2,200 pixels and more.
