@@ -40,6 +40,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **Rootgarden opens more OpenTelemetry files of your own.** It read one request on each line only. Now it also takes one JSON value
   over many lines, a list of requests, a file with a byte order mark, and times written as numbers. What it says of itself starts
   with the open standard, and then the bundles of Rootplant. A bundle is read as strictly as before.
+- **Rootgarden says "trace" and "test case", and never only "case".** A trace is what happened to one order or request; a test case
+  is a whole bundle. The help and the descriptions in the schemas used one word for both. The arrows in the waterfall are
+  explained.
 - **Fixed: the list of traces in Rootgarden stays where it is** after a jump to a trace far down, and when its pane comes back on
   a small screen. It could run to its end, or turn up empty.
 - **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand

@@ -101,11 +101,11 @@ export function createCasesView(hooks: CasesHooks): CasesView {
   const totals = el('dl', 'rg-totals');
   const filterBar = el('div', 'rg-filter-bar');
   filterBar.setAttribute('role', 'group');
-  filterBar.setAttribute('aria-label', 'Show cases');
+  filterBar.setAttribute('aria-label', 'Show test cases');
   const scroller = el('div', 'rg-table-wrap rg-case-list');
   scroller.tabIndex = 0;
   scroller.setAttribute('role', 'region');
-  scroller.setAttribute('aria-label', 'Cases');
+  scroller.setAttribute('aria-label', 'Test cases');
   const header = el('div', 'rp-section-header');
   header.append(title, hooks.icon('cases'));
   const cardHead = el('div', 'rg-card-head');
@@ -140,11 +140,11 @@ export function createCasesView(hooks: CasesHooks): CasesView {
     const pc = (x: number) => `${(x * 100).toFixed(1)} %`;
     type Share = typeof w.ac_at_1;
     // a share always with its count and its interval (RF-010)
-    const share = (s: Share): string => (s === null ? 'no case' : `${pc(s.share)} · ${s.count}/${s.total} · ${pc(s.wilson_95[0])} to ${pc(s.wilson_95[1])}`);
+    const share = (s: Share): string => (s === null ? 'no test case' : `${pc(s.share)} · ${s.count}/${s.total} · ${pc(s.wilson_95[0])} to ${pc(s.wilson_95[1])}`);
     const figures: Array<[string, string]> = [
       ['AC@1', share(w.ac_at_1)],
       ['AC@3', share(w.ac_at_3)],
-      ['MRR', w.mrr === null ? 'no case' : w.mrr.toFixed(3)],
+      ['MRR', w.mrr === null ? 'no test case' : w.mrr.toFixed(3)],
       ['Misled', share(w.misled)],
       ['On the path', share(w.on_the_path)],
       ['Nothing found', share(w.nothing_found)],
@@ -192,13 +192,13 @@ export function createCasesView(hooks: CasesHooks): CasesView {
     shown = current.cases.flatMap((c, at) => (!keeps || (c.verdict && keeps(c.verdict)) ? [at] : []));
     if (shown.length === 0) {
       const card = current.card === null ? null : current.cards[current.card]!;
-      scroller.append(el('p', 'rg-muted', card?.heldOut ? 'A held-out scorecard holds totals only: there is no case to open.' : 'There is no case to show.'));
+      scroller.append(el('p', 'rg-muted', card?.heldOut ? 'A held-out scorecard holds totals only: there is no test case to open.' : 'There is no test case to show.'));
       return;
     }
     const hasVerdict = current.cases.some((c) => c.verdict);
     const table = el('table', 'rg-table');
     const head = el('tr');
-    for (const name of ['Case', ...(hasVerdict ? ['Result', 'First suspect', 'Rank', 'Service rank'] : []), 'Files']) {
+    for (const name of ['Test case', ...(hasVerdict ? ['Result', 'First suspect', 'Rank', 'Service rank'] : []), 'Files']) {
       const th = el('th', '', name);
       th.scope = 'col';
       head.append(th);
@@ -261,10 +261,10 @@ export function createCasesView(hooks: CasesHooks): CasesView {
       title.textContent = next.name.length > 120 ? `${next.name.slice(0, 119)}…` : next.name;
       about.textContent = card
         ? `${card.tool}${card.adapter ? ` through ${card.adapter}` : ''}, scored by ${card.scorer}, rules ${card.scoringVersion}${card.set ? `, on the set ${card.set}` : ''}.`
-        : `${next.cases.length} ${next.kind === 'blind' ? 'blind cases: the telemetry a tool was given, with no answer key' : 'bundles, each with its answer key hidden'}.`;
+        : `${next.cases.length} ${next.kind === 'blind' ? 'blind test cases: the telemetry a tool was given, with no answer key' : 'bundles, each with its answer key hidden'}.`;
       notes.replaceChildren(...next.notes.map((n) => el('li', '', n)));
       notes.hidden = next.notes.length === 0;
-      cardSelect.replaceChildren(option('', 'none: every case of the folder'), ...next.cards.map((c, i) => option(String(i), `${c.tool} · ${c.label}`)));
+      cardSelect.replaceChildren(option('', 'none: every test case of the folder'), ...next.cards.map((c, i) => option(String(i), `${c.tool} · ${c.label}`)));
       cardSelect.value = next.card === null ? '' : String(next.card);
       cardField.hidden = next.cards.length === 0;
       toolSelect.replaceChildren(option('', 'no tool'), ...next.tools.map((t, i) => option(String(i), t.label)));
@@ -282,7 +282,7 @@ export function createCasesView(hooks: CasesHooks): CasesView {
       renderRows();
     },
     beside: (at, step) => shown[shown.indexOf(at) + step] ?? null,
-    place: (at) => `Case ${shown.indexOf(at) + 1} of ${shown.length}`,
+    place: (at) => `Test case ${shown.indexOf(at) + 1} of ${shown.length}`,
     tool: () => tool,
     focus(at) {
       const line = at === null ? -1 : shown.indexOf(at);

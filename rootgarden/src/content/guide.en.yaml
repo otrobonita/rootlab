@@ -56,24 +56,25 @@ parts:
         title: You found it. Would your tools?
         paragraphs:
           - >
-            A simple program got the same case. See its answer under Answer: it blames the agent that only calculated with
-            the wrong number. The real cause is third on its list.
+            A simple program got the same test case. See its answer under Answer: it blames the agent that only
+            calculated with the wrong number. The real cause is third on its list.
           - >
-            So how would your monitoring tool do? Or your AI assistant? You can test them on cases like this one, where the
-            answer is known.
+            So how would your monitoring tool do? Or your AI assistant? You can try them on test cases like this one,
+            where the answer is known.
 
   - title: Test the tools you already use
     sections:
       - id: quick_test
-        title: "The quick test: one case, nothing to install"
+        title: "The quick test: one test case, nothing to install"
         paragraphs:
           - >
-            Make a case at rootplant.vercel.app: pick a scenario, press Generate dataset, then Download dataset. Unzip it.
+            Make a test case at rootplant.vercel.app: pick a scenario, press Generate dataset, then Download dataset.
+            Unzip it.
           - >
-            Give your tool only the file traces.otlp.json. The files ground-truth.json and scenario.yaml tell the answer.
-            Ask the question below. Then open the ZIP here, press Show answer key, and compare.
+            Give your tool only the file traces.otlp.json. The files ground-truth.json and scenario.yaml tell the
+            answer. Ask the question below. Then open the ZIP here, press Show answer key, and compare.
         commands:
-          - Some cases in these traces end with the wrong decision.
+          - Some of these traces end with the wrong decision.
           - Which agent or tool is the root cause, and which step shows it?
           - Name your suspects, the most likely first.
 
@@ -81,10 +82,11 @@ parts:
         title: In the monitoring tool you use
         paragraphs:
           - >
-            Most monitoring tools take in OpenTelemetry, often through a program called a Collector, which can read the
-            file. Use a test environment, so that nobody is called in at night.
+            Most monitoring tools take in OpenTelemetry, often through a program called a Collector, which can read
+            the file. Use a test environment, so that nobody is called in at night.
           - >
-            Many tools throw away old data. The command below makes a case that ends now. It needs Node.js 22.12 or later.
+            Many tools throw away old data. The command below makes a test case that ends now. It needs Node.js 22.12
+            or later.
         commands:
           - npx rootlab generate --template healthcare --fault tool_timeout --time-anchor now --unpack --out mycase
 
@@ -94,16 +96,16 @@ parts:
           - >
             The command below gives the assistant Rootlab's tools, but only those that cannot show it the answer.
           - >
-            Then make a blind folder, as in the next section, and start the assistant in a folder with nothing else in it.
-            Ask it to find the root cause of each case and to write its answers as files.
+            Then make a blind folder, as in the next section, and start the assistant in a folder with nothing else in
+            it. Ask it to find the root cause of each test case and to write its answers as files.
         commands:
           - claude mcp add rootlab -- npx -y rootlab mcp --tools prepare,validate,schema,list
 
       - id: many_cases
-        title: Many cases, and a score
+        title: Many test cases, and a score
         paragraphs:
           - >
-            One case can be luck. These commands make eight cases, two of them with nothing to find, and then a blind
+            One test case can be luck. These commands make eight, two of them with nothing to find, and then a blind
             folder without the answers. Give your tool the blind folder only.
         commands:
           - npx rootlab suite --templates healthcare --faults tool_timeout,stale_cache,poisoned_data --seeds 1,2 --sizes 200 --negatives inert --names opaque --out test/bundles
@@ -113,9 +115,9 @@ parts:
         title: How a tool writes its answer
         paragraphs:
           - >
-            The tool writes one small file for each case, and you put them in test/answers. The id and the outcome stand in
-            the file query.json of the case. If it found nothing, the status is "nothing_found", and the list of suspects is
-            empty.
+            The tool writes one small file for each test case, and you put them in test/answers. The id and the
+            outcome stand in its file query.json. If the tool found nothing, the status is "nothing_found", and the
+            list of suspects is empty.
         commands:
           - "{"
           - '  "answer_version": "0.1",'
@@ -134,8 +136,8 @@ parts:
           - >
             Score the answers with the command below. Then press Open folder here, and choose the folder test.
           - >
-            You see what the tool found, what it missed, and when it blamed somebody for nothing. Click a case to see why.
-            That is the list to take to the people who make the tool.
+            You see what the tool found, what it missed, and when it blamed somebody for nothing. Click a test case to
+            see why. That is the list to take to the people who make the tool.
         commands:
           - npx rootlab score --bundles test/bundles --answers test/answers --out test/card
 
@@ -145,20 +147,21 @@ parts:
         title: Trace, span and span link
         paragraphs:
           - >
-            A trace is one case from start to finish, such as one order. A span is one step in it.
+            A trace is everything that happened to one order, or one request, from start to finish. A span is one step
+            in it.
           - >
-            Some steps read what many cases share, such as a list of medicines. A background job updates that list. A span
-            link leads from the step to the job. Follow it when the wrong value came from outside the case.
+            Some steps read what many traces share, such as a list of medicines. A background job updates that list, and a
+            span link leads there. Follow it when the wrong value came from outside the trace.
 
       - id: bundle
         title: What a bundle is, and why it is a ZIP file
         paragraphs:
           - >
-            A bundle is one test case in one file. It holds what a system of AI agents wrote down while it worked, and the
-            answer: what was broken on purpose.
+            A bundle is one test case in one file. It holds the traces of a system of AI agents, often hundreds of
+            them, and the answer: what was broken on purpose.
           - >
-            As a ZIP file, everything stays together and can be checked. If a single character has been changed, Rootgarden
-            refuses to open it.
+            As a ZIP file, everything stays together and can be checked. If a single character has been changed,
+            Rootgarden refuses to open it.
 
       - id: files_always
         title: The four files in every bundle
@@ -170,7 +173,7 @@ parts:
           - >
             ground-truth.json is the answer key.
           - >
-            scenario.yaml is the recipe that the case was made from. It tells the answer too.
+            scenario.yaml is the recipe that the test case was made from. It tells the answer too.
 
       - id: files_sometimes
         title: Files that some bundles have
@@ -188,8 +191,8 @@ parts:
           - >
             The key names the step that was broken, the way the harm took, and the false leads.
           - >
-            It is hidden because you cannot forget an answer that you have seen. Look for the cause yourself first. Then
-            you learn how such faults look, and you know how hard the case was when you judge a tool.
+            It is hidden because you cannot forget an answer that you have seen. Look for the cause yourself first.
+            Then you learn how such faults look, and you know how hard the test case was when you judge a tool.
 
       - id: tool_answer
         title: How a tool's answer is marked
@@ -201,14 +204,14 @@ parts:
             On the path was harmed, but did not start it. A decoy is a false lead. Other has nothing to do with it.
 
       - id: nothing_to_find
-        title: Cases with nothing to find
+        title: Test cases with nothing to find
         paragraphs:
           - >
-            In some cases nothing harmful was planted. They are called negative controls. The right answer is that there is
-            nothing to find.
+            In some test cases nothing harmful was planted. They are called negative controls. The right answer is
+            that there is nothing to find.
           - >
-            They matter because a tool that always blames somebody looks clever, until you use it on a normal day. Naming
-            a cause here is a false alarm.
+            They matter because a tool that always blames somebody looks clever, until you use it on a normal day.
+            Naming a cause here is a false alarm.
 
       - id: blind
         title: Three things called blind or hidden
@@ -216,12 +219,12 @@ parts:
           - >
             Blind bundle: nothing in the telemetry names the cause. The answer key is still in the ZIP.
           - >
-            Blind folder: the cases without their answer keys. This is what you give to a tool.
+            Blind folder: the test cases without their answer keys. This is what you give to a tool.
           - >
             Key hidden: the answer key is in the bundle that you have opened, but you have not looked yet.
 
       - id: held_out
-        title: Held-out cases are a secret exam
+        title: Held-out test cases are a secret exam
         paragraphs:
           - >
             If a tool has seen the questions before, a good result means nothing. So some sets are never published. They
@@ -234,11 +237,11 @@ parts:
         title: How far to trust a score
         paragraphs:
           - >
-            After each share come two more figures: the lowest and the highest that it could really be. With few cases they
-            are far apart.
+            After each share come two more figures: the lowest and the highest that it could really be. With few test
+            cases they are far apart.
           - >
-            For example, 3 right out of 6 can mean a tool that is right one time in five, or four times in five. Test more
-            cases before you choose between two tools.
+            For example, 3 right out of 6 can mean a tool that is right one time in five, or four times in five. Use
+            more test cases before you choose between two tools.
 
       - id: privacy
         title: Your files stay with you

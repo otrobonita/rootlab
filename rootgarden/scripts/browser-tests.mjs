@@ -448,13 +448,13 @@ try {
   // RG-016: a real folder opens through the worker, a case opens with its answer and its key hidden, and no file name shows
   const folder = page.locator('input[webkitdirectory]');
   await folder.setInputFiles(path.join(disk, 'work'));
-  await page.getByRole('status').filter({ hasText: 'Opened work: 1 cases' }).waitFor({ timeout: 10000 });
+  await page.getByRole('status').filter({ hasText: 'Opened work: 1 test case' }).waitFor({ timeout: 10000 });
   await page.locator(`[data-case="${fixture.bundleId}"]`).click();
   await page.locator('[data-section="tool-answer"]').filter({ hasText: 'dowhy 0.14' }).waitFor({ timeout: 5000 });
   if (/BROWSER_CANARY|browser_canary/.test(await page.content())) fail('RG-014: a folder shows the fault in a file name, or the key of a case');
   await page.getByRole('switch').click();
   await page.locator('[data-section="answer-key"]').filter({ hasText: 'BROWSER_CANARY_CAUSE_ORIGIN' }).waitFor({ timeout: 5000 });
-  await page.getByRole('button', { name: 'All cases' }).click();
+  await page.getByRole('button', { name: 'All test cases' }).click();
   await page.locator(`[data-case="${fixture.bundleId}"]`).waitFor({ timeout: 5000 });
 
   // RG-ACC-016: a held-out folder: its key is in no page, no message from the worker, no storage and not in the address

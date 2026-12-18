@@ -257,7 +257,7 @@ export function mountRootgarden(
   const heldOutNote = el('p', 'rg-unsealed rg-held-out');
   heldOutNote.dataset.heldOut = 'true';
   heldOutNote.hidden = true;
-  heldOutNote.append(el('strong', '', 'Held-out'), document.createTextNode(' No answer key, no class of a suspect and no result of a case is shown. Do not publish what you see here.'));
+  heldOutNote.append(el('strong', '', 'Held-out'), document.createTextNode(' No answer key, no class of a suspect and no result of a test case is shown. Do not publish what you see here.'));
 
   // A loose file says so for as long as it is open, whatever the status line says (RG-003)
   const unsealedNote = el('p', 'rg-unsealed');
@@ -301,7 +301,7 @@ export function mountRootgarden(
     addCard: () => cardInput.click(),
   });
   const caseNav = el('nav', 'rg-case-nav');
-  caseNav.setAttribute('aria-label', 'Cases');
+  caseNav.setAttribute('aria-label', 'Test cases');
   caseNav.hidden = true;
   const navButton = (label: string, act: () => void): HTMLButtonElement => {
     const btn = el('button', 'rp-btn', label);
@@ -313,7 +313,7 @@ export function mountRootgarden(
     const next = openCase === null ? null : cases.beside(openCase, by);
     if (next !== null) void openCaseAt(next);
   };
-  const allCasesBtn = navButton('← All cases', () => showCases(true));
+  const allCasesBtn = navButton('← All test cases', () => showCases(true));
   const prevCaseBtn = navButton('Previous', () => step(-1));
   const nextCaseBtn = navButton('Next', () => step(1));
   const casePlace = el('span', 'rg-mono');
@@ -638,7 +638,7 @@ export function mountRootgarden(
     heldOutNote.hidden = !folder?.heldOut;
     unsealedNote.hidden = bundle === null || bundle.sealed || contentArea.hidden || folder?.heldOut === true;
     unsealedText.data = blind
-      ? ' A blind case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
+      ? ' A blind test case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
       : ' A file on its own: there is no answer key to it, and nothing that tells whether it has been changed.';
     keySwitch.hidden = noKey;
     openAnswerBtn.hidden = loose;
@@ -818,6 +818,7 @@ export function mountRootgarden(
           ? ` · ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
           : '';
       const rightMeta = el('span', '', `${t.spanCount} ${t.spanCount === 1 ? 'span' : 'spans'} · ${formatMs(t.durationMs)}${linkSummary}`);
+      if (linkSummary) rightMeta.title = `${t.outgoingLinkCount} links to other traces, ${t.incomingLinkCount} from them`;
       subLine.append(leftMeta, rightMeta);
 
       row.append(topLine, subLine);
@@ -1316,6 +1317,13 @@ export function mountRootgarden(
     return (keyVisible && marks?.get(spanId)) || null;
   }
 
+  /** How many links a span has, with what the arrow means for who points at it. */
+  function linkBadge(text: string, meaning: string): HTMLElement {
+    const badge = el('span', 'rg-badge', text);
+    badge.title = meaning;
+    return badge;
+  }
+
   function renderWaterfall(): void {
     waterfallSection.replaceChildren();
     const header = el('div', 'rp-section-header');
@@ -1385,10 +1393,10 @@ export function mountRootgarden(
       if (worst >= 17) label.append(el('span', 'rg-badge rg-badge-error', 'log error'));
       else if (worst >= 13) label.append(el('span', 'rg-badge rg-badge-decoy', 'log warning'));
       if (sp.links.length > 0) {
-        label.append(el('span', 'rg-badge', `${sp.links.length}↗`));
+        label.append(linkBadge(`${sp.links.length}↗`, `It links to ${sp.links.length} ${sp.links.length === 1 ? 'span' : 'spans'} in other traces: see Span links`));
       }
       if (sp.backLinkCount > 0) {
-        label.append(el('span', 'rg-badge', `${sp.backLinkCount}↙`));
+        label.append(linkBadge(`${sp.backLinkCount}↙`, `${sp.backLinkCount} ${sp.backLinkCount === 1 ? 'span in another trace links' : 'spans in other traces link'} to it: see Read by`));
       }
 
       const ann = spanAnnotations(sp.spanId);
@@ -1746,7 +1754,7 @@ export function mountRootgarden(
     const { flowCount, sharedRunCount } = bundle.meta;
     const counts = `${flowCount} flows, ${sharedRunCount} shared-state runs`;
     if (bundle.sealed) return `Verified bundle ${bundle.meta.bundleId} (${bundle.overview.length} files matched manifest.json; ${counts}). Answer key is hidden.`;
-    return bundle.blind ? `Opened blind case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}: ${flowCount + sharedRunCount} ${flowCount + sharedRunCount === 1 ? 'trace' : 'traces'}.`;
+    return bundle.blind ? `Opened blind test case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}: ${flowCount + sharedRunCount} ${flowCount + sharedRunCount === 1 ? 'trace' : 'traces'}.`;
   }
 
   /** Takes in what the worker sends of a file or a case. Its traces show as they come. It says whether it is still wanted. */
@@ -1849,7 +1857,7 @@ export function mountRootgarden(
       cases.show(view);
       showCases(false);
       const card = view.card === null ? null : view.cards[view.card]!;
-      setStatus(`Opened ${view.name}: ${view.cases.length} cases${card ? ` of the scorecard of ${card.tool}` : ''}. Choose one to see its traces.`);
+      setStatus(`Opened ${view.name}: ${view.cases.length} ${view.cases.length === 1 ? 'test case' : 'test cases'}${card ? ` of the scorecard of ${card.tool}` : ''}. Choose one to see its traces.`);
     } catch (err) {
       if (mine === openCount) setStatus(`Folder refused: ${err instanceof Error ? err.message : 'could not open the folder'}`, true);
     }
@@ -1881,7 +1889,7 @@ export function mountRootgarden(
     if (!row) return;
     const name = caseName(row, at);
     const wanted = cases.tool();
-    const opened = await receive({ reading: `Reading case ${name} in Web Worker…`, refused: `Case ${name}`, at, open: (sink) => backend.openCase(at, sink) });
+    const opened = await receive({ reading: `Reading test case ${name} in Web Worker…`, refused: `Test case ${name}`, at, open: (sink) => backend.openCase(at, sink) });
     if (!opened) return;
     const mine = openCount;
     if (wanted === null) {

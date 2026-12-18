@@ -200,7 +200,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('rootgarden.about.hidden', 'true'));
   await page.goto(`http://127.0.0.1:${PORT}`);
   await page.locator('input[type="file"]').last().setInputFiles({ name: 'scorecard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(longScorecard(432))) });
-  await page.getByRole('status').filter({ hasText: '432 cases' }).waitFor({ timeout: 20_000 });
+  await page.getByRole('status').filter({ hasText: '432 test cases' }).waitFor({ timeout: 20_000 });
   Object.assign(all, await page.evaluate(measureCases));
   await page.close();
 } finally {

@@ -44,6 +44,24 @@ describe('help (RG-007, RG-009)', () => {
     expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
   });
 
+  it('means one thing by each word: a test case is a bundle, and never a trace', () => {
+    const texts = [
+      ...Object.values(SECTION_HELP).flatMap(({ title, body }) => [title, body]),
+      ...GUIDE.flatMap((part) => part.sections).flatMap(({ title, paragraphs, commands = [] }) => [title, ...paragraphs, ...commands]),
+      ...['manifest', 'ground-truth', 'scenario'].flatMap((name) => [...readFileSync(`../schema/${name}.schema.json`, 'utf8').matchAll(/"description": "(.*)"/g)].map((m) => m[1]!)),
+    ];
+    expect(texts.length).toBeGreaterThan(200);
+    expect(texts.filter((text) => /(?<!\btest )\bcases?\b/i.test(text))).toEqual([]);
+  });
+
+  it('explains the arrows of the waterfall, in the help and on themselves', async () => {
+    for (const arrow of ['↗', '↙']) expect(SECTION_HELP.waterfall.body).toContain(arrow);
+    await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
+    const badges = [...document.querySelectorAll<HTMLElement>('.rg-wf-row .rg-badge')].filter((b) => /[↗↙]/.test(b.textContent!));
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) expect(badge.title).toMatch(/in (?:other traces|another trace)/);
+  });
+
   it('RG-ACC-006: every section has an info icon that opens its text', async () => {
     await app.loadBundleBytes('example.zip', ours('example/medicine-orders.zip'));
     for (const { title, body } of Object.values(SECTION_HELP)) {

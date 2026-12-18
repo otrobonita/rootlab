@@ -26,6 +26,13 @@ Three things in Rootlab are called blind. Rootgarden uses each word for one of t
 | **blind folder** | A folder made by `rootproof prepare`: the cases without `ground-truth.json`, listed in `blind-index.json`. | [rootproof-spec.md](rootproof-spec.md) §3 |
 | **key hidden** | Rootgarden's view of a bundle whose answer key is present but not shown. | this spec |
 
+Two more words that are easy to mix up. The screen and the help never say only "case".
+
+| Word | Meaning |
+| --- | --- |
+| **trace** | Everything that happened to one order or one request, from start to finish. A bundle holds hundreds of them. |
+| **test case** | One bundle: all of its traces, and the answer that belongs to them. |
+
 ## What it opens
 
 | Input | Answer key | Can be scored |

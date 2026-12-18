@@ -9,16 +9,16 @@ open:
 traces:
   title: Traces
   body: >
-    Each row is one case, for example one order, from start to finish. Look for what the bad cases have in common: the same
-    time, or the same odd value. The filters help you. Rows marked "shared state" are background jobs, such as a data
-    update, that many cases depend on.
+    Each row is one trace: everything that happened to one order or request, from start to finish. Look for what the
+    bad ones have in common: the same time, or the same odd value. The filters help you. Rows marked "shared state"
+    are background jobs, such as a data update, that many traces depend on.
 
 waterfall:
   title: Waterfall
   body: >
-    One case, from the first step to the last. Each row is an agent or a tool at work. The bar shows when it started and
-    how long it took. If nothing is marked as an error, every step finished. It does not mean that every step was right.
-    Click a row to read the values.
+    One trace, step by step. Each row is one step, called a span, and the bar shows when it ran. No error mark means
+    that it finished, not that it was right. 1↗ is a link to 1 other trace, such as a background job. 4↙: 4 others
+    link to it. Click a row to see its values and links.
 
 span:
   title: Span
@@ -43,9 +43,9 @@ answer:
 signals:
   title: Logs and metrics
   body: >
-    Logs are messages that the steps wrote. Those that belong to a step stand with the step; the rest are here. Metrics are
-    measurements, such as how long calls took. An exemplar is one real call behind a measurement: follow it from a strange
-    number to the case it came from.
+    Logs are messages that the steps wrote. Those that belong to a step stand with the step; the rest are here.
+    Metrics are measurements, such as how long calls took. An exemplar is one real call behind a measurement: follow
+    it from a strange number to the trace it came from.
 
 files:
   title: Files
@@ -54,11 +54,11 @@ files:
     you know that nobody has changed it. Press More to look inside. Each field has its own explanation behind an i.
 
 cases:
-  title: Cases
+  title: Test cases
   body: >
-    Each row is one case that the tool had to solve. Start with those it missed, and those where it was misled. Open one,
-    and see what it blamed and why. A false alarm is a case where there was nothing to find, and the tool named a cause
-    anyway.
+    Each row is one test case that the tool had to solve. Start with those it missed, and those where it was misled.
+    Open one, and see what it blamed and why. A false alarm is a test case where there was nothing to find, and the
+    tool named a cause anyway.
 
 scorecard:
   title: Scorecard

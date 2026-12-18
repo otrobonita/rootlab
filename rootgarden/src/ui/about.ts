@@ -52,7 +52,7 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample:
   const steps = el('ol', 'rp-about-steps');
   for (const [before, strong, after] of [
     ['Open your own OpenTelemetry file, or a bundle from Rootplant: a test case with a known answer.', '', ''],
-    ['Pick a case that went wrong, and follow it backwards.', '', ''],
+    ['Pick a trace that went wrong, and follow it backwards.', '', ''],
     ['Decide what you think the cause is.', '', ''],
     ['With a bundle, press ', 'Show answer key', ', and see if you were right.'],
   ] as const) {

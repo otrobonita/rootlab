@@ -42,7 +42,7 @@
     "scenario_name": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
-      "description": "The name of the scenario that the case was made from. It often names the fault."
+      "description": "The name of the scenario that the test case was made from. It often names the fault."
     },
     "template": {
       "type": "string",
@@ -53,13 +53,13 @@
         "energy",
         "public-sector"
       ],
-      "description": "The kind of business in the case, such as credit or healthcare."
+      "description": "The kind of business in the test case, such as credit or healthcare."
     },
     "seed": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991,
-      "description": "The number that every random choice was made from. The same scenario and the same seed give the same case again."
+      "description": "The number that every random choice was made from. The same scenario and the same seed give the same test case again."
     },
     "fault_type": {
       "type": "string",
@@ -147,7 +147,7 @@
         "type": "string",
         "pattern": "^[0-9a-f]{32}$"
       },
-      "description": "The cases that the fault harmed, by trace id.",
+      "description": "The traces that the fault harmed, by id.",
       "$comment": "RP-GT-004"
     },
     "affected_traces": {
@@ -156,12 +156,12 @@
       "items": {
         "$ref": "#/$defs/AffectedTraceChain"
       },
-      "description": "For each case that was harmed: where the fault came in, which steps it went through, and where it showed.",
+      "description": "For each trace that was harmed: where the fault came in, which steps it went through, and where it showed.",
       "$comment": "RP-GT-007"
     },
     "variable_answer_key": {
       "$ref": "#/$defs/VariableAnswerKey",
-      "description": "The same answer, written as values that affect each other. It is for tools that draw such a graph. You do not need it to understand the case.",
+      "description": "The same answer, written as values that affect each other. It is for tools that draw such a graph. You do not need it to understand the test case.",
       "$comment": "RP-GT-008"
     },
     "inert": {
@@ -186,11 +186,11 @@
         },
         "affected_share": {
           "type": "number",
-          "description": "The share of all cases that got another outcome because of the fault. For example, 0.16 is 16 cases out of 100."
+          "description": "The share of all flows that got another outcome because of the fault. For example, 0.16 is 16 flows out of 100."
         },
         "excess": {
           "type": "number",
-          "description": "How much more likely the outcome became because of the fault, on average over all cases. For example, 0.14 is 14 percentage points."
+          "description": "How much more likely the outcome became because of the fault, on average over all flows. For example, 0.14 is 14 percentage points."
         },
         "ci": {
           "type": "array",
@@ -206,7 +206,7 @@
           "description": "The seed of the run without the fault."
         }
       },
-      "description": "How much harm the fault did. It is measured by running the same case again without the fault, and comparing.",
+      "description": "How much harm the fault did. It is measured by running the same test case again without the fault, and comparing.",
       "$comment": "RP-GT-009"
     }
   },
@@ -256,7 +256,7 @@
         "traceId": {
           "type": "string",
           "pattern": "^[0-9a-f]{32}$",
-          "description": "The id of the trace: the case it happened in. Search for it in the list of traces."
+          "description": "The id of the trace it happened in. Search for it in the list of traces."
         },
         "spanId": {
           "type": "string",
@@ -297,7 +297,7 @@
         "description": {
           "type": "string",
           "minLength": 5,
-          "description": "What went wrong, in words. \"The replay\" is the same case, run without the fault."
+          "description": "What went wrong, in words. \"The replay\" is the same test case, run without the fault."
         }
       },
       "description": "The step where the fault began."
@@ -338,12 +338,12 @@
         "cross_trace": {
           "type": "boolean",
           "default": false,
-          "description": "True when the harm came to this step from another trace, for example from a background job that many cases read."
+          "description": "True when the harm came to this step from another trace, for example from a background job that many traces read."
         },
         "traceId": {
           "type": "string",
           "pattern": "^[0-9a-f]{32}$",
-          "description": "The id of the trace: the case it happened in. Search for it in the list of traces."
+          "description": "The id of the trace it happened in. Search for it in the list of traces."
         },
         "spanId": {
           "type": "string",
@@ -368,7 +368,7 @@
         "explanation": {
           "type": "string",
           "minLength": 5,
-          "description": "What changed in this step, in words. \"The replay\" is the same case, run without the fault."
+          "description": "What changed in this step, in words. \"The replay\" is the same test case, run without the fault."
         }
       },
       "description": "One step on the path of the harm."
@@ -386,12 +386,12 @@
         "traceId": {
           "type": "string",
           "pattern": "^[0-9a-f]{32}$",
-          "description": "The id of the trace: the case it happened in. Search for it in the list of traces."
+          "description": "The id of the trace it happened in. Search for it in the list of traces."
         },
         "origin_span_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{16}$",
-          "description": "The step where the fault came into this case. It is the step that went wrong, or the step that read a bad value from a background job.",
+          "description": "The step where the fault came into this trace. It is the step that went wrong, or the step that read a bad value from a background job.",
           "$comment": "RP-GT-007"
         },
         "hop_span_ids": {
@@ -401,15 +401,15 @@
             "type": "string",
             "pattern": "^[0-9a-f]{16}$"
           },
-          "description": "The steps that the harm went through in this case, in order."
+          "description": "The steps that the harm went through in this trace, in order."
         },
         "symptom_span_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{16}$",
-          "description": "The step where the wrong outcome shows in this case."
+          "description": "The step where the wrong outcome shows in this trace."
         }
       },
-      "description": "One case that the fault harmed."
+      "description": "One trace that the fault harmed."
     },
     "SymptomSpan": {
       "type": "object",
@@ -423,7 +423,7 @@
         "traceId": {
           "type": "string",
           "pattern": "^[0-9a-f]{32}$",
-          "description": "The id of the trace: the case it happened in. Search for it in the list of traces."
+          "description": "The id of the trace it happened in. Search for it in the list of traces."
         },
         "spanId": {
           "type": "string",
@@ -468,7 +468,7 @@
         "traceId": {
           "type": "string",
           "pattern": "^[0-9a-f]{32}$",
-          "description": "The id of the trace: the case it happened in. Search for it in the list of traces."
+          "description": "The id of the trace it happened in. Search for it in the list of traces."
         },
         "spanId": {
           "type": "string",
@@ -546,7 +546,7 @@
             }
           },
           "default": [],
-          "description": "Things that affect the case but are never written in the telemetry. A tool cannot see them, and they can fool it."
+          "description": "Things that affect the test case but are never written in the telemetry. A tool cannot see them, and they can fool it."
         },
         "noise": {
           "type": "array",
