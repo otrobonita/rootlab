@@ -1,0 +1,143 @@
+# Builds Rootplant and Rootgarden again when a release tag is pushed, so that About shows the release (RP-2.4.0) and not the
+# id of the commit (RP-9864653).
+#
+# Vercel builds every commit on main by itself, and the version comes from Git (scripts/version.mjs). But a tag starts no build
+# there, and Vercel's checkout holds no tags: a build of a tagged commit still finds only the commit. So this job asks Vercel
+# for a production build of the tagged commit, and gives the build its version as ROOTPLANT_VERSION and ROOTGARDEN_VERSION,
+# which scripts/version.mjs reads first. The front page (the-rootlab) shows no version and is not built again.
+#
+# Like the other workflows, it uses no action from another project and keeps event values out of commands. The Vercel token
+# lives in one step: curl reads it as a header from its input, so it is never part of an address or of a command line, and
+# nothing stores it. The owner keeps it as the secret VERCEL_TOKEN: a token for the Vercel team otrobonita, with an end date.
+name: Release sites
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-sites
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  deploy:
+    # Only the owner's repository holds the token: a fork that pushes a tag skips the job
+    if: github.repository == 'otrobonita/rootlab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: The tag is a release, on the head of main
+        id: tag
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::notice::The tag is not a release tag vX.Y.Z, so the sites are not built again."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          git init --quiet .
+          git -c "http.extraheader=$header" fetch --quiet --depth=1 "https://github.com/$REPOSITORY" "+$REF:$REF" "+refs/heads/main:refs/remotes/origin/main"
+          tagged=$(git rev-parse "$REF^{commit}")
+          main=$(git rev-parse refs/remotes/origin/main)
+          # A tag on an older commit would take the sites back to it. Main has moved on, and the sites show a newer commit.
+          if [ "$tagged" != "$main" ]; then
+            echo "::notice::$TAG is not on the head of main, which has moved on since. The sites already show a newer commit and are not built again."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "build=true"; echo "sha=$tagged"; echo "version=${TAG#v}"; } >> "$GITHUB_OUTPUT"
+      - name: Build Rootplant and Rootgarden on Vercel, with the release as their version
+        if: steps.tag.outputs.build == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ steps.tag.outputs.sha }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The secret VERCEL_TOKEN is missing. Add a Vercel token for the team otrobonita under Settings, Secrets and variables, Actions, then run this job again."
+            exit 1
+          fi
+          api() {
+            printf 'Authorization: Bearer %s\n' "$VERCEL_TOKEN" | curl -sS --fail-with-body -H @- -H 'Content-Type: application/json' "$@"
+          }
+          base="https://api.vercel.com"
+          team="slug=otrobonita"
+
+          # Vercel's own build of this commit runs when main moves. Let it end first, or it could take production back
+          # from the build with the release.
+          for project in rootlab rootgarden; do
+            for i in $(seq 1 60); do
+              busy=$(api "$base/v6/deployments?$team&projectId=$project&target=production&state=QUEUED,INITIALIZING,BUILDING&limit=5" | jq '.deployments | length')
+              [ "$busy" = 0 ] && break
+              echo "$project: Vercel is still building $busy production deployment(s); waiting."
+              sleep 15
+            done
+          done
+
+          # The Vercel project rootlab is Rootplant. `build.env` is what `vercel deploy --build-env` sends: the REST reference
+          # no longer lists it, so the last step checks that the sites show the version.
+          ids=()
+          for pair in rootlab:ROOTPLANT_VERSION rootgarden:ROOTGARDEN_VERSION; do
+            project=${pair%%:*}
+            key=${pair#*:}
+            body=$(jq -n --arg project "$project" --arg key "$key" --arg version "$VERSION" --arg sha "$SHA" --arg tag "$TAG" \
+              --argjson repo "$GITHUB_REPOSITORY_ID" \
+              '{name: $project, project: $project, target: "production",
+                gitSource: {type: "github", repoId: $repo, ref: "main", sha: $sha},
+                build: {env: {($key): $version}},
+                meta: {rootlabRelease: $tag}}')
+            id=$(api --data "$body" "$base/v13/deployments?$team&forceNew=1" | jq -r '.id')
+            echo "$project: deployment $id"
+            ids+=("$project:$id")
+          done
+
+          failed=0
+          for pair in "${ids[@]}"; do
+            project=${pair%%:*}
+            id=${pair#*:}
+            state=""
+            for i in $(seq 1 80); do
+              state=$(api "$base/v13/deployments/$id?$team" | jq -r '[.readyState, (.readySubstate // "")] | join(" ")')
+              case "$state" in READY*|ERROR*|CANCELED*) break ;; esac
+              sleep 15
+            done
+            echo "$project: $state"
+            echo "- \`$project\` for $TAG: $state" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$state" != "READY PROMOTED" ]; then
+              echo "::error::The build of $project for $TAG ended as \"$state\", not READY PROMOTED. See deployment $id on Vercel."
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: The sites show the release
+        if: steps.tag.outputs.build == 'true'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        # The offline cache of each app is named after its version (scripts/postbuild.mjs), so sw.js tells what a site serves
+        run: |
+          for site in rootplant rootgarden; do
+            want="'$site-shell-$VERSION'"
+            shown=0
+            for i in $(seq 1 20); do
+              if curl -sS --fail -o sw.js "https://$site.vercel.app/sw.js?release=$VERSION" && grep -qF "$want" sw.js; then
+                shown=1
+                break
+              fi
+              sleep 15
+            done
+            if [ "$shown" = 1 ]; then
+              echo "$site.vercel.app shows $VERSION"
+            else
+              echo "::error::$site.vercel.app does not show $VERSION. Run this job again once Vercel is done."
+              exit 1
+            fi
+          done
