@@ -25,7 +25,7 @@ Rootproof against them.
 | --- | --- | --- | --- | --- |
 | 1 | **Scoring rules** | The answer format and the scoring rules | [`schema/scoring.md`](../schema/scoring.md), [`schema/answer.schema.json`](../schema/answer.schema.json) | Version 0.3, in use; may change before 1.0 |
 | 2 | **Scorer** | The `rootproof` command, scorecards and a baseline | [rootproof-scorer-spec.md](rootproof-scorer-spec.md), [rootproof-spec.md](rootproof-spec.md) | Done: the command, and from `v2.1.0` the table and the baseline |
-| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md), [rootgarden-v0.1.md](rootgarden-v0.1.md) | Version 0.1 built: traces, the key and an answer. Since then: loose files, filters, folders, scorecards, logs, metrics, and help with an example. Next: the speed on a named computer, and a first-time reader |
+| 3 | **Rootgarden** | Open a bundle and look at its traces, its answer key and an answer | [rootgarden-spec.md](rootgarden-spec.md), [rootgarden-v0.1.md](rootgarden-v0.1.md) | Version 0.1 built: traces, the key and an answer. Since then: loose files, filters, folders, scorecards, logs, metrics, help with an example, the key in plain words, and a guess of the reader's own. Now: Rootgarden 0.2 as a training tool, below |
 | 4 | **Adapters** | Run existing root-cause libraries on bundles and write their answers | [adapters-spec.md](adapters-spec.md), [rootproof-spec.md](rootproof-spec.md) | Built from `v2.1.0`: DoWhy, causal-learn, EconML, SciPy, any command and a local service |
 | 5 | **Rootproof app** | Explore scorecards, compare tools and versions, open a case in Rootgarden | [rootproof-app-spec.md](rootproof-app-spec.md), [rootproof-spec.md](rootproof-spec.md), [ui-spec.md](ui-spec.md) | Draft |
 | 6 | **Public results** | Versioned sets with baseline scorecards and the exact runs to make them again | [public-results-spec.md](public-results-spec.md) | The board for `rootplant-dev-v3` and `rootplant-dev-v2` published |
@@ -41,6 +41,32 @@ Rootproof against them.
 5. **Then the Rootproof app,** once several tools have scorecards worth comparing.
 6. **Then public results,** made with all of the above and published so that anyone can make them again.
 7. **Real traces last.** It is a question of research, licences and privacy more than of code.
+
+## Now: Rootgarden 0.2, a training tool
+
+Decided by the owner on 2026-12-18: Rootgarden 0.2 is a tool to learn root-cause analysis with, and not only to look at a test
+case. It is released when the owner says it is ready, and not before. Until then, this is the work.
+
+**What it is for**, in the owner's words to a neighbour: Rootgarden shows you what each agent did, step by step, so that you can
+find the one that went wrong, and keep it from happening again.
+
+**What is built so far.** An example that leads through a real case, and warns of the red error that is not the cause. The answer
+key in plain words, with a hidden root cause marked in amber. A guess of the reader's own (RG-022), judged by the rules that score
+a tool. One drop zone that finds out what a file is.
+
+**Next, in order.**
+
+1. **The screen and the help.** The owner has more to do on both. Known already: whether the example teaches how to find out that
+   it was not one unlucky trace, and the owner's way, from another project, of going from the spans to a cause in plain English,
+   to set beside the rules in `rootgarden/src/core/plain-cause.ts`.
+2. **A first-time reader** (RG-ACC-009). Someone who has never read a trace goes through the example, and says what each file is
+   for. A person also drags a real folder onto the start page: the one thing no test has done.
+3. **The release of Rootgarden 0.2**, when the owner says it is ready.
+
+After 0.2: **Clock yourself**, as written in [CONTINUE.md](../CONTINUE.md).
+
+**A rule for the screen**, decided on 2026-12-18: what has something behind it is grey until it can be used, such as *Answer* in
+the Open menu before a test case is open; what has nothing behind it is hidden, such as *Back* on the first step of the example.
 
 ## What makes a result reproducible
 
