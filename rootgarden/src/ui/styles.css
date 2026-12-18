@@ -14,7 +14,7 @@
   --rp-ink: #1b1f1d;
   --rp-ink-muted: #3d4340;
   --rp-knob: #232726;
-  /* what is chosen: a trace, a span, a filter, an open explanation */
+  /* what is chosen or on: a trace, a span, a filter, an open explanation, the answer key */
   --rg-active: #154c03;
   --rg-active-edge: #0d3202;
   --rp-orange: #c63f13;
@@ -332,8 +332,8 @@ input:focus-visible,
 }
 
 .rg-key-switch[aria-checked='true'] {
-  background: var(--rp-knob);
-  border-color: #0e1010;
+  background: var(--rg-active);
+  border-color: var(--rg-active-edge);
   color: #ffffff;
 }
 
