@@ -4,7 +4,7 @@
  */
 
 import { GUIDE, SECTION_HELP, type SectionId } from '../content/help.ts';
-import { el } from './dom.ts';
+import { el, ownText } from './dom.ts';
 import { showModal } from './modal.ts';
 
 export interface InfoIcons {
@@ -51,7 +51,9 @@ export function createInfoIcons(): InfoIcons {
       const popover = el('div', 'rp-help-popover');
       popover.setAttribute('role', 'region');
       popover.setAttribute('aria-label', `${title} help`);
-      popover.append(el('div', 'rp-help-popover-title', title), el('p', 'rp-help-popover-body', body));
+      const words = el('p', 'rp-help-popover-body');
+      words.append(...ownText(body));
+      popover.append(el('div', 'rp-help-popover-title', title), words);
       show(popover);
       button.setAttribute('aria-expanded', 'true');
       open = { popover, button };
@@ -130,7 +132,14 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement, example: (() 
       section.dataset.help = entry.id;
       const heading = el('h4', 'rp-help-subtitle', entry.title);
       heading.tabIndex = -1;
-      section.append(heading, ...entry.paragraphs.map((text) => el('p', 'rp-help-text', text)));
+      section.append(
+        heading,
+        ...entry.paragraphs.map((text) => {
+          const p = el('p', 'rp-help-text');
+          p.append(...ownText(text));
+          return p;
+        }),
+      );
       if (entry.commands) section.append(copyable(entry.title, entry.commands.join('\n')));
       scroll.append(section);
       const go = (): void => {

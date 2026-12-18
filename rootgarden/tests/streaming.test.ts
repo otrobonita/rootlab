@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BROWSER_LIMITS, readArchive } from '../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../src/core/bundle-session.ts';
 import { LineReader } from '../src/core/line-reader.ts';
+import { collectTraces } from '../src/core/traces.ts';
 import { parseTracesOtlp, TraceCollector } from '../src/core/traces.ts';
 import type { OpenedHead, TraceSummary } from '../src/core/types.ts';
 import { mountRootgarden } from '../src/ui/app.ts';
@@ -142,7 +143,46 @@ describe('A loose traces file (RG-002, RG-003, RG-ACC-007)', () => {
     const open = (text: string) => session.openTraces('x.json', inPieces(textBytes(text), 50));
     await expect(open('{"answer_version":"0.1"}')).rejects.toThrow(/no spans, logs or metrics/);
     await expect(open('')).rejects.toThrow(/no spans, logs or metrics/);
-    await expect(open('{\n  "resourceSpans": []\n}')).rejects.toThrow(/one request per line/);
+    await expect(open('{\n  "resourceSpans": []\n}')).rejects.toThrow(/no spans, logs or metrics/);
+  });
+
+  it('opens the ways in which other programs write OTLP/JSON, however the bytes come (RG-002)', async () => {
+    const at = (ms: number) => 1_790_000_000_000_000_000n + BigInt(ms) * 1_000_000n;
+    const span = (trace: string, id: string, ms: number, more: object = {}) => ({ traceId: trace.repeat(32), spanId: id.repeat(16), name: `GET /${id} {"å": [}`, startTimeUnixNano: String(at(ms)), endTimeUnixNano: String(at(ms + 40)), ...more });
+    const request = (...spans: object[]) => ({ resourceSpans: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: 'shop "å" }' } }] }, scopeSpans: [{ spans }] }] });
+    const one = request(span('a', '1', 0), span('a', '2', 5, { parentSpanId: '1'.repeat(16), status: { code: 2 } }));
+    const two = request(span('b', '3', 900));
+    const byNumber = request(span('a', '1', 0), span('a', '2', 5, { parentSpanId: '1'.repeat(16), startTimeUnixNano: Number(at(5)), endTimeUnixNano: Number(at(45)), status: { code: 'STATUS_CODE_ERROR' } }));
+    const ways: Record<string, string> = {
+      'one request on each line': `${JSON.stringify(one)}\n${JSON.stringify(two)}\n`,
+      'with the line ends of Windows': `${JSON.stringify(one)}\r\n${JSON.stringify(two)}\r\n`,
+      'requests over many lines, one after another': `${JSON.stringify(one, null, 2)}\n${JSON.stringify(two, null, 2)}`,
+      'a list over many lines': JSON.stringify([one, two], null, 2),
+      'a list on one line': JSON.stringify([one, two]),
+      'a list on one line, ended': `${JSON.stringify([one, two])}\n`,
+      'a byte order mark': `\uFEFF${JSON.stringify(one)}\n${JSON.stringify(two)}`,
+      'times as numbers, codes by name': `${JSON.stringify(byNumber)}\n${JSON.stringify(two)}`,
+    };
+    for (const [way, text] of Object.entries(ways)) {
+      for (const size of [1, 7, 64, 1_000_000]) {
+        const { head, index } = await new BundleSession().openTraces('x.json', inPieces(textBytes(text), size));
+        index.build();
+        expect({ spans: head.meta.spanCount, rows: index.rows(0, 9).map((r) => [r.rootComponent, r.rootSpanName, r.spanCount, r.errorCount, r.startMs]) }, `${way}, ${size} bytes at a time`).toEqual({
+          spans: 3,
+          rows: [['shop "å" }', 'GET /1 {"å": [}', 2, 1, 0], ['shop "å" }', 'GET /3 {"å": [}', 1, 0, 900]],
+        });
+      }
+    }
+    const open = (text: string) => new BundleSession().openTraces('x.json', inPieces(textBytes(text), 50));
+    await expect(open(JSON.stringify(one, null, 2).slice(0, -9))).rejects.toThrow(/not valid JSON/);
+    await expect(open(`${JSON.stringify(one)}\n{"resourceSpans": [`)).rejects.toThrow(/part 2/);
+    await expect(open('[1, null]')).rejects.toThrow(/not an OTLP request|no spans/);
+  });
+
+  it('reads the traces of a bundle as strictly as its format says (bundle-format.md section 4)', () => {
+    const pretty = JSON.stringify(JSON.parse(new TextDecoder().decode(sampleTraces()).split('\n')[0]!), null, 2);
+    expect(() => collectTraces(textBytes(pretty))).toThrow(/one request per line/);
+    expect(() => collectTraces(textBytes(`\uFEFF${pretty}`))).toThrow(/byte order mark/);
   });
 
   it('RG-ACC-007: opens, is marked unsealed in words, and offers no key', async () => {

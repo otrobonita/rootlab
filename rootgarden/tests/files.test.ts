@@ -141,10 +141,10 @@ describe('the files of a bundle (RG-006, RG-ACC-006)', () => {
     const button = (label: string) => [...host.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label);
     const panel = () => host.querySelector<HTMLElement>('[data-section="overview"]')!;
     button('Files')!.click();
-    expect(button('Read ground-truth.json')).toBeUndefined();
+    expect(button('More… ground-truth.json')).toBeUndefined();
     expect(panel().textContent).toContain('Press Show answer key to read it.');
 
-    button('Read manifest.json')!.click();
+    button('More… manifest.json')!.click();
     await settle();
     button('Help: bundle_id')!.click();
     expect(panel().querySelector('.rp-help-popover')!.textContent).toContain(schema('manifest').properties!.bundle_id!.description);
@@ -154,9 +154,9 @@ describe('the files of a bundle (RG-006, RG-ACC-006)', () => {
     await settle();
     expect(panel().querySelector('pre')!.textContent).toContain('"bundle_id"');
     button('← All files')!.click();
-    expect(document.activeElement).toBe(button('Read manifest.json'));
+    expect(document.activeElement).toBe(button('More… manifest.json'));
 
-    button('Read actions.yaml')!.click();
+    button('More… actions.yaml')!.click();
     await settle();
     for (const at of [0, 1]) {
       panel().querySelectorAll<HTMLButtonElement>('.rg-field-toggle')[at]!.click();
@@ -167,7 +167,7 @@ describe('the files of a bundle (RG-006, RG-ACC-006)', () => {
 
     await app.setKeyVisible(true);
     button('Files')!.click();
-    button('Read ground-truth.json')!.click();
+    button('More… ground-truth.json')!.click();
     await settle();
     expect(panel().textContent).toContain('fault_type');
     await app.setKeyVisible(false);

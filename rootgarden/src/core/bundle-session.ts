@@ -151,7 +151,7 @@ export class BundleSession {
     beside: Array<{ label: string; bytes: () => Promise<Uint8Array> }> = [],
   ): Promise<{ head: LooseHead | BlindHead; index: TraceIndex }> {
     const refuse = (why: string) => new GardenError('invalid_traces', why);
-    const source = { label: 'the file', refuse };
+    const source = { label: 'the file', refuse, anyLayout: blind === null };
     const store = new SignalStore();
     const collector = new TraceCollector(source, (request, lineNo) => takeRequest(request, lineNo, source, store));
     const max = this.limits.maxInflatedBytes;

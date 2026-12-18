@@ -39,6 +39,7 @@ const URL_ALLOWED = [
   /^https:\/\/rootplant\.vercel\.app\/schemas\/rootplant\/v1\/[a-z-]+\.schema\.json$/,
   /^https:\/\/json-schema\.org\/draft\/2020-12\/schema$/,
   /^https:\/\/github\.com\/otrobonita\/rootlab$/,
+  /^https:\/\/rootplant\.vercel\.app$/,
 ];
 
 /** The two requests of the example: by constants that hold a path beside the page, and with nothing sent along. */

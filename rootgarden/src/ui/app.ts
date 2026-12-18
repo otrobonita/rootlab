@@ -5,11 +5,10 @@
 import { tellsTheAnswer } from '../core/key-files.ts';
 import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
-import { ROOTGARDEN_VERSION } from '../core/version.ts';
 import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { openAbout } from './about.ts';
 import { caseName, createCasesView } from './cases.ts';
-import { el, formatBytes, formatMs, renderSafeText, shortId, svgEl } from './dom.ts';
+import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } from './dom.ts';
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
@@ -85,7 +84,7 @@ interface NavTarget {
 
 export interface RootgardenController {
   loadBundleBytes(fileName: string, bytes: Uint8Array): Promise<void>;
-  /** Opens a loose OTLP/JSON Lines file of traces, unsealed (RG-003). */
+  /** Opens a loose OTLP/JSON file of traces, logs or metrics, unsealed (RG-003). */
   loadTracesBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   loadAnswerBytes(fileName: string, bytes: Uint8Array): Promise<void>;
   /** Opens a folder: bundles with their answers and scorecards, or a blind folder (RG-002, RG-016, RG-017). */
@@ -164,12 +163,8 @@ export function mountRootgarden(
   const topbar = el('header', 'rp-topbar');
   const brand = el('div', 'rg-brand');
   const h1 = el('h1', 'rp-wordmark', 'Rootgarden');
-  // The version shows only when the build has one: a page with no version from Git says nothing, not "dev".
-  const subtitle = el(
-    'span',
-    'rg-subtitle',
-    ROOTGARDEN_VERSION === 'dev' ? 'Bundle & trace viewer' : `Bundle & trace viewer · ${ROOTGARDEN_VERSION}`,
-  );
+  // the version stands in About: here it would be one more thing to wonder about
+  const subtitle = el('span', 'rg-subtitle', 'Trace & Bundle Viewer');
   brand.append(h1, subtitle);
 
   const toolbar = el('div', 'rg-toolbar');
@@ -180,7 +175,7 @@ export function mountRootgarden(
   bundleInput.tabIndex = -1;
   bundleInput.setAttribute('aria-hidden', 'true');
 
-  const openBundleBtn = el('button', 'rp-btn-primary', 'Open bundle (.zip)');
+  const openBundleBtn = el('button', 'rp-btn', 'Open bundle (.zip)');
   openBundleBtn.type = 'button';
   openBundleBtn.addEventListener('click', () => bundleInput.click());
 
@@ -206,7 +201,7 @@ export function mountRootgarden(
   tracesInput.tabIndex = -1;
   tracesInput.setAttribute('aria-hidden', 'true');
 
-  const openTracesBtn = el('button', 'rp-btn', 'Open OTLP file (.json)');
+  const openTracesBtn = el('button', 'rp-btn-primary', 'Open OTel file (.json)');
   openTracesBtn.type = 'button';
   openTracesBtn.addEventListener('click', () => tracesInput.click());
 
@@ -236,7 +231,7 @@ export function mountRootgarden(
   keySwitch.append(keyLed, keyLabel);
 
   // the inputs that came later stand last, so that the place of the others stays
-  toolbar.append(bundleInput, openBundleBtn, openFolderBtn, tracesInput, openTracesBtn, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
+  toolbar.append(openTracesBtn, bundleInput, openBundleBtn, openFolderBtn, tracesInput, answerInput, openAnswerBtn, clearAnswerBtn, keySwitch, folderInput, cardInput);
 
   const info = createInfoIcons();
   const aboutBtn = el('button', 'rp-btn', 'About');
@@ -252,7 +247,9 @@ export function mountRootgarden(
   topbar.append(brand, toolbar);
 
   // Status / error banner
-  const banner = el('div', 'rg-banner', 'Drop or open a Rootplant bundle (.zip), a folder of bundles with answers and scorecards, or a loose OTLP/JSON file of traces, logs or metrics.');
+  // the open standard first: a reader may come with a file of their own
+  const banner = el('div', 'rg-banner');
+  banner.append(...ownText('Open your own OpenTelemetry file (OTel, .json) with traces, logs or metrics. Or open a bundle from Rootplant: a test case with a known answer.'));
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
 
@@ -271,13 +268,13 @@ export function mountRootgarden(
 
   // Empty state drop area
   const emptyDrop = el('section', 'rg-empty-drop');
-  emptyDrop.setAttribute('aria-label', 'Open bundle');
+  emptyDrop.setAttribute('aria-label', 'Open a file');
   const emptyHead = el('div', 'rg-empty-head');
-  emptyHead.append(el('h2', 'rg-empty-title', 'No bundle open'), info.section('open'));
+  emptyHead.append(el('h2', 'rg-empty-title', 'Nothing open yet'), info.section('open'));
   const emptyNote = el(
     'p',
     'rg-empty-note',
-    'New here? Open the example, and find your first root cause in five minutes. Or open a bundle that you made with Rootplant. Its answer key stays hidden until you ask for it.',
+    'New here? Open the example, and find your first root cause in five minutes.',
   );
   const exampleBtn = el('button', 'rp-btn-primary', 'Open the example');
   exampleBtn.type = 'button';
@@ -285,7 +282,7 @@ export function mountRootgarden(
   const emptyOpenBtn = el('button', 'rp-btn', 'Choose bundle (.zip)');
   emptyOpenBtn.type = 'button';
   emptyOpenBtn.addEventListener('click', () => bundleInput.click());
-  const emptyTracesBtn = el('button', 'rp-btn', 'Choose OTLP file (.json)');
+  const emptyTracesBtn = el('button', 'rp-btn', 'Choose OTel file (.json)');
   emptyTracesBtn.type = 'button';
   emptyTracesBtn.addEventListener('click', () => tracesInput.click());
   const emptyFolderBtn = el('button', 'rp-btn', 'Choose folder');
@@ -294,7 +291,7 @@ export function mountRootgarden(
   const emptyCardBtn = el('button', 'rp-btn', 'Choose scorecard (.json)');
   emptyCardBtn.type = 'button';
   emptyCardBtn.addEventListener('click', () => cardInput.click());
-  emptyDrop.append(emptyHead, emptyNote, exampleBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn, emptyTracesBtn);
+  emptyDrop.append(emptyHead, emptyNote, exampleBtn, emptyTracesBtn, emptyOpenBtn, emptyFolderBtn, emptyCardBtn);
 
   // The cases of a folder, and the way back to them from one that is open
   const cases = createCasesView({
@@ -642,7 +639,7 @@ export function mountRootgarden(
     unsealedNote.hidden = bundle === null || bundle.sealed || contentArea.hidden || folder?.heldOut === true;
     unsealedText.data = blind
       ? ' A blind case: the telemetry that a tool was given, with no manifest to check it against and no answer key.'
-      : ' A loose file: no manifest to check it against, no answer key and nothing to score.';
+      : ' A file on its own: there is no answer key to it, and nothing that tells whether it has been changed.';
     keySwitch.hidden = noKey;
     openAnswerBtn.hidden = loose;
     openAnswerBtn.disabled = bundle === null || loose || contentArea.hidden;
@@ -820,7 +817,7 @@ export function mountRootgarden(
         t.outgoingLinkCount > 0 || t.incomingLinkCount > 0
           ? ` · ${t.outgoingLinkCount}↗/${t.incomingLinkCount}↙`
           : '';
-      const rightMeta = el('span', '', `${t.spanCount} spans · ${formatMs(t.durationMs)}${linkSummary}`);
+      const rightMeta = el('span', '', `${t.spanCount} ${t.spanCount === 1 ? 'span' : 'spans'} · ${formatMs(t.durationMs)}${linkSummary}`);
       subLine.append(leftMeta, rightMeta);
 
       row.append(topLine, subLine);
@@ -1017,9 +1014,9 @@ export function mountRootgarden(
       if (tellsTheAnswer(row.name) && !keyVisible) {
         li.append(el('p', 'rg-muted', 'It tells the answer. Press Show answer key to read it.'));
       } else if (/\.(json|ya?ml)$/.test(row.name)) {
-        const read = el('button', 'rp-btn', 'Read');
+        const read = el('button', 'rp-btn', 'More…');
         read.type = 'button';
-        read.setAttribute('aria-label', `Read ${row.name}`);
+        read.setAttribute('aria-label', `More… ${row.name}`);
         read.dataset.file = row.name;
         read.addEventListener('click', () => showFile(row.name));
         li.append(read);
@@ -1130,7 +1127,7 @@ export function mountRootgarden(
         head.append(renderSafeText(labelParts.join(' · ')));
         const exp = el('p');
         exp.append(renderSafeText(hop.explanation));
-        li.append(head, exp, makeSpanJumpButton(`Hop ${hop.hop} span`, hop.traceId, hop.spanId));
+        li.append(head, exp, makeSpanJumpButton(`Go to hop ${hop.hop}`, hop.traceId, hop.spanId));
         list.append(li);
       }
       chainCard.append(list);
@@ -1749,7 +1746,7 @@ export function mountRootgarden(
     const { flowCount, sharedRunCount } = bundle.meta;
     const counts = `${flowCount} flows, ${sharedRunCount} shared-state runs`;
     if (bundle.sealed) return `Verified bundle ${bundle.meta.bundleId} (${bundle.overview.length} files matched manifest.json; ${counts}). Answer key is hidden.`;
-    return bundle.blind ? `Opened blind case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}, unsealed (${counts}).`;
+    return bundle.blind ? `Opened blind case ${bundle.blind.bundleId} (${counts}).` : `Opened ${name}: ${flowCount + sharedRunCount} ${flowCount + sharedRunCount === 1 ? 'trace' : 'traces'}.`;
   }
 
   /** Takes in what the worker sends of a file or a case. Its traces show as they come. It says whether it is still wanted. */

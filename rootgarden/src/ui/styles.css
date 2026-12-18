@@ -1141,14 +1141,6 @@ select.rg-field:first-child {
   overflow-wrap: anywhere;
 }
 
-.rg-disclosure-btn::before {
-  content: '▸';
-}
-
-.rg-disclosure-btn[aria-expanded='true']::before {
-  content: '▾';
-}
-
 .rg-disclosure > :last-child:not(:first-child) {
   padding: 8px 2px 4px;
 }
@@ -1483,7 +1475,7 @@ select.rg-field:first-child {
   justify-content: flex-end;
 }
 
-.rp-about-note a {
+.rg-link {
   color: inherit;
 }
 
@@ -1695,6 +1687,7 @@ select.rg-field:first-child {
   cursor: pointer;
 }
 
+.rg-disclosure-btn::before,
 .rg-field-toggle::before {
   content: '';
   flex: none;
@@ -1703,6 +1696,7 @@ select.rg-field:first-child {
   border-right-width: 0;
 }
 
+.rg-disclosure-btn[aria-expanded='true']::before,
 .rg-field-toggle[aria-expanded='true']::before {
   border: 5px solid transparent;
   border-top: 7px solid currentColor;
@@ -1829,4 +1823,34 @@ select.rg-field:first-child {
     padding-inline: 5px;
     letter-spacing: 0.03em;
   }
+}
+
+/*
+ * In the details the facts are the thing, and what can be pressed is text among them, in the colour of what is active. The two
+ * ways to show a file keep their shape: there the reader sees which one is chosen.
+ */
+.rg-tabpanel .rp-btn:not([aria-pressed]) {
+  min-height: 1.5rem;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--rg-active);
+  text-align: left;
+}
+
+.rg-tabpanel .rp-btn:not([aria-pressed]):hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rg-tabpanel .rp-btn:not([aria-pressed]):active:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+}
+
+.rg-tabpanel .rg-disclosure-btn.rp-btn:not([aria-pressed]) {
+  padding: 6px 0;
+  color: var(--rp-ink);
 }

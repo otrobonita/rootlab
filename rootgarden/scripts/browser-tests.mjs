@@ -327,7 +327,7 @@ try {
 
   // RG-006: a file of the bundle, with the text of its schema
   await page.getByRole('tab', { name: 'Files' }).click();
-  await page.getByRole('button', { name: 'Read manifest.json' }).click();
+  await page.getByRole('button', { name: 'More… manifest.json' }).click();
   await page.getByRole('button', { name: 'Help: bundle_id' }).click();
   if (!(await page.getByText('The number plate of the bundle').isVisible())) fail('RG-006: a field has no text of its schema');
   await page.getByRole('button', { name: 'Raw text' }).click();
@@ -409,7 +409,7 @@ try {
   // RG-ACC-007: a loose file of traces opens from a stream in the worker, says that it is unsealed and offers no key
   await page.setViewportSize({ width: 1400, height: 900 });
   await fileInputs.nth(1).setInputFiles({ name: 'traces.otlp.json', mimeType: 'application/json', buffer: fixture.tracesBytes });
-  await page.getByRole('status').filter({ hasText: 'unsealed' }).waitFor({ timeout: 5000 });
+  await page.locator('[data-unsealed]').filter({ hasText: 'Unsealed' }).waitFor({ timeout: 5000 });
   await page.locator(`[data-trace-id="${fixture.flowTrace}"]`).waitFor({ timeout: 5000 });
   if (!(await page.locator('[data-unsealed]').isVisible())) fail('RG-ACC-007: a loose file is not marked unsealed');
   if (await page.getByRole('switch').isVisible()) fail('RG-ACC-007: a loose file offers an answer key');

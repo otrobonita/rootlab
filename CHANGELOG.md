@@ -36,7 +36,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   and YAML file of a bundle can be read in the page, as fields or as text.
 - **Rootgarden is easier to read.** Sentences are shown at the size the reader has chosen in the browser, 16 pixels for most, where
   they were down to 12. The list of traces and the waterfall stay compact. All of it grows on a very wide window. The example shows its own words only,
-  without the technical line above them. The list of traces and the details can be put away, for the waterfall to have the room. What is chosen is marked in dark green, no longer in black.
+  without the technical line above them. The list of traces and the details can be put away, for the waterfall to have the room. What can be pressed in the details is text, not a row of buttons. What is chosen is marked in dark green, no longer in black.
+- **Rootgarden opens more OpenTelemetry files of your own.** It read one request on each line only. Now it also takes one JSON value
+  over many lines, a list of requests, a file with a byte order mark, and times written as numbers. What it says of itself starts
+  with the open standard, and then the bundles of Rootplant. A bundle is read as strictly as before.
 - **Fixed: the list of traces in Rootgarden stays where it is** after a jump to a trace far down, and when its pane comes back on
   a small screen. It could run to its end, or turn up empty.
 - **New: Rootgarden shows logs and metrics** (RG-013), also of a loose file and of a blind case: the log records of a span stand

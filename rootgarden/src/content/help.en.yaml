@@ -2,9 +2,9 @@
 open:
   title: What you can open
   body: >
-    A bundle is one test case in a ZIP file. A folder can hold many of them, with the answers of a tool and its scorecard.
-    An OTLP file is telemetry on its own, for example from your own system. Rootgarden shows that too, but nobody knows the
-    answer to it.
+    An OpenTelemetry file (OTel) holds traces, logs or metrics, for example from your own system. Nobody knows the answer to
+    it yet. A bundle from Rootplant is a test case in a ZIP file, with the answer inside. A folder can hold many bundles,
+    with a tool's answers and its scorecard.
 
 traces:
   title: Traces
@@ -51,7 +51,7 @@ files:
   title: Files
   body: >
     Everything in the bundle, and what each file is for. Each file is checked against its fingerprint in manifest.json, so
-    you know that nobody has changed it. Press Read to look inside. Each field has its own explanation behind an i.
+    you know that nobody has changed it. Press More to look inside. Each field has its own explanation behind an i.
 
 cases:
   title: Cases

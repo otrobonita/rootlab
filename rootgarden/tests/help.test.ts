@@ -104,6 +104,18 @@ describe('help (RG-007, RG-009)', () => {
   });
 });
 
+describe('what can be opened', () => {
+  it('names the open standard first, and leads to Rootplant where it is named', () => {
+    const banner = document.querySelector('.rg-banner')!;
+    expect(banner.textContent!.indexOf('OpenTelemetry')).toBeLessThan(banner.textContent!.indexOf('Rootplant'));
+    const link = banner.querySelector('a')!;
+    expect([link.textContent, link.href, link.target, link.rel]).toEqual(['Rootplant', 'https://rootplant.vercel.app/', '_blank', 'noopener noreferrer']);
+    expect(document.querySelector('.rg-subtitle')!.textContent).toBe('Trace & Bundle Viewer');
+    button('Help').click();
+    expect(dialog()!.querySelectorAll('a[href="https://rootplant.vercel.app"]').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('the example (RG-008)', () => {
   const step = (id: string): string => GUIDE[0]!.sections.find((s) => s.id === id)!.paragraphs.join(' ');
 

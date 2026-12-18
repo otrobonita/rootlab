@@ -56,6 +56,25 @@ export function renderSafeText(value: string): Node {
   return wrap;
 }
 
+const ROOTPLANT = 'https://rootplant.vercel.app';
+
+/** A link to another site, which opens beside the page. */
+export function outsideLink(text: string, href: string): HTMLAnchorElement {
+  const link = el('a', 'rg-link', text);
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+/** A text of our own, where the first mention of Rootplant leads to it. Never for a text from a file: those hold no links (RG-019). */
+export function ownText(text: string): Array<Node | string> {
+  const named = /Rootplant|rootplant\.vercel\.app/.exec(text);
+  if (!named) return [text];
+  const at = named.index;
+  return [text.slice(0, at), outsideLink(named[0], ROOTPLANT), text.slice(at + named[0].length)];
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1000 * 1000) return `${(bytes / 1000).toFixed(1)} kB`;

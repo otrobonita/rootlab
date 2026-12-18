@@ -3,7 +3,7 @@
  */
 
 import { ROOTGARDEN_VERSION } from '../core/version.ts';
-import { el } from './dom.ts';
+import { el, outsideLink, ownText } from './dom.ts';
 import { showModal } from './modal.ts';
 
 const HIDDEN_KEY = 'rootgarden.about.hidden';
@@ -51,20 +51,18 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample:
 
   const steps = el('ol', 'rp-about-steps');
   for (const [before, strong, after] of [
-    ['Open a bundle: a zip file with everything the agents did.', '', ''],
+    ['Open your own OpenTelemetry file, or a bundle from Rootplant: a test case with a known answer.', '', ''],
     ['Pick a case that went wrong, and follow it backwards.', '', ''],
     ['Decide what you think the cause is.', '', ''],
-    ['Press ', 'Show answer key', ', and see if you were right.'],
+    ['With a bundle, press ', 'Show answer key', ', and see if you were right.'],
   ] as const) {
-    const li = el('li', '', before);
+    const li = el('li');
+    li.append(...ownText(before));
     if (strong) li.append(el('strong', '', strong), after);
     steps.append(li);
   }
 
-  const source = el('a', '', 'github.com/otrobonita/rootlab');
-  source.href = 'https://github.com/otrobonita/rootlab';
-  source.target = '_blank';
-  source.rel = 'noopener noreferrer';
+  const source = outsideLink('github.com/otrobonita/rootlab', 'https://github.com/otrobonita/rootlab');
 
   const hide = el('input');
   hide.type = 'checkbox';
