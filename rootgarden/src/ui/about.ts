@@ -85,7 +85,7 @@ export function openAbout(page: HTMLElement, returnTo: HTMLElement, openExample:
     el(
       'p',
       'rp-about-lead',
-      'When AI agents give the wrong answer, every step can still say OK. Rootgarden shows you what each agent did, step by step, so that you can find the one that went wrong. You do not need to know code or statistics.',
+      'When AI agents give the wrong answer, every step can still say OK. Rootgarden shows you what each agent did, step by step, so that you can find the one that went wrong, and keep it from happening again. You do not need to know code or statistics.',
     ),
     el('h3', 'rp-about-subtitle', 'How it works'),
     steps,

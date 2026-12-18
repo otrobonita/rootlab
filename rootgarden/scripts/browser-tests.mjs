@@ -269,8 +269,8 @@ try {
   if ((await dialog.count()) !== 0) fail('About shows again in the same session');
   await page.getByRole('button', { name: 'Open the example' }).click();
   const guide = page.getByRole('region', { name: 'The example, step by step' });
-  for (let at = 1; at <= 6; at++) {
-    await guide.getByText(`Step ${at} of 6`).waitFor({ timeout: 15000 });
+  for (let at = 1; at <= 7; at++) {
+    await guide.getByText(`Step ${at} of 7`).waitFor({ timeout: 15000 });
     const chosen = page.locator('.rg-trace-row[aria-pressed="true"]');
     await chosen.waitFor({ timeout: 5000 });
     // The virtual list draws its rows again after a step, and a row has no box while it does, so ask again until it settles.
@@ -282,9 +282,9 @@ try {
     }
     if (!shown) fail(`step ${at} of the example: the order it is about does not show in the list`);
     if (at === 4 && !(await page.getByText('Showing 65 of 364 traces').isVisible())) fail('step 4 of the example does not show its filter');
-    if (at < 6) await guide.getByRole('button', { name: 'Next' }).click();
+    if (at < 7) await guide.getByRole('button', { name: 'Next' }).click();
   }
-  await page.getByRole('tabpanel', { name: 'Answer' }).getByText('rootproof-baseline-rank-corr').waitFor({ timeout: 5000 });
+  await page.getByRole('tabpanel', { name: 'Answer' }).getByText('The tool blames the dose capacity agent').waitFor({ timeout: 5000 });
   if (await page.locator('.rg-banner').isVisible()) fail('a technical message stands over the example');
   if ((await page.getByRole('switch').getAttribute('aria-checked')) !== 'false') fail('the example shows the answer key by itself');
   await guide.getByRole('button', { name: 'Test your own tools' }).click();
@@ -345,7 +345,7 @@ try {
   await page.getByText('Opened any-name.json: 1 trace.').waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Open something else' }).click();
   await page.getByRole('menuitem', { name: 'The example' }).click();
-  await guide.getByText('Step 1 of 6').waitFor({ timeout: 15000 });
+  await guide.getByText('Step 1 of 7').waitFor({ timeout: 15000 });
 
   // RG-006: a file of the bundle, with the text of its schema
   await page.getByRole('tab', { name: 'Files' }).click();

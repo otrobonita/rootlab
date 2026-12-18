@@ -44,11 +44,11 @@ const FILTERS: Array<{ id: string; label: string; keeps: (v: Verdict) => boolean
 ];
 
 const FIRST: Record<Verdict['firstSuspect'], string> = {
-  cause: 'the cause',
-  cause_service: "the cause's service",
-  path: 'on the path',
-  decoy: 'a decoy',
-  other: 'other',
+  cause: 'the root cause',
+  cause_service: 'the right service',
+  path: 'a harmed step',
+  decoy: 'a false lead',
+  other: 'not involved',
   nothing_found: 'nothing found',
   error: 'error',
 };

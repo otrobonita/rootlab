@@ -270,6 +270,11 @@ export class BundleSession {
     return this.openIndex.match(query, { targetOutcome: key?.target_outcome ?? null, affected: key?.affected_trace_ids ?? [] });
   }
 
+  private causeIsSilent({ root_cause: cause }: GroundTruth): boolean {
+    const span = cause && this.index?.trace(cause.traceId)?.spans.find((s) => s.spanId === cause.spanId);
+    return Boolean(span) && span!.statusCode !== 2;
+  }
+
   /** Turns the key on or off. With it on, the view of it goes out, with the marks on the spans of one trace. */
   setKeyVisible(visible: boolean, traceId: string | null = null): { visible: boolean; key: KeyView | null; marks: Map<string, SpanMarks> | null } {
     if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file or a blind case has no answer key');
@@ -280,7 +285,7 @@ export class BundleSession {
     this.ready.delete('manifest.json');
     return {
       visible: this.keyVisible,
-      key: this.keyVisible ? keyViewOf(this.groundTruth) : null,
+      key: this.keyVisible ? keyViewOf(this.groundTruth, this.causeIsSilent(this.groundTruth)) : null,
       marks: traceId === null ? null : this.marks(traceId),
     };
   }

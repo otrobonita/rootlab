@@ -619,10 +619,11 @@ input:focus-visible,
   color: #ffffff;
 }
 
+/* the root cause is amber, and the steps it harmed are a pale amber: one story, and none of it red, which means error */
 .rg-badge-cause {
-  background: var(--rp-orange);
-  border-color: #6e1f06;
-  color: #ffffff;
+  background: var(--rp-crt-amber);
+  border-color: var(--rp-amber-dark);
+  color: #2b1c00;
 }
 
 .rg-badge-hop {
@@ -1117,11 +1118,11 @@ select.rg-field:first-child {
 }
 
 .rg-bar-fill.is-cause {
-  fill: #ff6a38;
+  fill: var(--rp-crt-amber);
 }
 
 .rg-bar-fill.is-decoy {
-  fill: var(--rp-crt-amber);
+  fill: #b9a6f2;
 }
 
 .rg-bar-event {
@@ -1985,4 +1986,122 @@ select.rg-field:first-child {
   font-weight: 600;
   text-align: center;
   pointer-events: none;
+}
+
+/* The key and the answer, told as a story: what it comes to first, and what a specialist wants behind an arrow */
+.rg-cause,
+.rg-verdict {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rp-border);
+  border-left: 5px solid var(--rp-border-dark);
+  border-radius: 5px;
+  background: var(--rp-plate-hi);
+}
+
+.rg-cause {
+  border-color: var(--rp-amber-dark);
+  border-left-color: var(--rp-crt-amber);
+  background: #fff8e8;
+}
+
+.rg-verdict.is-right {
+  border-left-color: var(--rg-active);
+}
+
+.rg-verdict.is-close {
+  border-left-color: var(--rp-crt-amber);
+}
+
+.rg-verdict.is-wrong {
+  border-left-color: var(--rp-orange);
+}
+
+.rg-tabpanel .rg-cause-what,
+.rg-tabpanel .rg-verdict-title {
+  margin: 8px 0 6px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rg-tabpanel .rg-verdict-title:first-child {
+  margin-top: 0;
+}
+
+.rg-cause .rg-table-wrap {
+  margin: 8px 0;
+}
+
+.rg-wrote td {
+  vertical-align: top;
+}
+
+.rg-tabpanel .rg-wrote p {
+  margin: 0;
+  font-size: var(--rg-dense);
+}
+
+/* what was wrong is marked by more than a colour */
+.rg-wrong {
+  font-weight: 700;
+  text-decoration: underline wavy var(--rp-orange) 1.5px;
+  text-underline-offset: 4px;
+}
+
+.rg-step-number {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 6px;
+  font-family: var(--rp-font-mono);
+  font-weight: 700;
+  color: var(--rp-ink-muted);
+}
+
+.rg-more {
+  margin: 14px 0 0;
+  border-top: 1px solid var(--rp-border);
+  padding-top: 8px;
+}
+
+.rg-more > summary,
+.rg-suspect > summary {
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.rg-more > summary {
+  color: var(--rg-active);
+  font-weight: 600;
+}
+
+.rg-more[open] > summary {
+  margin-bottom: 8px;
+}
+
+.rg-suspects {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.rg-suspects > li {
+  border-bottom: 1px solid var(--rp-border);
+}
+
+.rg-suspect > summary {
+  padding: 8px 0;
+}
+
+.rg-suspect-name {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.rg-suspect-why {
+  padding: 0 0 10px 1.4em;
+}
+
+.rg-tabpanel .rg-lead-name {
+  font-weight: 600;
 }

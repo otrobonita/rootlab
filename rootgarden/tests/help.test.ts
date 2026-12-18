@@ -6,7 +6,7 @@ import { BundleSession } from '../src/core/bundle-session.ts';
 import { ANY_TRACE } from '../src/core/query.ts';
 import { aboutIsDue } from '../src/ui/about.ts';
 import { mountRootgarden, type RootgardenController } from '../src/ui/app.ts';
-import { EXAMPLE_STEPS, EXAMPLE_TRACE } from '../src/ui/example.ts';
+import { ERROR_TRACE, EXAMPLE_STEPS, EXAMPLE_TRACE } from '../src/ui/example.ts';
 import { SessionBackend } from '../src/ui/worker-client.ts';
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
@@ -171,7 +171,15 @@ describe('the example (RG-008)', () => {
 
     session.openAnswer(ours('example/simple-tool.answer.json'));
     expect(session.readAnswer()).toMatchObject({ rank: 3, first_suspect: 'path' });
-    expect(step('simple_tool')).toContain('The real cause is third');
+    expect(step('simple_tool')).toContain('The root cause is number 3');
+
+    // the order with the red error was approved, and is none of those that the fault stopped
+    const red = session.trace(ERROR_TRACE);
+    expect(red.spans.filter((s) => s.statusCode === 2).map((s) => s.component)).toEqual(['tool:notify_ward']);
+    expect(red.spans.flatMap((s) => s.attributes).find((a) => a.key === 'clinical.decision')!.value).toBe('approve');
+    expect(wrongly.has(ERROR_TRACE)).toBe(false);
+    expect(step('not_the_error')).toContain(`stopped ${wrongly.size} patients`);
+    expect(key!.causeSilent).toBe(true);
   });
 
   it('leads through the case, leaves the key to the reader, and ends with their own tools', async () => {

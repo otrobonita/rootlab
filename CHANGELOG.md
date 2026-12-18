@@ -39,6 +39,10 @@ A change that touches a file in `schema/`, a command or a release file adds a li
   without the technical line above them. The list of traces and the details can be put away, for the waterfall to have the room. What can be pressed in the details is text, not a row of buttons. One button opens everything: a ZIP at once,
   and the rest from a menu. The name leads back to the start page, where what was open waits, and a file held over the page is told where
   to go. What is chosen is marked in dark green, no longer in black.
+- **Rootgarden tells the answer key in plain words**: what the step with the root cause did, what it wrote and what it should have
+  been, the steps it harmed, and how many were harmed. A step that caused the fault without an error is marked *hidden root cause*,
+  in amber. A tool's answer starts with how it did, and lists whom it blames in a line each; its scores and reasons open from
+  there. The words *hop*, *symptom*, *decoy* and *affected* became *harmed*, *wrong outcome*, *false lead* and *harmed*.
 - **Rootgarden opens more OpenTelemetry files of your own.** It read one request on each line only. Now it also takes one JSON value
   over many lines, a list of requests, a file with a byte order mark, and times written as numbers. What it says of itself starts
   with the open standard, and then the bundles of Rootplant. A bundle is read as strictly as before.

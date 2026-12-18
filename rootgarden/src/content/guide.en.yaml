@@ -43,21 +43,32 @@ parts:
           - >
             The first came after 5 hours and 13 minutes. Now you know what broke, when it started, and who to call.
 
+      - id: not_the_error
+        title: The red error is not it either
+        paragraphs:
+          - >
+            Did you see a red ERR in the list? That is another order. It was approved, but the message to the ward
+            failed.
+          - >
+            Red is easy to see, so it is easy to blame. The fault that stopped 49 patients never said a word. That is
+            why you follow the values, and not only the errors.
+
       - id: were_you_right
         title: Check if you were right
         paragraphs:
           - >
-            We broke this system on purpose, so the true cause is known. Press Show answer key, and compare it with yours.
+            We broke this system on purpose, so the true cause is known. Press Show answer key. It says in plain words
+            what went wrong, and what each step should have written.
           - >
-            The key also shows the false leads: changes that happened at the same time, but did no harm. They are there
+            It also shows the false leads: changes that happened at the same time, but did no harm. They are there
             because real systems have them too.
 
       - id: simple_tool
         title: You found it. Would your tools?
         paragraphs:
           - >
-            A simple program got the same test case. See its answer under Answer: it blames the agent that only
-            calculated with the wrong number. The real cause is third on its list.
+            A simple program got the same test case, and it was wrong. It blames an agent that was harmed. The root
+            cause is number 3 on its list.
           - >
             So how would your monitoring tool do? Or your AI assistant? You can try them on test cases like this one,
             where the answer is known.
@@ -198,10 +209,11 @@ parts:
         title: How a tool's answer is marked
         paragraphs:
           - >
-            A tool names its suspects, the most likely first. With the key shown, each gets a mark. The cause is right.
-            The cause's service is close: the right place, but not the exact part.
+            A tool names its suspects, the most likely first. With the key shown, each gets a mark. Root cause is
+            right. Right service is close: the right place, but not the exact part.
           - >
-            On the path was harmed, but did not start it. A decoy is a false lead. Other has nothing to do with it.
+            Harmed is a step that the fault went through. A false lead looks guilty, but did nothing. Not involved has
+            no part in it at all.
 
       - id: nothing_to_find
         title: Test cases with nothing to find

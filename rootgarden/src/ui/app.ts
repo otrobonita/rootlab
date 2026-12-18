@@ -5,13 +5,15 @@
 import { tellsTheAnswer } from '../core/key-files.ts';
 import { formatClock, formatCoarse, parseClock } from '../core/clock.ts';
 import { ANY_TRACE, isAnyTrace, type AttributeClause, type AttributeFacet, type AttributeOp, type TraceQuery } from '../core/query.ts';
-import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, SuspectClass, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
+import type { AnswerReading, CaseRow, OpenedHead, KeyView, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, TraceSpan, TraceSummary } from '../core/types.ts';
 import { openAbout } from './about.ts';
+import { renderAnswer, renderNoAnswer } from './answer-panel.ts';
 import { caseName, createCasesView } from './cases.ts';
 import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } from './dom.ts';
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
 import { renderFile } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
+import { renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
 import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
 import { createSplitButton } from './split-button.ts';
@@ -30,33 +32,6 @@ type InspectorTab = 'span' | 'key' | 'answer' | 'signals' | 'files';
 
 /** The pane a narrow screen shows; a wide screen shows all three side by side. */
 type WorkspaceView = 'traces' | 'waterfall' | 'inspect';
-
-/** The words of `rootlab inspect` for the class of a suspect, so that the two read alike. */
-const CLASS_LABEL: Record<SuspectClass, string> = {
-  cause: 'the cause',
-  cause_service: "the cause's service",
-  path: 'on the path',
-  decoy: 'a decoy',
-  other: 'other',
-  false_alarm: 'false alarm',
-};
-const CLASS_BADGE: Record<SuspectClass, string> = {
-  cause: 'rg-badge rg-badge-cause',
-  cause_service: 'rg-badge rg-badge-cause',
-  path: 'rg-badge rg-badge-hop',
-  decoy: 'rg-badge rg-badge-decoy',
-  other: 'rg-badge',
-  false_alarm: 'rg-badge rg-badge-error',
-};
-const FIRST_LABEL: Record<AnswerReading['first_suspect'], string> = {
-  cause: 'the cause',
-  cause_service: "the cause's service",
-  path: 'on the path of harm',
-  decoy: 'a decoy: misled',
-  other: 'none of the key',
-  nothing_found: 'nothing: the tool found nothing',
-  error: 'nothing: the answer is an error',
-};
 
 /** A text from a file that has to fit on a line. */
 const shortText = (text: string): string => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
@@ -741,7 +716,7 @@ export function mountRootgarden(
       { kind: 'shared', label: `Shared state (${bundle.meta.sharedRunCount})` },
     ];
     if (keyVisible && key) {
-      optionsList.push({ kind: 'affected', label: `Affected (${key.affected.size})` });
+      optionsList.push({ kind: 'affected', label: `Harmed (${key.affected.size})` });
     }
     for (const opt of optionsList) {
       const btn = el('button', 'rp-btn', opt.label);
@@ -807,13 +782,13 @@ export function mountRootgarden(
 
       if (keyVisible && key) {
         if (key.root_cause?.traceId === t.traceId) {
-          badges.append(el('span', 'rg-badge rg-badge-cause', 'cause'));
+          badges.append(el('span', 'rg-badge rg-badge-cause', 'root cause'));
         }
         if (key.affected.has(t.traceId)) {
-          badges.append(el('span', 'rg-badge rg-badge-hop', 'affected'));
+          badges.append(el('span', 'rg-badge rg-badge-hop', 'harmed'));
         }
         if (key.withDecoy.has(t.traceId)) {
-          badges.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+          badges.append(el('span', 'rg-badge rg-badge-decoy', 'false lead'));
         }
       }
       // what is marked by two things is a flow, and the room goes to its name
@@ -1065,265 +1040,44 @@ export function mountRootgarden(
   }
 
   function renderAnswerKeySection(): void {
-    keySection.replaceChildren();
-    keySection.append(el('h3', 'rg-panel-title', keyVisible ? 'Answer key (shown)' : 'Answer key (hidden)'));
-
     if (!keyVisible || !key) {
-      const note = el(
-        'p',
-        'rg-muted',
-        'Key hidden: nothing from ground-truth.json is loaded into the page until you turn on Show answer key.',
-      );
-      keySection.append(note);
+      renderHiddenKey(keySection);
       return;
     }
-
-    const gt = key;
-    const isNegative = gt.root_cause === null || gt.inert === true;
-
-    const facts = el('ul', 'rg-facts');
-    const addFact = (label: string, value: string) => {
-      const li = el('li');
-      li.append(el('strong', '', `${label}: `), renderSafeText(value));
-      facts.append(li);
-    };
-    addFact('Scenario', gt.scenario_name);
-    addFact('Target outcome', gt.target_outcome);
-    addFact('Kind', isNegative ? (gt.inert ? 'Negative control (inert)' : 'Negative control') : 'Planted cause');
-    if (gt.fault_type) addFact('Fault type', gt.fault_type);
-    if (gt.path_length !== undefined) addFact('Path length', String(gt.path_length));
-    addFact('Affected flow traces', String(gt.affected.size));
-    keySection.append(facts);
-
-    const grid = el('div', 'rg-key-stack');
-
-    // Origin card
-    const originCard = el('div', 'rg-card');
-    originCard.append(el('h4', '', 'Planted cause origin'));
-    if (!gt.root_cause) {
-      originCard.append(el('p', '', 'No cause was planted in this negative control.'));
-    } else {
-      if (gt.inert) {
-        originCard.append(el('p', 'rg-muted', 'Inert negative control: the planted change had its causal effect cut.'));
-      }
-      const who = el('p', 'rg-mono');
-      who.append(renderSafeText(gt.root_cause.origin ?? gt.root_cause.service ?? gt.root_cause.spanId));
-      if (gt.root_cause.service && gt.root_cause.origin) {
-        who.append(document.createTextNode(' · service '), renderSafeText(gt.root_cause.service));
-      }
-      const desc = el('p');
-      desc.append(renderSafeText(gt.root_cause.description));
-      originCard.append(
-        who,
-        desc,
-        makeSpanJumpButton(
-          `Go to origin span (${shortId(gt.root_cause.spanId, 16)})`,
-          gt.root_cause.traceId,
-          gt.root_cause.spanId,
-        ),
-      );
-    }
-    grid.append(originCard);
-
-    // The path: the hops from the origin to the symptom
-    const chainCard = el('div', 'rg-card');
-    chainCard.append(el('h4', '', `Path (${gt.chain.length} ${gt.chain.length === 1 ? 'hop' : 'hops'})`));
-    if (gt.chain.length === 0) {
-      chainCard.append(el('p', 'rg-muted', 'No hops: the key gives no path.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const hop of gt.chain) {
-        const li = el('li');
-        const labelParts = [`Hop ${hop.hop}`, hop.step ?? hop.agent ?? hop.service ?? hop.spanId, `(${hop.mechanism})`];
-        if (hop.cross_trace) labelParts.push('[cross-trace]');
-        const head = el('p', 'rg-mono');
-        head.append(renderSafeText(labelParts.join(' · ')));
-        const exp = el('p');
-        exp.append(renderSafeText(hop.explanation));
-        li.append(head, exp, makeSpanJumpButton(`Go to hop ${hop.hop}`, hop.traceId, hop.spanId));
-        list.append(li);
-      }
-      chainCard.append(list);
-    }
-    grid.append(chainCard);
-
-    // Decoys card
-    const decoyCard = el('div', 'rg-card');
-    decoyCard.append(
-      el('h4', '', gt.decoys.length === gt.decoySpans ? `Decoys (${gt.decoySpans})` : `Decoys (${gt.decoys.length}, in ${gt.decoySpans} spans)`),
-    );
-    if (gt.decoys.length === 0) {
-      decoyCard.append(el('p', 'rg-muted', 'No decoys in this bundle.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const { decoy, spans } of gt.decoys) {
-        const li = el('li');
-        const head = el('p', 'rg-mono');
-        head.append(
-          renderSafeText(decoy.service ? `${decoy.decoy_id} · ${decoy.service}` : decoy.decoy_id),
-        );
-        if (spans > 1) head.append(el('span', 'rg-muted', ` · ${spans} spans`));
-        li.append(head);
-        if (decoy.description) {
-          const d = el('p');
-          d.append(renderSafeText(decoy.description));
-          li.append(d);
-        }
-        const why = el('p');
-        why.append(el('strong', '', 'Why not causal: '), renderSafeText(decoy.why_not_causal));
-        li.append(why, makeSpanJumpButton(spans > 1 ? 'Go to the first decoy span' : 'Go to decoy span', decoy.traceId, decoy.spanId));
-        list.append(li);
-      }
-      decoyCard.append(list);
-    }
-    grid.append(decoyCard);
-
-    // Symptoms card
-    const symptomCard = el('div', 'rg-card');
-    symptomCard.append(el('h4', '', `Symptom spans (${gt.symptomCount})`));
-    if (gt.symptoms.length === 0) {
-      symptomCard.append(el('p', 'rg-muted', 'No symptom spans recorded.'));
-    } else {
-      const list = el('ul', 'rg-list-plain');
-      for (const sym of gt.symptoms) {
-        const li = el('li');
-        const obs = el('p');
-        obs.append(renderSafeText(sym.observable));
-        li.append(obs, makeSpanJumpButton(`Symptom (${shortId(sym.traceId, 8)})`, sym.traceId, sym.spanId));
-        list.append(li);
-      }
-      if (gt.symptomCount > gt.symptoms.length) {
-        const more = el('li', 'rg-muted', `…and ${gt.symptomCount - gt.symptoms.length} more symptom spans marked in the trace list.`);
-        list.append(more);
-      }
-      symptomCard.append(list);
-    }
-    grid.append(symptomCard);
-
-    keySection.append(grid);
+    renderKey(keySection, key, bundle?.meta.flowCount ?? 0, {
+      jump: makeSpanJumpButton,
+      showHarmed: () => {
+        resetFilters();
+        setQuery({ kind: 'affected' });
+        sideTraces.open();
+        setView('traces');
+      },
+    });
   }
 
   function renderToolAnswerSection(): void {
-    answerSection.replaceChildren();
     clearAnswerBtn.hidden = !answer;
-    answerSection.append(el('h3', 'rg-panel-title', 'Tool answer'));
     if (!answer) {
-      answerSection.append(
-        el('p', 'rg-muted', 'No answer open. Open the answer.json a tool wrote for this bundle to see what it named.'),
-      );
+      renderNoAnswer(answerSection);
       return;
     }
-
-    const facts = el('ul', 'rg-facts');
-    const addFact = (label: string, value: string) => {
-      const li = el('li');
-      li.append(el('strong', '', `${label}: `), renderSafeText(value));
-      facts.append(li);
-    };
-    // an answer may be named after its bundle, and so after the fault (RG-014)
-    if (answerFileName) addFact('File', answerOfCase && !keyVisible ? 'from the folder' : answerFileName);
-    addFact('Tool', `${answer.tool.name} ${answer.tool.version}`);
-    if (answer.adapter) addFact('Adapter', `${answer.adapter.name} ${answer.adapter.version}`);
-    addFact('Status', answer.status);
-    addFact('Target outcome', answer.target_outcome);
-    answerSection.append(facts);
-
-    // The answer read against the key (RG-015): only while the key shows, and by Rootproof's scoring code
     const reading = keyVisible ? answerReading : null;
-    if (reading) {
-      const box = el('div', 'rg-callout-key');
-      box.dataset.reading = 'true';
-      box.append(el('h4', '', 'Read against the key'));
-      const line = (label: string, value: string) => {
-        const p = el('p');
-        p.append(el('strong', '', `${label}: `), document.createTextNode(value));
-        box.append(p);
-      };
-      if (reading.other_outcome) {
-        line('Counted as an error', 'the answer is about another outcome than this bundle asks for, so what it names is not scored');
-        line('Outcome of the answer', shortText(answer.target_outcome));
-        line('Outcome of the bundle', shortText(key!.target_outcome));
-      } else if (reading.false_alarm !== null) {
-        line(
-          'Negative control',
-          reading.false_alarm
-            ? 'the answer names a suspect: a false alarm'
-            : reading.first_suspect === 'error'
-              ? 'the answer is an error: no false alarm, and not a pass either'
-              : 'the answer names nothing, which is right',
-        );
-      } else {
-        line('First suspect', FIRST_LABEL[reading.first_suspect]);
-        line('Rank of the cause', reading.rank === null ? 'not named' : String(reading.rank));
-        line("Rank of the cause or its service", reading.service_rank === null ? 'not named' : String(reading.service_rank));
-      }
-      const scored = currentCase()?.verdict;
-      if (scored && cases.tool() !== null && answerOfCase && (scored.rank !== reading.rank || scored.serviceRank !== reading.service_rank || scored.firstSuspect !== reading.first_suspect)) {
-        line('Differs from the scorecard', `its row says rank ${scored.rank ?? 'not named'} and first suspect ${FIRST_LABEL[scored.firstSuspect]}. This answer is not the one that was scored.`);
-      }
-      answerSection.append(box);
-    } else {
-      answerSection.append(
-        el(
-          'p',
-          'rg-muted',
-          bundle?.sealed
-            ? 'Turn the answer key on to see how each suspect reads against it: the cause, on the path, a decoy or other.'
-            : 'There is no answer key here, so the suspects are not classed.',
-        ),
-      );
-    }
-
-    if (answer.status === 'error' && answer.error) {
-      const errBox = el('div', 'rg-banner is-error');
-      errBox.append(el('strong', '', 'Tool error: '), renderSafeText(answer.error));
-      answerSection.append(errBox);
-    } else if (answer.status === 'nothing_found') {
-      answerSection.append(el('p', 'rg-muted', 'The tool reported nothing_found (no suspects named).'));
-    }
-
-    if (answer.suspects.length > 0) {
-      answerSection.append(el('h4', 'rg-panel-sub', `Suspects (${answer.suspects.length})`));
-      const list = el('ol', 'rg-list-plain');
-      answer.suspects.forEach((suspect, index) => {
-        const li = el('li');
-        const head = el('p', 'rg-mono');
-        head.append(el('strong', '', `#${index + 1} `), renderSafeText(suspect.component));
-        const cls = reading?.classes[index];
-        if (cls) {
-          const badge = el('span', CLASS_BADGE[cls], CLASS_LABEL[cls]);
-          badge.dataset.suspectClass = cls;
-          head.append(document.createTextNode(' '), badge);
-        }
-        li.append(head);
-
-        const metaParts: string[] = [];
-        if (suspect.attribute) metaParts.push(suspect.attribute);
-        if (suspect.score !== undefined) metaParts.push(`score ${suspect.score}`);
-        if (metaParts.length > 0) {
-          const meta = el('p', 'rg-mono rg-muted');
-          meta.append(renderSafeText(metaParts.join(' · ')));
-          li.append(meta);
-        }
-        if (suspect.reason) {
-          const reason = el('p');
-          reason.append(renderSafeText(suspect.reason));
-          li.append(reason);
-        }
-        if (suspect.span) {
-          li.append(
-            makeSpanJumpButton(
-              `Go to span ${shortId(suspect.span.traceId, 8)}:${shortId(suspect.span.spanId, 8)}`,
-              suspect.span.traceId,
-              suspect.span.spanId,
-            ),
-          );
-        }
-        list.append(li);
-      });
-      answerSection.append(list);
-    }
+    const scored = currentCase()?.verdict;
+    const differs = reading && scored && cases.tool() !== null && answerOfCase && (scored.rank !== reading.rank || scored.serviceRank !== reading.service_rank || scored.firstSuspect !== reading.first_suspect);
+    renderAnswer(answerSection, {
+      answer,
+      // an answer may be named after its bundle, and so after the fault (RG-014)
+      from: !answerFileName ? null : answerOfCase && !keyVisible ? 'from the folder' : answerFileName,
+      reading,
+      hasKey: bundle?.sealed === true,
+      outcome: key?.target_outcome ?? null,
+      differs: differs ? `Differs from the scorecard: its row says rank ${scored.rank ?? 'not named'}. This answer is not the one that was scored.` : null,
+      jump: makeSpanJumpButton,
+    });
   }
+
+  /** The step where the fault is: of the trace the key names, and in every other trace the same step when it went wrong there too. */
+  const isRootCause = (mark: SpanMarks, span: TraceSpan): boolean => mark.rootCause !== null || (mark.affectedOrigin && span.component === key?.root_cause?.origin);
 
   function spanAnnotations(spanId: string): SpanMarks | null {
     return (keyVisible && marks?.get(spanId)) || null;
@@ -1413,19 +1167,19 @@ export function mountRootgarden(
 
       const ann = spanAnnotations(sp.spanId);
       if (ann) {
-        if (ann.rootCause) label.append(el('span', 'rg-badge rg-badge-cause', 'cause origin'));
-        else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-cause', 'fault entry'));
+        if (isRootCause(ann, sp)) label.append(el('span', 'rg-badge rg-badge-cause', sp.statusCode === 2 ? 'root cause' : 'hidden root cause'));
+        else if (ann.affectedOrigin) label.append(el('span', 'rg-badge rg-badge-hop', 'a wrong value came in'));
         for (const h of ann.hops) {
-          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${h.hop}`));
+          label.append(el('span', 'rg-badge rg-badge-hop', `harmed ${h.hop}`));
         }
         if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
-          label.append(el('span', 'rg-badge rg-badge-hop', `hop ${ann.affectedHopIndex}`));
+          label.append(el('span', 'rg-badge rg-badge-hop', `harmed ${ann.affectedHopIndex}`));
         }
         if (ann.symptoms.length > 0 || ann.affectedSymptom) {
-          label.append(el('span', 'rg-badge rg-badge-symptom', 'symptom'));
+          label.append(el('span', 'rg-badge rg-badge-symptom', 'wrong outcome'));
         }
         if (ann.decoys.length > 0) {
-          label.append(el('span', 'rg-badge rg-badge-decoy', 'decoy'));
+          label.append(el('span', 'rg-badge rg-badge-decoy', 'false lead'));
         }
       }
 
@@ -1441,7 +1195,7 @@ export function mountRootgarden(
       const x = Math.max(0, Math.min(990, Math.round((sp.startOffsetMs / totalDur) * 1000)));
       const w = Math.max(10, Math.min(1000 - x, Math.round((sp.durationMs / totalDur) * 1000)));
       let fillClass = 'rg-bar-fill';
-      if (ann?.rootCause || ann?.affectedOrigin) fillClass += ' is-cause';
+      if (ann && (isRootCause(ann, sp) || ann.affectedOrigin)) fillClass += ' is-cause';
       else if (ann && ann.decoys.length > 0) fillClass += ' is-decoy';
       else if (sp.statusCode === 2) fillClass += ' is-error';
       else if (trace.kind === 'shared') fillClass += ' is-shared';
@@ -1504,50 +1258,11 @@ export function mountRootgarden(
       detail.append(msgP);
     }
 
-    // Answer key callout on this span when keyVisible is true (RG-014)
+    // what the key says of this step, while it shows (RG-014)
     const ann = spanAnnotations(sp.spanId);
-    if (ann) {
-      const hasNotes =
-        ann.rootCause ||
-        ann.affectedOrigin ||
-        ann.hops.length > 0 ||
-        ann.affectedHopIndex !== null ||
-        ann.symptoms.length > 0 ||
-        ann.affectedSymptom ||
-        ann.decoys.length > 0;
-      if (hasNotes) {
-        const box = el('div', 'rg-callout-key');
-        box.append(el('h4', '', 'Answer key on this span'));
-        if (ann.rootCause) {
-          const p = el('p');
-          p.append(el('strong', '', 'Cause origin: '), renderSafeText(ann.rootCause.description));
-          box.append(p);
-        } else if (ann.affectedOrigin) {
-          box.append(el('p', '', 'Fault entry span for this affected flow trace.'));
-        }
-        for (const hop of ann.hops) {
-          const p = el('p');
-          p.append(el('strong', '', `Hop ${hop.hop} of the path (${hop.mechanism}): `), renderSafeText(hop.explanation));
-          box.append(p);
-        }
-        if (ann.hops.length === 0 && ann.affectedHopIndex !== null) {
-          box.append(el('p', '', `Hop ${ann.affectedHopIndex} in this affected flow trace.`));
-        }
-        for (const sym of ann.symptoms) {
-          const p = el('p');
-          p.append(el('strong', '', 'Symptom: '), renderSafeText(sym.observable));
-          box.append(p);
-        }
-        if (ann.symptoms.length === 0 && ann.affectedSymptom) {
-          box.append(el('p', '', 'Symptom span of this affected flow trace.'));
-        }
-        for (const decoy of ann.decoys) {
-          const p = el('p');
-          p.append(el('strong', '', `Decoy (${decoy.decoy_id}) — why not causal: `), renderSafeText(decoy.why_not_causal));
-          box.append(p);
-        }
-        detail.append(box);
-      }
+    if (ann && key) {
+      const told = renderSpanNote(ann, isRootCause(ann, sp), sp.statusCode !== 2, key);
+      if (told) detail.append(told);
     }
 
     // Outgoing span links (RG-011: flow -> shared-state run)
@@ -1740,12 +1455,13 @@ export function mountRootgarden(
       clearFilters();
     }
     if (step.component) {
-      if (openTrace?.traceId !== EXAMPLE_TRACE && !(await selectTraceAndSpan(EXAMPLE_TRACE, null, false))) return;
+      const wanted = step.trace ?? EXAMPLE_TRACE;
+      if (openTrace?.traceId !== wanted && !(await selectTraceAndSpan(wanted, null, false))) return;
       const span = openTrace?.spans.find((s) => s.component === step.component);
       if (span) selectSpan(span.spanId);
       showSelectedSpanRow();
       // the order of the guide stands near the top of the list, with the one before it
-      const place = filteredTraces.findIndex((t) => t.traceId === EXAMPLE_TRACE);
+      const place = filteredTraces.findIndex((t) => t.traceId === wanted);
       scrollListTo(Math.max(0, place - 1) * rowHeight);
       renderVirtualTraceRows();
       // a narrow screen shows one pane: the list for a filter, and otherwise what the step wrote down

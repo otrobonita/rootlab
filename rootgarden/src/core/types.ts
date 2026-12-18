@@ -320,6 +320,8 @@ export interface KeyView
   symptomCount: number;
   affectedTraceIds: string[];
   decoyTraceIds: string[];
+  /** The step where the fault began reported no error, so nothing in the telemetry points at it. */
+  causeSilent: boolean;
 }
 
 export interface AnswerSuspectSpan {

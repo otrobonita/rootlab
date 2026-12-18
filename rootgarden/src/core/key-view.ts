@@ -25,7 +25,7 @@ function ensureEntry(map: Map<string, SpanMarks>, key: string): SpanMarks {
   return entry;
 }
 
-export function keyViewOf(gt: GroundTruth): KeyView {
+export function keyViewOf(gt: GroundTruth, causeSilent: boolean): KeyView {
   const decoys = new Map<string, KeyView['decoys'][number]>();
   // the key lists a decoy once per span that shows it
   for (const decoy of gt.decoys) {
@@ -49,6 +49,7 @@ export function keyViewOf(gt: GroundTruth): KeyView {
     symptomCount: gt.symptoms.length,
     affectedTraceIds: gt.affected_trace_ids,
     decoyTraceIds: [...new Set(gt.decoys.map((d) => d.traceId))],
+    causeSilent,
   };
 }
 

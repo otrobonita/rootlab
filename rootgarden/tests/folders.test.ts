@@ -201,7 +201,7 @@ describe('Cases in the page (RG-016, RG-017, RG-ACC-002, RG-ACC-010, RG-ACC-011)
     expect(p.host.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
     expect(p.host.outerHTML).not.toMatch(/SECRET_CANARY|hot_swap/);
     await p.app.setKeyVisible(true);
-    expect(p.answer()).toContain('on the path');
+    expect(p.answer()).toContain('harmed');
     expect(p.answer()).not.toContain('Differs from the scorecard');
 
     // the next case opens with its key hidden again

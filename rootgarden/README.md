@@ -60,6 +60,19 @@ A trace stays when every filter in use keeps it.
 | From, to | its root span starts in that time after the first flow, both ends included: the clock of `start_ms` in [`tabular.md`](../schema/tabular.md) section 2 |
 | Affected, target outcome | the answer key says so: they are on offer only while the key shows. The outcome is `y = 1` of `tabular.md` section 5 |
 
+### The key and an answer in plain words
+
+The key is told as a story: the root cause in a sentence, what it wrote and what it should have been, the steps it harmed, who was harmed, and the false leads. A root cause whose step reported no error is marked *hidden root cause*. An answer is told by how it did, and then by whom it blames. `src/core/plain-cause.ts` works the words out of the fields of the key and the wording that Rootplant gives them, by rules and without a model; a wording that no rule knows is shown as it is. The key as it is written, and the figures of a tool, stand under *For specialists*.
+
+| On the screen | In the key, and in `rootlab inspect` |
+|---|---|
+| root cause | `root_cause`, the cause |
+| right service | the cause's service |
+| harmed | a hop of `chain`, on the path |
+| wrong outcome | a symptom |
+| false lead | a decoy |
+| not involved | other |
+
 ### The size of text
 
 Text follows what it is for, by four sizes at the top of `src/ui/styles.css`: sentences at `1rem`, buttons and fields a little smaller, values in tables and badges at `0.8125rem`, and the list of traces and the waterfall at `0.75rem`, because the overview is worth more there than each line. Nothing is smaller, and `npm run check` (rule `readable-text`) refuses it. `1rem` is what the reader has chosen in the browser, and it grows on a window of 2,200 pixels and more.
@@ -71,7 +84,7 @@ A file name can name the fault, `index.json` lists the faults, and the order of 
 ### Help, and the example
 
 - **About** shows at the start, until the reader turns that off. **Help** holds the guide (`src/content/guide.en.yaml`) and the text of every info icon (`src/content/help.en.yaml`) (`RG-007`..`RG-009`). A text has at most 60 words; `tests/help.test.ts` counts them.
-- **Open the example** opens a bundle that comes with the page and leads through it in six steps: a medicine order that was stopped by mistake. The words are the first part of the guide, and `src/ui/example.ts` says what each step shows. Every figure in them is compared with the bundle by `tests/help.test.ts`.
+- **Open the example** opens a bundle that comes with the page and leads through it in seven steps: a medicine order that was stopped by mistake. The words are the first part of the guide, and `src/ui/example.ts` says what each step shows. Every figure in them is compared with the bundle by `tests/help.test.ts`.
 - **Files** shows each JSON and YAML file of a bundle, as fields or as its text (`RG-006`). The explanation of a field is its `description` in `../schema/`, read by the worker. `ground-truth.json` and `scenario.yaml` open only while the answer key shows, and the two names in `manifest.json` that can tell the fault are covered until then. The telemetry files, `edge.yaml` and `actions.yaml` have no schema of their own, so their fields have no explanation.
 
 The two files of the example are in `public/example/`. From the root of the repository, `ROOTPLANT_VERSION` set to `2.3.0`:

@@ -82,9 +82,9 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     host.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     await new Promise((r) => setTimeout(r, 10));
     const text = host.textContent ?? '';
-    expect(text).toContain('Decoys (2, in 3 spans)');
+    expect(text).toContain('False leads (2)');
     expect(text).toContain('2 spans');
-    expect(text.split('Why not causal:').length - 1).toBe(2);
+    expect(text.split('Why it is not the cause:').length - 1).toBe(2);
   });
 
   it('RG-010 & RG-014: keeps the waterfall beside the key: a jump selects the span, keeps the tab and keeps the focus', async () => {
@@ -105,7 +105,7 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(keyPanel.hidden).toBe(false);
     expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Key');
 
-    const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => /decoy span/.test(b.textContent ?? ''))!;
+    const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.closest('details')?.textContent?.startsWith('False leads'))!;
     jump.focus();
     jump.click();
     await new Promise((r) => setTimeout(r, 10));
@@ -201,7 +201,8 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     );
 
     const answerSec = host.querySelector('[data-section="tool-answer"]')!;
-    expect(answerSec.textContent).toContain('#1');
+    expect(answerSec.querySelector('.rg-verdict-title')!.textContent).toContain('The tool blames the');
+    expect(answerSec.textContent).toContain('Is that right? Press Show answer key');
     expect(answerSec.textContent).toContain(hostileReason);
 
     // RG-015: no class of a suspect while the key is hidden; with it on, the class Rootproof's scoring gives
@@ -209,14 +210,15 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(answerSec.querySelector('[data-reading]')).toBeNull();
     await app.setKeyVisible(true);
     expect(answerSec.querySelector('[data-suspect-class]')?.getAttribute('data-suspect-class')).toBe('cause');
-    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Rank of the cause: 1');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toBe('RightThe tool named the root cause first.');
+    expect(answerSec.textContent).toContain('Rank of the cause: 1');
     // an answer about another outcome: an error with the key on, and not a word of it while the key is hidden (RG-014)
     await app.loadAnswerBytes('other.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID, { target_outcome: 'another.outcome=yes' }));
-    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('Counted as an error');
-    expect(answerSec.querySelector('[data-reading]')?.textContent).not.toContain('Rank of the cause');
+    expect(answerSec.querySelector('[data-reading]')?.textContent).toContain('counts as an error');
+    expect(answerSec.textContent).not.toContain('Rank of the cause');
     expect(answerSec.querySelector('[data-suspect-class]')).toBeNull();
     await app.setKeyVisible(false);
-    expect(answerSec.textContent).not.toMatch(/Counted as an error|policy_agent\.credit\.decision=deny/);
+    expect(answerSec.textContent).not.toMatch(/counts as an error|policy_agent\.credit\.decision=deny/);
     await app.setKeyVisible(true);
     await app.loadAnswerBytes('good.answer.json', makeSampleAnswer(SAMPLE_BUNDLE_ID));
     expect(answerSec.querySelector('[data-suspect-class]')).not.toBeNull();
