@@ -3,7 +3,7 @@
  * of the one trace that is open. The whole key can be a megabyte, and stays in the worker.
  */
 
-import type { GroundTruth, KeyView, SpanMarks } from './types.ts';
+import type { Change, Comparison, GroundTruth, KeyView, SpanMarks } from './types.ts';
 
 /** Symptoms that the key panel lists; the rest are marked on their spans. */
 const SYMPTOMS = 8;
@@ -19,13 +19,14 @@ function ensureEntry(map: Map<string, SpanMarks>, key: string): SpanMarks {
       affectedOrigin: false,
       affectedHopIndex: null,
       affectedSymptom: false,
+      changes: [],
     };
     map.set(key, entry);
   }
   return entry;
 }
 
-export function keyViewOf(gt: GroundTruth, causeSilent: boolean): KeyView {
+export function keyViewOf(gt: GroundTruth, causeSilent: boolean, compare: Comparison | null = null): KeyView {
   const decoys = new Map<string, KeyView['decoys'][number]>();
   // the key lists a decoy once per span that shows it
   for (const decoy of gt.decoys) {
@@ -50,12 +51,14 @@ export function keyViewOf(gt: GroundTruth, causeSilent: boolean): KeyView {
     affectedTraceIds: gt.affected_trace_ids,
     decoyTraceIds: [...new Set(gt.decoys.map((d) => d.traceId))],
     causeSilent,
+    compare,
   };
 }
 
-/** What the key says of the spans of one trace, by span id. */
-export function marksOf(gt: GroundTruth, traceId: string): Map<string, SpanMarks> {
+/** What the key says of the spans of one trace, by span id, with what differs from the twin when there is one. */
+export function marksOf(gt: GroundTruth, traceId: string, changes: ReadonlyMap<string, Change[]> = new Map()): Map<string, SpanMarks> {
   const marks = new Map<string, SpanMarks>();
+  for (const [spanId, found] of changes) ensureEntry(marks, spanId).changes = found;
   const here = (item: { traceId: string }) => item.traceId === traceId;
   if (gt.root_cause && here(gt.root_cause)) ensureEntry(marks, gt.root_cause.spanId).rootCause = gt.root_cause;
   for (const hop of gt.chain.filter(here)) ensureEntry(marks, hop.spanId).hops.push(hop);

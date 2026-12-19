@@ -23,16 +23,21 @@ const button = (label: string, act: () => void): HTMLButtonElement => {
   return btn;
 };
 
-export function renderFile(name: string, purpose: string, note: string | null, hooks: FileViewHooks): HTMLElement {
+/** How a file is shown: `account` is its story in plain words, for the file that has one. */
+export type FileView = 'readable' | 'fields' | 'raw';
+
+export function renderFile(name: string, purpose: string, note: string | null, hooks: FileViewHooks, account: (() => HTMLElement) | null = null, start: FileView = 'readable'): HTMLElement {
   const view = el('div', 'rg-file-view');
   const body = el('div');
   const title = el('h3', 'rg-panel-title rg-file-title', name);
-  const readable = button('Readable', () => show(true));
-  const raw = button('Raw text', () => show(false));
+  const readable = button('Readable', () => show('readable'));
+  const fields = button('All fields', () => show('fields'));
+  const raw = button('Raw text', () => show('raw'));
   const switcher = el('div', 'rg-filter-bar');
   switcher.setAttribute('role', 'group');
   switcher.setAttribute('aria-label', 'Show the file as');
-  switcher.append(readable, raw);
+  // without an account, the fields are what there is to read
+  switcher.append(readable, ...(account ? [fields] : []), raw);
   view.append(button('← All files', hooks.back), title, el('p', '', purpose));
   if (note) view.append(el('p', 'rg-muted', note));
   view.append(switcher, body);
@@ -114,10 +119,16 @@ export function renderFile(name: string, purpose: string, note: string | null, h
     }
   }
 
-  function show(fields: boolean): void {
-    readable.setAttribute('aria-pressed', String(fields));
-    raw.setAttribute('aria-pressed', String(!fields));
-    if (fields) {
+  function show(as: FileView): void {
+    const asked = as === 'fields' && !account ? 'readable' : as;
+    readable.setAttribute('aria-pressed', String(asked === 'readable'));
+    fields.setAttribute('aria-pressed', String(asked === 'fields'));
+    raw.setAttribute('aria-pressed', String(asked === 'raw'));
+    if (asked === 'readable' && account) {
+      body.replaceChildren(account());
+      return;
+    }
+    if (asked !== 'raw') {
       body.replaceChildren();
       void addFields(body, [], 0);
       return;
@@ -129,6 +140,6 @@ export function renderFile(name: string, purpose: string, note: string | null, h
     body.replaceChildren(pre);
     void addRaw(pre, 0);
   }
-  show(true);
+  show(start);
   return view;
 }

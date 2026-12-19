@@ -72,7 +72,7 @@ describe('Bundle manifest verification & overview (RG-001, RG-005)', () => {
     ]);
     const gtRow = overview.find((r) => r.name === 'ground-truth.json')!;
     expect(gtRow.required).toBe(true);
-    expect(gtRow.purpose).toBe('The answer key');
+    expect(gtRow.purpose).toBe('The ground truth: the answer key of this test case');
     expect(gtRow.schema).toBe('ground-truth.schema.json');
     expect(gtRow.check).toBe('verified');
 

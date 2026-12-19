@@ -11,9 +11,11 @@ import { openAbout } from './about.ts';
 import { renderAnswer, renderNoAnswer } from './answer-panel.ts';
 import { caseName, createCasesView } from './cases.ts';
 import { el, formatBytes, formatMs, ownText, renderSafeText, shortId, svgEl } from './dom.ts';
+import { isUnzippedBundle } from '../core/unzipped.ts';
 import { createTour, EXAMPLE_TRACE, readExample, readExampleAnswer, type ExampleStep } from './example.ts';
-import { renderFile } from './files.ts';
+import { renderFile, type FileView } from './files.ts';
 import { createInfoIcons, openHelp } from './help.ts';
+import { legendList } from './legend.ts';
 import { guessCard, renderHiddenKey, renderKey, renderSpanNote } from './key-panel.ts';
 import { createSidePane } from './side-pane.ts';
 import { renderLogs, renderSignals } from './signals.ts';
@@ -132,6 +134,7 @@ export function mountRootgarden(
   let fromCases = false;
   /** The file of the bundle that the Files tab shows, or none for the list of them. */
   let fileShown: string | null = null;
+  let fileView: FileView = 'readable';
 
   container.replaceChildren();
 
@@ -381,8 +384,8 @@ export function mountRootgarden(
   const tabButtons = new Map<InspectorTab, HTMLButtonElement>();
   for (const [tab, label] of [
     ['span', 'Span'],
-    ['key', 'Key'],
-    ['answer', 'Answer'],
+    ['key', 'Answer key'],
+    ['answer', "Tool's answer"],
     ['signals', 'Signals'],
     ['files', 'Files'],
   ] as Array<[InspectorTab, string]>) {
@@ -449,6 +452,14 @@ export function mountRootgarden(
   const traceHeader = el('div', 'rp-section-header');
   const traceTitle = el('h2', 'rp-section-title', 'Traces');
   traceHeader.append(traceTitle, info.section('traces'));
+  // the legend stands under the waterfall, where it can be read beside what it explains; it stays open or shut as it was left
+  const legend = el('details', 'rg-legend');
+  const legendBody = el('div', 'rg-legend-body');
+  legend.append(el('summary', '', 'Legend'), legendBody);
+  // a region that scrolls must be reachable by the keyboard
+  legendBody.tabIndex = 0;
+  legendBody.setAttribute('role', 'region');
+  legendBody.setAttribute('aria-label', 'Legend');
   const sideTraces = createSidePane(traceListSection, traceHeader, 'traces', 'left', (open) => workspace.classList.toggle('no-traces', !open));
 
   const filterBar = el('div', 'rg-filter-bar');
@@ -969,13 +980,29 @@ export function mountRootgarden(
     const shown = bundle.overview.find((row) => row.name === fileShown);
     if (shown) {
       const covered = shown.name === 'manifest.json' && !keyVisible;
+      // the ground truth reads as what happened, as it does under Answer key
+      const account =
+        shown.name === 'ground-truth.json' && keyVisible && key
+          ? () => {
+              const host = el('div');
+              fillKey(host);
+              return host;
+            }
+          : null;
       overviewSection.append(
-        renderFile(shown.name, shown.purpose, covered ? 'Two names in it can tell the fault, so they are hidden until you show the answer key.' : null, {
-          fields: (name, path, from) => backend.fileFields(name, path, from),
-          raw: (name, from) => backend.fileRaw(name, from),
-          icon: (name, text, row) => info.field(name, text, row),
-          back: () => showFile(null),
-        }),
+        renderFile(
+          shown.name,
+          shown.purpose,
+          covered ? 'Two names in it can tell the fault, so they are hidden until you show the answer key.' : null,
+          {
+            fields: (name, path, from) => backend.fileFields(name, path, from),
+            raw: (name, from) => backend.fileRaw(name, from),
+            icon: (name, text, row) => info.field(name, text, row),
+            back: () => showFile(null),
+          },
+          account,
+          fileView,
+        ),
       );
       return;
     }
@@ -1030,9 +1057,10 @@ export function mountRootgarden(
   }
 
   /** Goes to a file of the bundle, or back to the list with the focus on the file that was read. */
-  function showFile(name: string | null): void {
+  function showFile(name: string | null, view: FileView = 'readable'): void {
     const before = fileShown;
     fileShown = name;
+    fileView = view;
     renderOverview();
     overviewSection.scrollTop = 0;
     const target = name === null ? [...overviewSection.querySelectorAll<HTMLButtonElement>('[data-file]')].find((b) => b.dataset.file === before) : overviewSection.querySelector('button');
@@ -1057,10 +1085,20 @@ export function mountRootgarden(
   function renderAnswerKeySection(): void {
     if (!keyVisible || !key) {
       const canGuess = bundle?.sealed === true && !guesses.some(({ reply }) => reply.kind === 'cause' || reply.kind === 'nothing_right');
-      renderHiddenKey(keySection, guesses.map(({ reply }) => reply), canGuess ? () => void guess(null, null) : null);
+      const hasTwin = bundle?.sealed === true && bundle.overview.some((row) => row.name === 'twin/traces.otlp.json');
+      renderHiddenKey(keySection, guesses.map(({ reply }) => reply), canGuess ? () => void guess(null, null) : null, hasTwin);
       return;
     }
-    renderKey(keySection, key, bundle?.meta.flowCount ?? 0, guesses.map(({ reply }) => reply), {
+    fillKey(keySection, () => {
+      setInspectorTab('files');
+      showFile('ground-truth.json', 'fields');
+    });
+  }
+
+  /** The answer key in plain words, under its tab and as the readable view of its file. */
+  function fillKey(host: HTMLElement, source?: () => void): void {
+    if (!key) return;
+    renderKey(host, key, bundle?.meta.flowCount ?? 0, guesses.map(({ reply }) => reply), {
       jump: makeSpanJumpButton,
       showHarmed: () => {
         resetFilters();
@@ -1068,6 +1106,7 @@ export function mountRootgarden(
         sideTraces.open();
         setView('traces');
       },
+      source,
     });
   }
 
@@ -1096,7 +1135,7 @@ export function mountRootgarden(
   function renderToolAnswerSection(): void {
     clearAnswerBtn.hidden = !answer;
     if (!answer) {
-      renderNoAnswer(answerSection);
+      renderNoAnswer(answerSection, openAnswerItem.disabled ? null : () => answerInput.click());
       return;
     }
     const reading = keyVisible ? answerReading : null;
@@ -1221,6 +1260,9 @@ export function mountRootgarden(
         if (ann.decoys.length > 0) {
           label.append(el('span', 'rg-badge rg-badge-decoy', 'false lead'));
         }
+        // said only where nothing else marks the step
+        const marked = isRootCause(ann, sp) || ann.affectedOrigin || ann.hops.length > 0 || ann.affectedHopIndex !== null || ann.symptoms.length > 0 || ann.affectedSymptom || ann.decoys.length > 0;
+        if (!marked && ann.changes.length > 0) label.append(el('span', 'rg-badge', 'changed'));
       }
 
       // SVG waterfall bar (uses SVG attributes rather than inline CSS styles)
@@ -1254,6 +1296,9 @@ export function mountRootgarden(
       bay.append(row);
     }
     waterfallSection.append(bay);
+    // only what can be on the screen now: nothing of the key's marks while it is hidden
+    legendBody.replaceChildren(...legendList([...(bundle?.sealed && keyVisible ? (['key'] as const) : []), 'seen', ...(bundle?.sealed && !keyVisible ? (['guess'] as const) : [])], 'h4'));
+    waterfallSection.append(legend);
 
   }
 
@@ -1567,7 +1612,8 @@ export function mountRootgarden(
       if (bundle.signals) void loadSignals(current);
       return true;
     } catch (err) {
-      if (current()) setStatus(`${what.refused} refused: ${err instanceof Error ? err.message : 'could not open the file'}`, true);
+      const why = err instanceof Error ? err.message : 'could not open the file';
+      if (current()) setStatus(`${what.refused} refused: ${why}`, true);
       return false;
     }
   }
@@ -1869,7 +1915,27 @@ export function mountRootgarden(
     if (target) void selectTraceAndSpan(target.traceId, null, false);
   });
 
-  const loadFolder = (name: string, files: SetFile[]): Promise<void> => showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
+  /** Opens a folder as what it holds: an unzipped bundle, or bundles and what belongs to them. */
+  async function loadFolder(name: string, files: SetFile[]): Promise<void> {
+    if (isUnzippedBundle(files)) {
+      const done = await receive({ reading: `Reading and checking the unzipped bundle ${name}…`, refused: 'Bundle', at: null, open: (sink) => backend.openUnzipped(name, files, sink) });
+      if (done) setStatus(openedText(name));
+      return;
+    }
+    if (await isTelemetry(files)) {
+      setStatus('Open one OpenTelemetry file at a time. For a folder, Rootgarden takes bundles with a tool\'s answers, or one unzipped bundle.', true);
+      return;
+    }
+    await showFolder(() => backend.openSet(name, files), `Reading the folder ${name} in Web Worker…`);
+  }
+
+  /** Telemetry and nothing else, as far as the first few files tell. */
+  async function isTelemetry(files: readonly SetFile[]): Promise<boolean> {
+    if (files.length === 0 || !files.every(({ path }) => /\.jsonl?$/i.test(path))) return false;
+    const start = async ({ file }: SetFile) => (file instanceof Blob ? new Uint8Array(await file.slice(0, LOOK_AT).arrayBuffer()) : file.subarray(0, LOOK_AT));
+    const kinds = await Promise.all(files.slice(0, 5).map(async (one) => whatIsIt(await start(one)).kind));
+    return kinds.every((kind) => kind === 'otel');
+  }
   const loadScorecard = (fileName: string, file: Uint8Array | Blob): Promise<void> => showFolder(() => backend.addCard(fileName, file), `Reading ${fileName} in Web Worker…`);
 
   /** Opens files that were dropped or chosen as what they are: one by what it holds, and several as a folder of them. */

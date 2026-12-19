@@ -6,6 +6,7 @@
 import type { BundleSession } from './bundle-session.ts';
 import type { TraceIndex } from './trace-index.ts';
 import { bytesOf, CaseSet } from './case-set.ts';
+import { packBundle } from './unzipped.ts';
 import type { OpenedHead, SetFile, SetView, ToolAnswer, TraceRecord, TraceSummary } from './types.ts';
 import { GardenError } from './utf8.ts';
 
@@ -66,6 +67,16 @@ export async function openFile(
       parts.progress?.(bytesRead);
     });
   }
+  session.set = null;
+  sendOut(opened, parts);
+}
+
+/** Opens a bundle that was unzipped into a folder, checked as a bundle is. */
+export async function openUnzipped(session: BundleSession, name: string, files: SetFile[], parts: OpenParts, check: () => void = () => {}): Promise<void> {
+  const bytes = await packBundle(files, (size) => session.checkInflatedSize(size));
+  check();
+  session.checkArchiveSize(name, bytes.length);
+  const opened = session.readBundle(name, bytes);
   session.set = null;
   sendOut(opened, parts);
 }

@@ -222,7 +222,7 @@ describe('Cases in the page (RG-016, RG-017, RG-ACC-002, RG-ACC-010, RG-ACC-011)
     // the bundle is there and the answer is not: the bundle opens, and no other answer does
     await p.openRow(IDS.silent);
     expect(p.status()).toMatch(/no answer of dowhy 0\.14\.0/);
-    expect(p.answer()).toContain('No answer open');
+    expect(p.answer()).toContain("No tool's answer yet");
   });
 
   it('finds the misses: the filters count the rows, and Next goes through what is left', async () => {

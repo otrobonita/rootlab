@@ -3,8 +3,9 @@
  * window holds the guide and every one of those texts.
  */
 
-import { GUIDE, SECTION_HELP, type SectionId } from '../content/help.ts';
+import { GUIDE, LEGEND, SECTION_HELP, type SectionId } from '../content/help.ts';
 import { el, ownText } from './dom.ts';
+import { legendList } from './legend.ts';
 import { showModal } from './modal.ts';
 
 export interface InfoIcons {
@@ -165,6 +166,22 @@ export function openHelp(page: HTMLElement, returnTo: HTMLElement, example: (() 
     'What you see on the screen',
     Object.entries(SECTION_HELP).map(([id, { title: name, body }]) => ({ id: `screen-${id}`, title: name, paragraphs: [body] })),
   );
+
+  // the legend, with the marks themselves
+  const legend = el('section', 'rp-help-section');
+  const legendHeading = el('h3', 'rp-help-heading', 'Legend: the marks and their colours');
+  legendHeading.tabIndex = -1;
+  legend.append(legendHeading, ...legendList(LEGEND.map((group) => group.id), 'h4'));
+  scroll.append(legend);
+  const toLegend = el('button', 'rg-toc-link', 'Legend: the marks and their colours');
+  toLegend.type = 'button';
+  toLegend.addEventListener('click', () => {
+    legend.scrollIntoView?.({ block: 'start' });
+    legendHeading.focus({ preventScroll: true });
+  });
+  const legendLine = el('p', 'rg-toc-legend');
+  legendLine.append(toLegend);
+  contents.append(legendLine);
 
   const actions = el('div', 'rp-help-actions');
   const closeBtn = el('button', 'rp-btn-primary', 'Close');

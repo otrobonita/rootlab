@@ -30,12 +30,12 @@ span:
 key:
   title: Answer key
   body: >
-    What was broken on purpose, in plain words: what the step wrote, and what it should have been. Then the steps that
-    were harmed on the way, and the false leads, which look guilty but did no harm. Try to find the root cause before
-    you look: you can only do it once.
+    What was broken on purpose, in plain words: what the step wrote and should have written, who was harmed, and the
+    false leads. It comes from ground-truth.json, the bundle's ground truth. A bundle with a twin also compares each step
+    with a run without the fault. Try to find the cause before you look.
 
 answer:
-  title: A tool's answer
+  title: Tool's answer
   body: >
     Whom a tool blames, the most likely first. Press "Show answer key" to see how it did. "Harmed" means that the tool
     found the damage, but not where it began: you would repair the wrong thing, and the fault would come back. Open a

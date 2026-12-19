@@ -135,6 +135,23 @@ describe('checking a bundle against its manifest', () => {
     expect(refused(() => checkBundle(b.file, zip(files), CLI_LIMITS), 'invalid_bundle').message).toContain('not in manifest.json');
   });
 
+  it('takes the twin and the exports by their names, checked like any file, and no other file in a folder', () => {
+    const b = makeBundle({ template: 'credit', fault: 'stale_cache', seed: 1, traces: 60 });
+    const manifest = JSON.parse(new TextDecoder().decode(b.files['manifest.json']!)) as { files: Record<string, unknown> };
+    const withFile = (name: string, listed = true) => {
+      const data = text('{}\n');
+      const files = { ...manifest.files, ...(listed ? { [name]: { sha256: sha256Hex(data), bytes: data.length } } : {}) };
+      return zip({ ...b.files, 'manifest.json': text(JSON.stringify({ ...manifest, files })), [name]: data });
+    };
+    for (const name of ['twin/traces.otlp.json', 'twin/logs.otlp.json', 'twin/metrics.otlp.json', 'exports/traces.zipkin.json', 'exports/traces.jaeger.json', 'exports/traces.chrome.json', 'exports/twin/traces.jaeger.json']) {
+      expect([...checkBundle(b.file, withFile(name), CLI_LIMITS).files.keys()], name).toContain(name);
+      expect(refused(() => checkBundle(b.file, withFile(name, false), CLI_LIMITS), 'invalid_bundle').message, name).toContain('not in manifest.json');
+    }
+    for (const name of ['twin/ground-truth.json', 'twin/traces.jaeger.json', 'twin/deeper/traces.otlp.json', 'exports/traces.other.json', 'exports/notes.txt', 'other/traces.otlp.json', 'Twin/traces.otlp.json', 'xtwin/traces.otlp.json']) {
+      expect(refused(() => checkBundle(b.file, withFile(name), CLI_LIMITS), 'invalid_bundle').message, name).toContain('no folders but twin/ and exports/');
+    }
+  });
+
   it('refuses a bundle without a manifest', () => {
     const b = makeBundle({ template: 'credit', fault: 'stale_cache', seed: 1, traces: 60 });
     const { 'manifest.json': _gone, ...files } = b.files;
