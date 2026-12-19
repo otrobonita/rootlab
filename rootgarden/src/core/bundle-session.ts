@@ -19,7 +19,8 @@ import type { AttributeFacet, TraceQuery } from './query.ts';
 import { readSignals, SignalStore, takeRequest } from './signals.ts';
 import { TraceIndex } from './trace-index.ts';
 import { collectTraces, TraceCollector, type TracesSource } from './traces.ts';
-import type { AnswerReading, BlindHead, BundleHead, BundleViewData, FieldPart, GroundTruth, GuessReply, KeyView, LogRecord, LooseHead, Manifest, PublicBundleMeta, RawPart, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord } from './types.ts';
+import { Twin } from './twin.ts';
+import type { AnswerReading, BlindHead, BundleHead, BundleViewData, Comparison, FieldPart, GroundTruth, GuessReply, KeyView, LogRecord, LooseHead, Manifest, PublicBundleMeta, RawPart, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord } from './types.ts';
 import { decodeUtf8NoBom, GardenError } from './utf8.ts';
 
 const REQUIRED_BUNDLE_FILES = ['manifest.json', 'traces.otlp.json', 'ground-truth.json', 'scenario.yaml'] as const;
@@ -41,12 +42,20 @@ export class BundleSession {
   /** The files of the open bundle, to be read by a person, and those that are ready for it. The key decides what the manifest shows. */
   private files: ReadonlyMap<string, Uint8Array> | null = null;
   private ready = new Map<string, BundleFile>();
+  /** The twin of the open bundle and what it comes to, worked out once; undefined until asked for. */
+  private compared: { twin: Twin | null; summary: Comparison | null } | undefined;
   /** The folder that is open, if one is. A file opened by itself closes it. */
   set: CaseSet | null = null;
   private readonly limits: ArchiveLimits;
 
   constructor(limits: ArchiveLimits = BROWSER_LIMITS) {
     this.limits = limits;
+  }
+
+  /** Refuses the files of an unzipped bundle when they are more than a bundle may hold (RG-001). */
+  checkInflatedSize(size: number): void {
+    const max = this.limits.maxInflatedBytes;
+    if (size > max) throw new CheckError('invalid_archive', `the files are ${size} bytes, more than ${max}`);
   }
 
   /** Refuses an archive over the limit by its size alone, before a byte of it is read (RG-001). */
@@ -123,6 +132,7 @@ export class BundleSession {
 
     this.files = checked.files;
     this.ready = new Map();
+    this.compared = undefined;
     this.bundleId = checked.bundleId;
     this.groundTruth = parsedGt as GroundTruth;
     this.keyVisible = false;
@@ -168,6 +178,7 @@ export class BundleSession {
     // an answer to a blind case can be looked at, and there is no key to read it against
     this.files = null;
     this.ready = new Map();
+    this.compared = undefined;
     this.bundleId = blind?.bundleId ?? null;
     this.groundTruth = null;
     this.keyVisible = false;
@@ -275,6 +286,22 @@ export class BundleSession {
     return Boolean(span) && span!.statusCode !== 2;
   }
 
+  /** The bundle beside its twin (RG-024). A part of the key: nothing of it goes out while the key is hidden. */
+  private comparison(): { twin: Twin | null; summary: Comparison | null } {
+    if (this.compared) return this.compared;
+    const bytes = this.files?.get('twin/traces.otlp.json');
+    if (!bytes || !this.index || !this.groundTruth) return { twin: null, summary: null };
+    try {
+      const twin = new Twin(bytes);
+      this.compared = { twin, summary: twin.compare(this.index, this.groundTruth) };
+    } catch (err) {
+      // a twin that cannot be read takes the comparison with it, and nothing else
+      if (!(err instanceof GardenError) && !(err instanceof CheckError)) throw err;
+      this.compared = { twin: null, summary: { traces: 0, of: 0, steps: [], more: 0, problem: err.message } };
+    }
+    return this.compared;
+  }
+
   /** Turns the key on or off. With it on, the view of it goes out, with the marks on the spans of one trace. */
   setKeyVisible(visible: boolean, traceId: string | null = null): { visible: boolean; key: KeyView | null; marks: Map<string, SpanMarks> | null } {
     if (this.loose) throw new GardenError('invalid_traces', 'a loose traces file or a blind case has no answer key');
@@ -285,7 +312,7 @@ export class BundleSession {
     this.ready.delete('manifest.json');
     return {
       visible: this.keyVisible,
-      key: this.keyVisible ? keyViewOf(this.groundTruth, this.causeIsSilent(this.groundTruth)) : null,
+      key: this.keyVisible ? keyViewOf(this.groundTruth, this.causeIsSilent(this.groundTruth), this.comparison().summary) : null,
       marks: traceId === null ? null : this.marks(traceId),
     };
   }
@@ -296,8 +323,10 @@ export class BundleSession {
    */
   getReady(): void {
     if (this.groundTruth) this.index?.outcome(this.groundTruth.target_outcome);
+    this.comparison();
     for (const [name, bytes] of this.files ?? []) {
-      if (name === 'manifest.json' || this.ready.has(name)) continue;
+      // the copies in other formats are large and seldom read
+      if (name === 'manifest.json' || name.startsWith('exports/') || this.ready.has(name)) continue;
       const file = new BundleFile(name, bytes, false);
       file.getReady();
       this.ready.set(name, file);
@@ -306,7 +335,10 @@ export class BundleSession {
 
   /** What the key says of the spans of a trace; null while it is hidden. */
   marks(traceId: string): Map<string, SpanMarks> | null {
-    return this.keyVisible && this.groundTruth ? marksOf(this.groundTruth, traceId) : null;
+    if (!this.keyVisible || !this.groundTruth) return null;
+    const { twin } = this.comparison();
+    const trace = twin && this.index?.trace(traceId);
+    return marksOf(this.groundTruth, traceId, trace ? twin.changes(trace) : undefined);
   }
 
   /**

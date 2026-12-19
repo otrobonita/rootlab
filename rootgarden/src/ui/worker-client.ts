@@ -5,7 +5,7 @@
 
 import { CheckError, type ArchiveLimits } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, type OpenKind, type OpenParts } from '../core/open-file.ts';
+import { isBytes, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, openUnzipped, type OpenKind, type OpenParts } from '../core/open-file.ts';
 import type { AttributeFacet, TraceQuery } from '../core/query.ts';
 import type { AnswerReading, FieldPart, GuessReply, KeyView, LogRecord, RawPart, Scope, SetFile, SetView, SignalsSummary, SpanMarks, ToolAnswer, TraceRecord, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
@@ -31,6 +31,8 @@ export interface GardenBackend {
    * before the first when the file is refused.
    */
   open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]>;
+  /** Opens a bundle that was unzipped into a folder, as `open` opens a bundle. */
+  openUnzipped(name: string, files: SetFile[], sink: OpenSink): Promise<AttributeFacet[]>;
   /** Opens a folder and gives its list of cases (RG-016). */
   openSet(name: string, files: SetFile[]): Promise<SetView>;
   /** Adds a scorecard to the open folder, or opens it by itself. */
@@ -119,6 +121,12 @@ export class WebWorkerBackend implements GardenBackend {
     const sent = isBytes(input) ? input.slice() : input;
     const transfer = isBytes(sent) ? [sent.buffer] : [];
     const res = await this.request({ id: this.nextId++, type: 'open', kind, fileName, input: sent }, transfer, sink);
+    if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
+    return res.attributes;
+  }
+
+  async openUnzipped(name: string, files: SetFile[], sink: OpenSink): Promise<AttributeFacet[]> {
+    const res = await this.request({ id: this.nextId++, type: 'open_unzipped', name, files }, [], sink);
     if (res.type !== 'open_done') throw new BackendError('bundle', 'unexpected', 'unexpected worker reply');
     return res.attributes;
   }
@@ -250,6 +258,13 @@ export class SessionBackend implements GardenBackend {
   open(kind: OpenKind, fileName: string, input: Uint8Array | Blob, sink: OpenSink): Promise<AttributeFacet[]> {
     return this.opened('bundle', async (parts, check) => {
       await openFile(this.session, kind, fileName, input, parts, check);
+      return this.session.attributes();
+    }, sink);
+  }
+
+  openUnzipped(name: string, files: SetFile[], sink: OpenSink): Promise<AttributeFacet[]> {
+    return this.opened('bundle', async (parts, check) => {
+      await openUnzipped(this.session, name, files, parts, check);
       return this.session.attributes();
     }, sink);
   }

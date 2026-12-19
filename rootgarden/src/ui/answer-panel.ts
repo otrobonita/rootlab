@@ -44,10 +44,16 @@ export interface AnswerView {
   jump(label: string, traceId: string, spanId: string): HTMLElement;
 }
 
-export function renderNoAnswer(host: HTMLElement): void {
+/** Says what a tool's answer is, and opens one; `open` is null while no answer can be opened. */
+export function renderNoAnswer(host: HTMLElement, open: (() => void) | null): void {
+  const btn = el('button', 'rp-btn', 'Open an answer…');
+  btn.type = 'button';
+  btn.disabled = open === null;
+  if (open) btn.addEventListener('click', open);
   host.replaceChildren(
-    el('h3', 'rg-panel-title', 'No answer open'),
-    el('p', '', 'Open the answer that a tool wrote for this test case, and see whom it blames. You find it behind the arrow beside Open ZIP.'),
+    el('h3', 'rg-panel-title', "No tool's answer yet"),
+    el('p', '', 'Let your monitoring tool or AI assistant find the cause, then open its answer here to see whom it blames.'),
+    btn,
   );
 }
 

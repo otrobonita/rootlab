@@ -189,6 +189,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * The only names with a folder that a bundle may hold (bundle-format.md section 1): the telemetry of the twin, the same test
+ * case without the fault, and copies of the traces in other formats. Each is in the manifest and checked like any other.
+ */
+const IN_A_FOLDER = /^(?:twin\/(?:traces|logs|metrics)\.otlp\.json|exports\/(?:twin\/)?traces\.(?:zipkin|jaeger|chrome)\.json)$/;
+
+/**
  * Reads one bundle archive and checks it against its manifest (bundle-format.md section 1): every entry but the manifest
  * is listed in `manifest.files`, and every listed file is there with its `bytes` and `sha256`. The answer key is not read
  * here; it is read only after every bundle of a set has passed.
@@ -200,7 +206,7 @@ export function checkBundle(file: string, bytes: Uint8Array, limits: ArchiveLimi
   };
   const files = new Map<string, Uint8Array>();
   for (const entry of entries) {
-    if (entry.name.includes('/') || entry.name.includes('\\')) fail('a bundle has no folders, and this one does');
+    if (/[\\/]/.test(entry.name) && !IN_A_FOLDER.test(entry.name)) fail('a bundle has no folders but twin/ and exports/, and this one has another file in a folder');
     files.set(entry.name, entry.bytes);
   }
   const manifestBytes = files.get('manifest.json') ?? fail('it has no manifest.json');

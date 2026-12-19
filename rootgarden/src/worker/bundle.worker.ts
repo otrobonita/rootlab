@@ -6,7 +6,7 @@
 
 import { CheckError } from '../../../rootproof/src/core/archive.ts';
 import { BundleSession } from '../core/bundle-session.ts';
-import { type OpenParts, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet } from '../core/open-file.ts';
+import { type OpenParts, openCard, openCase, openCaseAnswer, openFile, openFolder, openSet, openUnzipped } from '../core/open-file.ts';
 import type { Scope, WorkerRequest, WorkerResponse } from '../core/types.ts';
 import { GardenError } from '../core/utf8.ts';
 
@@ -15,6 +15,7 @@ const SCOPES: Record<WorkerRequest['type'], Scope> = {
   open: 'bundle',
   open_case: 'bundle',
   open_set: 'set',
+  open_unzipped: 'bundle',
   add_card: 'set',
   view_set: 'set',
   case_answer: 'answer',
@@ -43,7 +44,7 @@ let queue: Promise<void> = Promise.resolve();
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   const req = event.data;
   if (!req || typeof req !== 'object' || typeof req.id !== 'number') return;
-  if (req.type === 'open' || req.type === 'open_case' || req.type === 'open_set') newestOpen = req.id;
+  if (req.type === 'open' || req.type === 'open_case' || req.type === 'open_set' || req.type === 'open_unzipped') newestOpen = req.id;
   // logs and metrics are read beside the rest: what the reader of the page asks in the meantime does not wait for them
   if (req.type === 'read_signals') void queue.then(() => answer(req));
   else queue = queue.then(() => answer(req));
@@ -65,9 +66,11 @@ async function answer(req: WorkerRequest): Promise<void> {
   try {
     switch (req.type) {
       case 'open':
+      case 'open_unzipped':
       case 'open_case': {
         check();
         if (req.type === 'open') await openFile(session, req.kind, req.fileName, req.input, parts, check);
+        else if (req.type === 'open_unzipped') await openUnzipped(session, req.name, req.files, parts, check);
         else await openCase(session, req.at, parts, check);
         reply({ id, type: 'open_done', attributes: session.attributes() });
         // the page has what it waits for

@@ -299,6 +299,24 @@ export interface GroundTruth {
   inert?: boolean;
 }
 
+/** One value of a step that differs from the same step without the fault (RG-024). */
+export interface Change {
+  field: string;
+  was: string;
+  without: string;
+}
+
+/** A bundle beside its twin. With a twin that cannot be read, only `problem` says so. */
+export interface Comparison {
+  /** Traces in which something differs, of so many. */
+  traces: number;
+  of: number;
+  /** The changed steps that tell the story, and how many more there are. */
+  steps: Array<{ traceId: string; spanId: string; who: string; changes: Change[] }>;
+  more: number;
+  problem?: string;
+}
+
 /** What the answer key says of one span. */
 export interface SpanMarks {
   rootCause: GroundTruthRootCause | null;
@@ -308,6 +326,8 @@ export interface SpanMarks {
   affectedOrigin: boolean;
   affectedHopIndex: number | null;
   affectedSymptom: boolean;
+  /** What differs from the same step without the fault; empty when the bundle has no twin. */
+  changes: Change[];
 }
 
 /** The answer key as the page shows it: it goes over each time the key is turned on, so lists that can be long are cut. */
@@ -322,6 +342,8 @@ export interface KeyView
   decoyTraceIds: string[];
   /** The step where the fault began reported no error, so nothing in the telemetry points at it. */
   causeSilent: boolean;
+  /** Null when the bundle has no twin (RG-024). */
+  compare: Comparison | null;
 }
 
 export interface AnswerSuspectSpan {
@@ -465,6 +487,7 @@ export type WorkerRequest =
   | { id: number; type: 'logs_apart'; from: number; count: number }
   | { id: number; type: 'open_case'; at: number }
   | { id: number; type: 'open_set'; name: string; files: SetFile[] }
+  | { id: number; type: 'open_unzipped'; name: string; files: SetFile[] }
   | { id: number; type: 'add_card'; fileName: string; file: Uint8Array | Blob }
   | { id: number; type: 'view_set'; card: number | null }
   | { id: number; type: 'case_answer'; at: number; tool: number }

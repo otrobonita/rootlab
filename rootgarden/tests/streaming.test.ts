@@ -196,8 +196,8 @@ describe('A loose traces file (RG-002, RG-003, RG-ACC-007)', () => {
     expect(shown(host.querySelector('[data-unsealed]'))).toBe(true);
     expect(host.querySelector('[data-unsealed]')!.textContent).toMatch(/unsealed/i);
     expect(shown(host.querySelector('[role="switch"]'))).toBe(false);
-    expect(shown(tab('Key'))).toBe(false);
-    expect(shown(tab('Answer'))).toBe(false);
+    expect(shown(tab('Answer key'))).toBe(false);
+    expect(shown(tab("Tool's answer"))).toBe(false);
     await app.setKeyVisible(true);
     expect(host.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
 
@@ -205,7 +205,7 @@ describe('A loose traces file (RG-002, RG-003, RG-ACC-007)', () => {
     await app.loadBundleBytes('sample.zip', makeSampleBundle().bytes);
     expect(shown(host.querySelector('[data-unsealed]'))).toBe(false);
     expect(shown(host.querySelector('[role="switch"]'))).toBe(true);
-    expect(shown(tab('Key'))).toBe(true);
+    expect(shown(tab('Answer key'))).toBe(true);
   });
 
   it('RG-014: the key of an open bundle leaves the page when a loose file opens', async () => {

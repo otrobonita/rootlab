@@ -2,7 +2,7 @@
 // built package when cli/dist exists, otherwise on the parts of the checkout. `node --test tests/` in cli/.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -111,6 +111,31 @@ test('validate tells a missing path, and asks for --kind when it cannot tell (RL
   assert.equal(odd.code, 2);
   assert.match(odd.stderr, /--kind/);
   assert.equal(run(['validate', 'x', '--kind', 'nothing']).code, 2);
+});
+
+// What one part writes, the others must read: every optional file at once, through the whole path
+test('a bundle with a twin and every export format is prepared and scored, and the twin reaches no tool', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'rootlab-'));
+  try {
+    const generated = run(['generate', '--template', 'credit', '--fault', 'stale_cache', '--seed', '3', '--traces', '200', '--twin', '--formats', 'all', '--signals', 'traces,logs,metrics', '--out', 'set', '--quiet'], dir);
+    assert.equal(generated.code, 0, generated.stderr);
+    const [bundle] = readdirSync(path.join(dir, 'set')).filter((name) => name.endsWith('.zip'));
+    const steps = [
+      ['validate', path.join('set', bundle)],
+      ['prepare', '--bundles', 'set', '--out', 'blind', '--quiet'],
+      ['baseline', '--blind', 'blind', '--out', 'answers', '--quiet'],
+      ['score', '--bundles', 'set', '--answers', 'answers', '--out', 'card', '--quiet'],
+    ];
+    for (const step of steps) {
+      const out = run(step, dir);
+      assert.equal(out.code, 0, `${step[0]}: ${out.stderr}`);
+    }
+    const given = readdirSync(path.join(dir, 'blind'), { recursive: true }).map(String);
+    assert.ok(given.some((name) => name.endsWith('traces.otlp.json')));
+    assert.deepEqual(given.filter((name) => /twin|exports/.test(name)), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a whole run: bundles, a blind folder, the baseline, a scorecard, each validated', () => {

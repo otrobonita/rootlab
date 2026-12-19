@@ -17,6 +17,14 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 
 ### Formats and rules
 
+- **Rootgarden compares a bundle with its twin.** Under *Answer key*, and on each changed step, what happened stands beside what
+  would have happened without the fault. `ground-truth.json` reads as an account in plain words, with all its fields beside it. The
+  tabs are now *Answer key* and *Tool's answer*.
+- **A bundle may hold `twin/` and `exports/`** (`schema/bundle-format.md`). Rootplant has always written them, for a counterfactual
+  twin and for traces in other formats, while the format said a bundle has no folders: such a bundle passed `rootlab validate` and
+  was refused by `prepare`, `score` and Rootgarden. The format now names exactly the files that these two folders may hold, and
+  anything else is still refused. The twin is a part of the answer and is never given to a tool. `manifest_version` stays `0.3`,
+  and no score changes.
 - **The comparison, `comparison_version` 0.2** (`schema/comparison.schema.json`). `on_the_path` has `better: "neither"` and no
   tiers. In 0.1 it said `higher`, so a tool that always names the cause, and so has 0 there, stood in the last tier. Every share
   and every other tier is as before, and a comparison of 0.1 still validates; a program that reads `better` must know the new
@@ -42,6 +50,9 @@ A change that touches a file in `schema/`, a command or a release file adds a li
 - **New: guess the root cause yourself in Rootgarden** (RG-022). Choose a step and say that it is the one, or say that there is
   nothing to find. You are told how near you are, by the rules that a tool is scored by, while the key stays hidden.
 - The contents of Rootgarden's Help are a plain list, no longer a field of buttons.
+- **Rootgarden opens a bundle that was unzipped into a folder**, checked against its manifest as a ZIP is, and says what to do
+  with two telemetry files at once, or with a bundle that has a counterfactual twin.
+- **New: Rootgarden has a legend** (RG-023) under the waterfall and in Help: every badge and bar, with what it means.
 - **Rootgarden finds out by itself what a file is** (RG-002), dropped or chosen, whatever it is called. The start page has one
   place for all of them, and says what helps with a file that it cannot open.
 - **Rootgarden tells the answer key in plain words**: what the step with the root cause did, what it wrote and what it should have
