@@ -166,6 +166,32 @@ describe('Rootgarden UI acceptance, safety & accessibility (RG-004, RG-011, RG-0
     expect(host.querySelector(`[data-span-id="${FLOW_1_READ_SPAN}"]`)?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('scrolls the target span row into the viewport on a jump from the answer key', async () => {
+    const host = freshHost();
+    const app = mountRootgarden(host, { backend: new SessionBackend() });
+    await app.loadBundleBytes('bundle.zip', makeSampleBundle().bytes);
+    await app.setKeyVisible(true);
+
+    let scrolledTarget: string | null = null;
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTarget = this.getAttribute('data-span-id');
+    };
+    try {
+      const keyPanel = host.querySelector<HTMLElement>('[data-section="answer-key"]')!;
+      const jump = [...keyPanel.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+        b.closest('details')?.textContent?.startsWith('False leads'),
+      )!;
+      expect(jump).toBeTruthy();
+      jump.click();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(scrolledTarget).toBeTruthy();
+      expect(host.querySelector(`[data-span-id="${scrolledTarget}"]`)?.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      Element.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
   it('RG-015, RG-019 & RG-ACC-004: renders hostile HTML/Markdown strings as inert text, clamps >2,000 chars, and checks bundle_id', async () => {
     const host = freshHost();
     const beforeHref = window.location.href;

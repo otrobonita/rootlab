@@ -939,6 +939,7 @@ export function mountRootgarden(
     setView('waterfall');
     if (!(await selectTraceAndSpan(traceId, spanId, recordHistory))) return;
     const row = showSelectedSpanRow();
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
     const active = document.activeElement;
     if (row && (!active || active === document.body || !active.isConnected)) row.focus({ preventScroll: true });
   }
